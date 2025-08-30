@@ -1,5 +1,5 @@
-import { User } from "../generated/prisma";
 import { Request } from "express";
+import { User } from "./prisma.js";
 
 export interface AuthRequest extends Request {
     user: User;

@@ -1,10 +1,9 @@
-import { PrismaClient } from "@prisma/client";
-
-type VideoStatus = PrismaClient['video']['status'];
+import { VideoStatus } from "../types/prisma.js";
 
 export interface UploadVideoRequest {
     title: string;
-    description?: string;}
+    description?: string;
+}
 
 export interface VideoResponse {
     id: string;

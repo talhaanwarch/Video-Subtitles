@@ -1,5 +1,5 @@
-import { supabaseAdmin } from "../config/supabase";
-import { ArtifactType } from '@prisma/client';
+import { supabaseAdmin } from "../config/supabase.js";
+import { ArtifactType } from '../types/prisma.js';
 
 export class StorageService {
     private bucketName: string = "upload-bucket";

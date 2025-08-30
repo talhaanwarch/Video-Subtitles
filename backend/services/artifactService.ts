@@ -1,6 +1,6 @@
 import prisma from '../lib/prisma.js';
 import { StorageService } from './storage.js';
-import { Prisma } from '@prisma/client';
+import { ArtifactType } from '../types/prisma.js';
 
 export class ArtifactService {
   private storageService = new StorageService();
@@ -8,7 +8,7 @@ export class ArtifactService {
   async uploadArtifact(
     file: Express.Multer.File,
     videoId: string,
-    artifactType: Prisma.ArtifactType
+    artifactType: ArtifactType
   ) {
     try {
       // Get video to get user ID

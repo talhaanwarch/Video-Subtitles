@@ -1,6 +1,6 @@
 import axios from 'axios';
-import prisma from '../lib/prisma';
-import { env } from '../config/env';
+import prisma from '../lib/prisma.js';
+import { env } from '../config/env.js';
 
 export interface ProcessingConfig {
   subtitleFormat?: 'srt' | 'json' | 'both';

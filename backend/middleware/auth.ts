@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
-import { AuthRequest } from "../types/auth";
-import prisma  from "../lib/prisma";
-import { supabase } from "../config/supabase";
+import { AuthRequest } from "../types/auth.js";
+import prisma from "../lib/prisma.js";
+import { supabase } from "../config/supabase.js";
 
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
     try{
