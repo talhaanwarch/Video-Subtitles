@@ -1,0 +1,56 @@
+import os
+import requests
+from typing import Optional
+from models import CallbackData
+
+class CallbackService:
+    
+    def __init__(self):
+        self.node_api_url = os.getenv('NODE_API_URL', 'http://localhost:4000')
+    
+    async def update_progress(self, video_id: str, step: str, progress: int) -> None:
+        """Update processing progress via callback"""
+        try:
+            callback_data = CallbackData(
+                video_id=video_id,
+                step=step,
+                progress=progress
+            )
+            
+            response = requests.post(
+                f"{self.node_api_url}/api/callback/progress",
+                json=callback_data.dict(),
+                timeout=10
+            )
+            
+            if response.status_code != 200:
+                print(f"Failed to update progress: {response.text}")
+            else:
+                print(f"Updated progress for {video_id}: {progress}% - {step}")
+                
+        except Exception as e:
+            print(f"Error updating progress: {e}")
+    
+    async def update_error(self, video_id: str, error_message: str) -> None:
+        """Update with error via callback"""
+        try:
+            callback_data = CallbackData(
+                video_id=video_id,
+                step="Error occurred",
+                progress=0,
+                error_message=error_message
+            )
+            
+            response = requests.post(
+                f"{self.node_api_url}/api/callback/progress",
+                json=callback_data.dict(),
+                timeout=10
+            )
+            
+            if response.status_code != 200:
+                print(f"Failed to update error: {response.text}")
+            else:
+                print(f"Updated error for {video_id}: {error_message}")
+                
+        except Exception as e:
+            print(f"Error updating error: {e}")

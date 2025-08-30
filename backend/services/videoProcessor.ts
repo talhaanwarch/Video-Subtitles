@@ -1,0 +1,124 @@
+import axios from 'axios';
+import prisma from '../lib/prisma';
+import { env } from '../config/env';
+
+export interface ProcessingConfig {
+  subtitleFormat?: 'srt' | 'json' | 'both';
+  videoOutput?: 'soft' | 'burn';
+}
+
+export class VideoProcessor {
+  
+  async startProcessing(videoId: string, config: ProcessingConfig = {}): Promise<void> {
+    try {
+      // Get video details
+      const video = await prisma.video.findUnique({
+        where: { id: videoId }
+      });
+
+      if (!video) {
+        throw new Error('Video not found');
+      }
+
+      // Update status to processing
+      await prisma.video.update({
+        where: { id: videoId },
+        data: {
+          status: 'PROCESSING',
+          progress: 10,
+          currentStep: 'Starting processing...',
+          processingConfig: config
+        }
+      });
+
+      console.log(`Starting processing for video: ${videoId}`);
+
+      // Call Python API to start processing
+      const response = await axios.post(
+        `${env.PYTHON_API_URL}/process/video`,
+        {
+          video_id: videoId,
+          video_url: video.supabaseUrl,
+          config: config,
+          callback_url: `http://localhost:${env.PORT}/api/callback`
+        },
+        { 
+          timeout: 5000 // 5 seconds timeout for the initial call
+        }
+      );
+
+      console.log(`Processing initiated for video: ${videoId}`);
+
+    } catch (error) {
+      console.error(`Failed to start processing for video ${videoId}:`, error);
+      
+      // Update video with error
+      await this.updateError(videoId, error instanceof Error ? error.message : 'Unknown error');
+      
+      throw error;
+    }
+  }
+
+  async updateProgress(
+    videoId: string, 
+    step: string, 
+    progress: number
+  ): Promise<void> {
+    try {
+      await prisma.video.update({
+        where: { id: videoId },
+        data: {
+          progress,
+          currentStep: step,
+          updatedAt: new Date()
+        }
+      });
+
+      console.log(`Updated progress for video ${videoId}: ${progress}% - ${step}`);
+
+    } catch (error) {
+      console.error(`Failed to update progress for video ${videoId}:`, error);
+      throw error;
+    }
+  }
+
+  async markCompleted(videoId: string): Promise<void> {
+    try {
+      await prisma.video.update({
+        where: { id: videoId },
+        data: {
+          status: 'COMPLETED',
+          progress: 100,
+          currentStep: 'Processing completed successfully'
+        }
+      });
+
+      console.log(`Marked video ${videoId} as completed`);
+
+    } catch (error) {
+      console.error(`Failed to mark video ${videoId} as completed:`, error);
+      throw error;
+    }
+  }
+
+  async updateError(videoId: string, errorMessage: string): Promise<void> {
+    try {
+      await prisma.video.update({
+        where: { id: videoId },
+        data: {
+          status: 'FAILED',
+          errorMessage,
+          currentStep: 'Processing failed',
+          updatedAt: new Date()
+        }
+      });
+
+      console.log(`Marked video ${videoId} as failed: ${errorMessage}`);
+
+    } catch (error) {
+      console.error(`Failed to update error for video ${videoId}:`, error);
+    }
+  }
+}
+
+export const videoProcessor = new VideoProcessor();

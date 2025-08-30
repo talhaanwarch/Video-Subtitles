@@ -1,0 +1,79 @@
+import { Router, Request, Response } from 'express';
+import { videoProcessor } from '../services/videoProcessor.js';
+import { artifactService } from '../services/artifactService.js';
+import { uploadMiddleware } from '../middleware/upload.js';
+
+const router = Router();
+
+// Progress update callback
+router.post('/progress', async (req: Request, res: Response) => {
+    try {
+        const { video_id, step, progress, error_message } = req.body;
+
+        if (!video_id) {
+            return res.status(400).json({ error: 'video_id is required' });
+        }
+
+        if (error_message) {
+            // Handle error
+            await videoProcessor.updateError(video_id, error_message);
+        } else {
+            // Update progress
+            await videoProcessor.updateProgress(video_id, step, progress);
+
+            // Mark as completed if progress is 100
+            if (progress >= 100) {
+                await videoProcessor.markCompleted(video_id);
+            }
+        }
+
+        res.json({ message: 'Progress updated successfully' });
+
+    } catch (error) {
+        console.error('Callback progress error:', error);
+        res.status(500).json({ error: 'Failed to update progress' });
+    }
+});
+
+// Artifact upload callback
+router.post('/upload-artifact', uploadMiddleware.single('file'), async (req: Request, res: Response) => {
+    try {
+        const { video_id, artifact_type } = req.body;
+        const file = req.file;
+
+        if (!file || !video_id || !artifact_type) {
+            return res.status(400).json({ 
+                error: 'Missing required fields: file, video_id, artifact_type' 
+            });
+        }
+
+        // Validate artifact type
+        const validTypes = ['AUDIO', 'SUBTITLES_SRT', 'SUBTITLES_JSON', 'FINAL_VIDEO'];
+        if (!validTypes.includes(artifact_type)) {
+            return res.status(400).json({ error: 'Invalid artifact type' });
+        }
+
+        // Upload artifact
+        const artifact = await artifactService.uploadArtifact(
+            file,
+            video_id,
+            artifact_type
+        );
+
+        res.json({
+            success: true,
+            artifact_id: artifact.id,
+            url: artifact.url,
+            file_size: artifact.fileSize
+        });
+
+    } catch (error) {
+        console.error('Artifact upload callback error:', error);
+        res.status(500).json({ 
+            error: 'Failed to upload artifact',
+            details: error instanceof Error ? error.message : 'Unknown error'
+        });
+    }
+});
+
+export default router;

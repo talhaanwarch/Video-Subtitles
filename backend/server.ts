@@ -1,0 +1,59 @@
+import express, { Request, Response } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { env } from './config/env';
+import authRoutes from './routes/auth';
+import videoRoutes from './routes/video';
+import callbackRoutes from './routes/callback';
+
+const app = express();
+
+app.use(helmet());
+
+app.use(cors({
+    origin: env.NODE_ENV === 'production' ? ["your-frontend-url"] : ['http://localhost:3000', 'http://localhost:5173'],
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+}));
+
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Health check
+app.get('/health', (req: Request, res: Response) => {
+    res.json({
+        status: "ok",
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime(),
+        environment: env.NODE_ENV,
+    });
+});
+
+// Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/video', videoRoutes);
+app.use('/api/callback', callbackRoutes);
+
+// 404 handler
+app.use((req: Request, res: Response) => {
+    res.status(404).json({
+        error: "Not Found",
+        message: "The requested resource was not found",
+        path: req.originalUrl,
+        method: req.method,
+    });
+});
+
+// Error handler
+app.use((err: any, req: Request, res: Response, next: any) => {
+    console.error('Server error:', err);
+    res.status(500).json({
+        error: "Internal Server Error",
+        message: env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
+    });
+});
+
+app.listen(env.PORT, () => {
+    console.log(`🚀 Node.js server running on port ${env.PORT}`);
+});

@@ -1,0 +1,76 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  videos    Video[]
+  
+  @@map("users")
+}
+
+model Video {
+  id              String      @id @default(uuid())
+  userId          String      @map("user_id")
+  title           String
+  description     String?
+  fileName        String      @map("file_name")
+  fileSize        Int         @map("file_size")
+  mimeType        String      @map("mime_type")
+  duration        Int         @default(0)
+  supabaseUrl     String      @map("supabase_url")
+  supabasePath    String      @map("supabase_path")
+  status          VideoStatus @default(UPLOADED)
+  progress        Int         @default(0)
+  currentStep     String?     @map("current_step")
+  errorMessage    String?     @map("error_message")
+  processingConfig Json?      @map("processing_config")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+  
+  // Relations
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  artifacts       Artifact[]
+  
+  @@map("videos")
+}
+
+model Artifact {
+  id           String       @id @default(uuid())
+  videoId      String       @map("video_id")
+  type         ArtifactType
+  supabaseUrl  String       @map("supabase_url")
+  supabasePath String       @map("supabase_path")
+  fileSize     Int?         @map("file_size")
+  createdAt    DateTime     @default(now()) @map("created_at")
+  
+  // Relations
+  video        Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@map("artifacts")
+}
+
+enum VideoStatus {
+  UPLOADED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ArtifactType {
+  AUDIO
+  SUBTITLES_SRT
+  SUBTITLES_JSON
+  FINAL_VIDEO
+}

@@ -1,0 +1,41 @@
+import { Request, Response, NextFunction } from "express";
+import { AuthRequest } from "../types/auth";
+import prisma  from "../lib/prisma";
+import { supabase } from "../config/supabase";
+
+export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+    try{
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader?.startsWith("Bearer ")) {
+        throw new Error("Invalid authorization header");}
+    
+    const token = authHeader.replace("Bearer ", "");
+
+    // verify token with supabase
+
+    const { data: { user: supabaseUser }, error } = await supabase.auth.getUser(token);
+    // user:supabaseUser is just renaming
+    if (error || !supabaseUser) {
+        throw new Error("Invalid or expired token");
+    }
+
+   // create user in dabatabse
+   let dbUser = await prisma.user.findUnique({where:{id:supabaseUser.id}});
+
+   if (!dbUser){
+    dbUser = await prisma.user.create({data:{
+        id: supabaseUser.id,
+        email: supabaseUser.email,
+        name: supabaseUser?.user_metadata?.name,
+    }})
+   }
+
+   (req as AuthRequest).user = dbUser;
+   next();
+}
+catch(error){
+    console.error("Error in authMiddleware", error);
+    res.status(500).json({message: "Internal server error"});
+}
+}
