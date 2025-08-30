@@ -15,7 +15,6 @@ async def save_subtitles( subtitles_data: Dict[str, Any], work_dir: Path) -> Opt
 
     
     return json_path, srt_path
-    return srt_path
 
 def _write_srt( path: str, segments: List[Dict[str, Any]]) -> None:
     """Your existing SRT writing function"""
@@ -54,3 +53,15 @@ def write_json(path: str, data: Any) -> None:
 def read_json(path: str) -> Any:
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def convert_json_to_srt(json_path: Path, output_dir: Path) -> Path:
+    """Convert JSON subtitles to SRT format"""
+    segments = read_json(str(json_path))
+    
+    # Create SRT filename based on JSON filename
+    srt_filename = json_path.stem + ".srt"
+    srt_path = output_dir / srt_filename
+    
+    _write_srt(str(srt_path), segments)
+    return srt_path

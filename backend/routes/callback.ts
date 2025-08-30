@@ -49,7 +49,7 @@ router.post('/upload-artifact', artifactUpload.single('file'), async (req: Reque
         }
 
         // Validate and convert artifact type
-        const validTypes = ['AUDIO', 'SUBTITLES_SRT', 'SUBTITLES_JSON', 'FINAL_VIDEO'];
+        const validTypes = ['AUDIO', 'VOCALS', 'SUBTITLES_SRT', 'SUBTITLES_JSON','SUBTITLES_SRT_ENHANCED', 'SUBTITLES_JSON_ENHANCED', 'SUBTITLES_SRT_TRANSLATED', 'SUBTITLES_JSON_TRANSLATED', 'FINAL_VIDEO'];
         if (!validTypes.includes(artifact_type)) {
             return res.status(400).json({ error: 'Invalid artifact type' });
         }

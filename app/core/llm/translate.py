@@ -1,5 +1,6 @@
 
 from typing import Dict, Any, List, Optional
+from pathlib import Path
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -7,6 +8,7 @@ load_dotenv()
 
 from core.utils import logger
 from core.llm.base import process_batched_with_llm
+from core.subtitles.utils import read_json, write_json
 from models import ProcessingConfig
 
 
@@ -80,6 +82,34 @@ def translate_with_llm(segments: List[Dict[str, Any]], target_lang: str, config:
         target_lang,
         config,
     )
+
+
+async def translate_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig) -> Path:
+    """
+    Translate subtitles from JSON file and save translated version.
+    
+    Args:
+        json_path: Path to input JSON file containing segments
+        work_dir: Working directory for output
+        config: Processing configuration
+        
+    Returns:
+        Path to translated JSON file
+    """
+    # Read segments from JSON file
+    segments = read_json(str(json_path))
+    
+    # Get target language from config
+    target_lang = config.llm.translator.target_language
+    
+    # Translate segments using LLM
+    translated_segments = translate_with_llm(segments, target_lang, config)
+    
+    # Save translated segments to new JSON file
+    translated_json_path = work_dir / "subtitles_translated.json"
+    write_json(str(translated_json_path), translated_segments)
+    
+    return translated_json_path
 
 
 

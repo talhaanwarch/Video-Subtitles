@@ -1,8 +1,6 @@
-import os
-import sys
-import json
-import argparse
+
 from typing import Dict, Any, List, Optional, Tuple
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -12,6 +10,7 @@ load_dotenv()
 
 from core.utils import logger
 from core.llm.base import process_batched_with_llm
+from core.subtitles.utils import read_json, write_json
 from models import ProcessingConfig
 
 
@@ -115,4 +114,29 @@ def enhance_batched_with_llm(
 def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig) -> List[Dict[str, Any]]:
     """For backward compatibility with old code."""
     return enhance_batched_with_llm(segments, config)
+
+
+async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig) -> Path:
+    """
+    Enhance subtitles from JSON file and save enhanced version.
+    
+    Args:
+        json_path: Path to input JSON file containing segments
+        work_dir: Working directory for output
+        config: Processing configuration
+        
+    Returns:
+        Path to enhanced JSON file
+    """
+    # Read segments from JSON file
+    segments = read_json(str(json_path))
+    
+    # Enhance segments using LLM
+    enhanced_segments = enhance_with_llm(segments, config)
+    
+    # Save enhanced segments to new JSON file
+    enhanced_json_path = work_dir / "subtitles_enhanced.json"
+    write_json(str(enhanced_json_path), enhanced_segments)
+    
+    return enhanced_json_path
 

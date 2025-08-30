@@ -9,6 +9,32 @@ import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
 
+// Helper function to sanitize config and fix common JSON formatting issues
+function sanitizeConfig(config: any): ProcessingConfig {
+  const sanitized = JSON.parse(JSON.stringify(config)); // Deep copy
+
+  // Fix malformed 'enabled:' keys that should be 'enabled'
+  if (sanitized.llm?.enhancer?.['enabled:'] !== undefined) {
+    console.log("Fixed malformed enhancer enabled key");
+    sanitized.llm.enhancer.enabled = sanitized.llm.enhancer['enabled:'];
+    delete sanitized.llm.enhancer['enabled:'];
+  }
+
+  if (sanitized.llm?.translator?.['enabled:'] !== undefined) {
+    console.log("Fixed malformed translator enabled key");
+    sanitized.llm.translator.enabled = sanitized.llm.translator['enabled:'];
+    delete sanitized.llm.translator['enabled:'];
+  }
+
+  // Ensure required structure exists with defaults
+  if (!sanitized.llm) sanitized.llm = {};
+  if (!sanitized.llm.enhancer) sanitized.llm.enhancer = { enabled: false };
+  if (!sanitized.llm.translator) sanitized.llm.translator = { enabled: false };
+  if (!sanitized.subtitles) sanitized.subtitles = { enabled: true, mode: 'burn' };
+
+  return sanitized as ProcessingConfig;
+}
+
 const router = Router();
 const storageService = new StorageService();
 
@@ -19,9 +45,22 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
     const { title, description, config }: UploadVideoRequest = req.body;
     
     // Parse config if it's a string (from form data), otherwise use as-is
-    const parsedConfig = typeof config === 'string' ? JSON.parse(config) : config;
-    const finalConfig = parsedConfig || {};
-    console.log("config_upload", finalConfig);
+    let parsedConfig: any = {};
+    try {
+      parsedConfig = typeof config === 'string' ? JSON.parse(config) : config;
+    } catch (error) {
+      console.error("Failed to parse config JSON:", error);
+      console.error("Raw config received:", config);
+      // Use empty config as fallback
+      parsedConfig = {};
+    }
+
+    // Sanitize config to fix common JSON formatting issues
+    const sanitizedConfig = sanitizeConfig(parsedConfig || {});
+    const finalConfig = sanitizedConfig;
+
+    console.log("Original config:", parsedConfig);
+    console.log("Sanitized config:", finalConfig);
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });
     }
