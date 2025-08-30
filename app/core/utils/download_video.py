@@ -1,6 +1,6 @@
 import requests
 from pathlib import Path
-async def _download_video( video_url: str, work_dir: Path) -> Path:
+async def download_video( video_url: str, work_dir: Path) -> Path:
     """Download video from URL"""
     video_path = work_dir / "input_video.mp4"
     

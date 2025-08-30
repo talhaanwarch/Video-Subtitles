@@ -2,15 +2,50 @@ import { VideoStatus } from "../types/prisma.js";
 
 
 export interface ProcessingConfig {
-    videoOutput?: 'soft' | 'burn';
-  }
-
+  video?: {
+    input_language?: string;
+  };
+  audio?: {
+    separation?: {
+      enabled?: boolean;
+    };
+  };
+  asr?: {
+    backend?: 'local_whisper' | 'local_whisperx' | 'groq_whisper';
+    whisper_model?: string;
+  };
+  llm?: {
+    backend?: 'groq' | 'openai' | 'openrouter';
+    model?: string;
+    enhancer?: {
+      enabled?: boolean;
+    };
+    translator?: {
+      enabled?: boolean;
+      target_language?: string;
+    };
+  };
+  subtitles?: {
+    enabled?: boolean;
+    mode?: 'soft' | 'burn';
+    box_opacity?: number;
+    font_name?: string;
+    font_size?: number;
+  };
+  api?: {
+    groq_api_key?: string;
+    openai_api_key?: string;
+    openrouter_api_key?: string;
+  };
+  [key: string]: any;
+}
 
 
 
 export interface UploadVideoRequest {
     title: string;
     description?: string;
+    config?: ProcessingConfig;
 }
 
 export interface VideoResponse {

@@ -13,7 +13,7 @@ def _extract_audio_ffmpeg(input_video_path: str, output_audio_path: str,
     _run_cmd(cmd)
     return output_audio_path
 
-async def _extract_audio( video_path: Path, work_dir: Path) -> Path:
+async def extract_audio( video_path: Path, work_dir: Path) -> Path:
     """Extract audio from video using your existing function"""
     audio_path = work_dir / "audio.wav"
     

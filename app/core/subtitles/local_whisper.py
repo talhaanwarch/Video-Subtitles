@@ -1,10 +1,16 @@
 from faster_whisper import WhisperModel
 from pathlib import Path
 from typing import Dict, Any, List
+from core.subtitles.utils import save_subtitles
 
-async def _generate_subtitles(audio_path: Path) -> Dict[str, Any]:
+async def generate_subtitles(audio_path: Path, work_dir: Path) -> Dict[str, Any]:
     """Generate subtitles using your existing transcription function"""
-    return _transcribe_with_local_whisper(str(audio_path))
+    subtitles_data = _transcribe_with_local_whisper(str(audio_path))
+    srt_path = await save_subtitles(
+                subtitles_data, work_dir
+            )
+    
+    return srt_path
 
 def _transcribe_with_local_whisper( audio_path: str) -> Dict[str, Any]:
     """Your existing transcription function"""

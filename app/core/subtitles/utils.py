@@ -2,7 +2,7 @@ from typing import Dict, Any, List, Optional
 from pathlib import Path
 
 
-async def _save_subtitles( subtitles_data: Dict[str, Any], work_dir: Path) -> Optional[Path]:
+async def save_subtitles( subtitles_data: Dict[str, Any], work_dir: Path) -> Optional[Path]:
     """Save subtitles in requested formats"""
     srt_path = None
     

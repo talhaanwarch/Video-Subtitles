@@ -2,11 +2,11 @@ import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { env } from '../config/env.js';
 import { ProcessingConfig } from '../types/video.js';
-
+import { InputJsonValue } from '@prisma/client/runtime/library';
 
 export class VideoProcessor {
   
-  async startProcessing(videoId: string, config: ProcessingConfig = {}): Promise<void> {
+  async startProcessing(videoId: string, config: ProcessingConfig): Promise<void> {
     try {
       // Get video details
       const video = await prisma.video.findUnique({
@@ -24,11 +24,12 @@ export class VideoProcessor {
           status: 'PROCESSING',
           progress: 10,
           currentStep: 'Starting processing...',
-          processingConfig: config
+          processingConfig: config as any
         }
       });
 
       console.log(`Starting processing for video: ${videoId}`);
+      console.log(`Config: ${config}`);
 
       // Call Python API to start processing
       const response = await axios.post(

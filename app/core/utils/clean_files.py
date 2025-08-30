@@ -1,6 +1,6 @@
 from pathlib import Path
 import shutil
-async def _cleanup_files( work_dir: Path) -> None:
+async def cleanup_files( work_dir: Path) -> None:
     """Clean up temporary files"""
     try:
         if work_dir.exists():

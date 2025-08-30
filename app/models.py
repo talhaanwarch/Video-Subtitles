@@ -2,8 +2,51 @@ from pydantic import BaseModel
 from typing import Optional
 from enum import Enum
 
+class VocalsSeparationConfig(BaseModel):
+    enabled: Optional[bool] = False
+
+class AudioConfig(BaseModel):
+    separation: Optional[VocalsSeparationConfig] = VocalsSeparationConfig()
+
+class VideoConfig(BaseModel):
+    input_language: Optional[str] = 'en'
+
+class ASRConfig(BaseModel):
+    backend: Optional[str] = 'local_whisper'
+    whisper_model: Optional[str] = 'large-v3'
+
+class EnhancerConfig(BaseModel):
+    enabled: Optional[bool] = False
+
+class TranslatorConfig(BaseModel):
+    enabled: Optional[bool] = False
+    target_language: Optional[str] = 'urdu'
+ 
+class LLMConfig(BaseModel):
+    backend: Optional[str] = 'openrouter'
+    model: Optional[str] = 'google/gemini-2.0-flash-001'
+    enhancer: Optional[EnhancerConfig] = EnhancerConfig()
+    translator: Optional[TranslatorConfig] = TranslatorConfig()
+
+class SubtitlesConfig(BaseModel):
+    enabled: Optional[bool] = True
+    mode: Optional[str] = 'burn'
+    box_opacity: Optional[float] = 0.8
+    font_name: Optional[str] = 'Arial'
+    font_size: Optional[int] = 30
+
+class APIConfig(BaseModel):
+    groq_api_key: Optional[str] = ''
+    openai_api_key: Optional[str] = ''
+    openrouter_api_key: Optional[str] = ''
+
 class ProcessingConfig(BaseModel):
-    video_output_format: str = 'soft'
+    video: Optional[VideoConfig] = VideoConfig()
+    audio: Optional[AudioConfig] = AudioConfig()
+    asr: Optional[ASRConfig] = ASRConfig()
+    llm: Optional[LLMConfig] = LLMConfig()
+    subtitles: Optional[SubtitlesConfig] = SubtitlesConfig()
+    api: Optional[APIConfig] = APIConfig()
 
 class ProcessVideoRequest(BaseModel):
     video_id: str

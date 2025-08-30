@@ -1,5 +1,6 @@
 from .cmd import _run_cmd
-from .download_video import _download_video
-from .clean_files import _cleanup_files
+from .download_video import download_video
+from .clean_files import cleanup_files
 from .logger import logger
-__all__ = ["_run_cmd", "_download_video", "_cleanup_files", "logger"]
+from .check_gpu_availability import check_gpu_availability
+__all__ = ["_run_cmd", "download_video", "cleanup_files", "logger", "check_gpu_availability"]

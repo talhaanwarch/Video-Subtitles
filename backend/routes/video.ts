@@ -4,7 +4,7 @@ import { AuthRequest } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
 import { artifactUpload } from "../middleware/upload.js";
-import { UploadVideoRequest, VideoResponse,ProcessingConfig } from "../types/video.js";
+import { UploadVideoRequest, VideoResponse, ProcessingConfig,  } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
@@ -16,8 +16,12 @@ const storageService = new StorageService();
 router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
-    const { title, description, config }: UploadVideoRequest & { config?: ProcessingConfig } = req.body;
-    console.log("config_upload", config);
+    const { title, description, config }: UploadVideoRequest = req.body;
+    
+    // Parse config if it's a string (from form data), otherwise use as-is
+    const parsedConfig = typeof config === 'string' ? JSON.parse(config) : config;
+    const finalConfig = parsedConfig || {};
+    console.log("config_upload", finalConfig);
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });
     }
@@ -41,7 +45,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         supabaseUrl: url,
         supabasePath: path,
         userId: authReq.user.id,
-        processingConfig: config || {}
+        processingConfig: finalConfig,
       },
       include: {
         user: {
@@ -54,7 +58,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
     });
 
     // Start processing asynchronously
-    videoProcessor.startProcessing(videoId, config).catch((error: unknown) => {
+    videoProcessor.startProcessing(videoId, finalConfig).catch((error: unknown) => {
       console.error('Processing failed:', error);
     });
 
@@ -89,7 +93,7 @@ router.get("/status/:videoId", authMiddleware, async (req: Request, res: Respons
     // Get video details
     const video = await prisma.video.findFirst({
       where: {
-        id: videoId,
+        id: videoId!,
         userId: authReq.user.id
       }
     });
