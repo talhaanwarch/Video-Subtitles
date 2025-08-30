@@ -71,5 +71,6 @@ enum VideoStatus {
 enum ArtifactType {
   AUDIO
   SUBTITLES_SRT
+  SUBTITLES_JSON
   FINAL_VIDEO
 }

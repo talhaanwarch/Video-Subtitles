@@ -58,6 +58,7 @@ class ProcessVideoRequest(BaseModel):
 class ArtifactType(str, Enum):
     AUDIO = "AUDIO"
     SUBTITLES_SRT = "SUBTITLES_SRT"
+    SUBTITLES_JSON = "SUBTITLES_JSON"
     FINAL_VIDEO = "FINAL_VIDEO"
 
 class CallbackData(BaseModel):

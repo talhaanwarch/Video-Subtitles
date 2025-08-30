@@ -12,6 +12,7 @@ from core.subtitles import generate_subtitles
 from core.renderer import create_final_video
 from core.utils.download_video import download_video
 from core.utils.clean_files import cleanup_files
+from core.llm import enhance_with_llm, translate_with_llm
 
 class VideoProcessor:
     
@@ -26,6 +27,8 @@ class VideoProcessor:
         self._extract_audio = extract_audio
         self._separate_vocals = separate_audio_file
         self._generate_subtitles = generate_subtitles
+        self._enhance_subtitles = enhance_with_llm
+        self._translate_subtitles = translate_with_llm
         self._create_final_video = create_final_video
         self._cleanup_files = cleanup_files
        
@@ -73,7 +76,7 @@ class VideoProcessor:
 
                 if vocals_path:
                     await self.artifact_service.upload_artifact(
-                        vocals_path, video_id, ArtifactType.SUBTITLES_SRT
+                        vocals_path, video_id, ArtifactType.SUBTITLES_SRT #TODO
                     )
             else:
                 vocals_path = audio_path
@@ -83,11 +86,16 @@ class VideoProcessor:
                 video_id, "Generating subtitles", 50
             )
             
-            srt_path = await self._generate_subtitles(audio_path, work_dir)
+            json_path, srt_path = await self._generate_subtitles(audio_path, work_dir)
             
             if srt_path:
                 await self.artifact_service.upload_artifact(
                     srt_path, video_id, ArtifactType.SUBTITLES_SRT
+                )
+
+            if json_path:
+                await self.artifact_service.upload_artifact(
+                    json_path, video_id, ArtifactType.SUBTITLES_JSON
                 )
             
             # Step 4: Create final video

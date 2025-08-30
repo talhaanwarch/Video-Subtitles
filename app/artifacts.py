@@ -47,6 +47,7 @@ class ArtifactService:
         content_types = {
             ArtifactType.AUDIO: 'audio/wav',
             ArtifactType.SUBTITLES_SRT: 'text/plain',
+            ArtifactType.SUBTITLES_JSON: 'application/json',
             ArtifactType.FINAL_VIDEO: 'video/mp4'
         }
         return content_types.get(artifact_type, 'application/octet-stream')

@@ -49,6 +49,7 @@ export class StorageService {
         const extensions: Record<ArtifactType, string> = {
             'AUDIO': 'wav',
             'SUBTITLES_SRT': 'srt',
+            'SUBTITLES_JSON': 'json',
             'FINAL_VIDEO': 'mp4'
         };
         return extensions[artifactType] || 'bin';

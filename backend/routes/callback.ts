@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { videoProcessor } from '../services/videoProcessor.js';
 import { artifactService } from '../services/artifactService.js';
 import { artifactUpload } from '../middleware/upload.js';
+import { ArtifactType } from '../types/prisma.js';
 
 const router = Router();
 
@@ -47,17 +48,20 @@ router.post('/upload-artifact', artifactUpload.single('file'), async (req: Reque
             });
         }
 
-        // Validate artifact type
-        const validTypes = ['AUDIO', 'SUBTITLES_SRT',  'FINAL_VIDEO'];
+        // Validate and convert artifact type
+        const validTypes = ['AUDIO', 'SUBTITLES_SRT', 'SUBTITLES_JSON', 'FINAL_VIDEO'];
         if (!validTypes.includes(artifact_type)) {
             return res.status(400).json({ error: 'Invalid artifact type' });
         }
+
+        // Convert string to ArtifactType enum
+        const artifactTypeEnum = artifact_type as ArtifactType;
 
         // Upload artifact
         const artifact = await artifactService.uploadArtifact(
             file,
             video_id,
-            artifact_type
+            artifactTypeEnum
         );
 
         res.json({

@@ -1,18 +1,20 @@
 from typing import Dict, Any, List, Optional
 from pathlib import Path
-
+import json
 
 async def save_subtitles( subtitles_data: Dict[str, Any], work_dir: Path) -> Optional[Path]:
     """Save subtitles in requested formats"""
     srt_path = None
-    
+    json_path = None
     segments = subtitles_data.get("segments", [])
-    
+    json_path = work_dir / "subtitles.json"
+    write_json(str(json_path), segments)
 
     srt_path = work_dir / "subtitles.srt"
     _write_srt(str(srt_path), segments)
 
     
+    return json_path, srt_path
     return srt_path
 
 def _write_srt( path: str, segments: List[Dict[str, Any]]) -> None:
@@ -42,3 +44,13 @@ def _seconds_to_srt_time( seconds: float) -> str:
     secs = remainder // 1000
     millis = remainder % 1000
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def write_json(path: str, data: Any) -> None:
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+
+
+def read_json(path: str) -> Any:
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
