@@ -11,7 +11,8 @@ const envSchema  = z.object({
     DATABASE_URL: z.string().min(1, "Database URL required"),
 
     PORT: z.string().transform(Number).default("4000"),
-    NODE_ENV: z.enum(['development','production','test']).default("development")
+    NODE_ENV: z.enum(['development','production','test']).default("development"),
+    PYTHON_API_URL: z.string().min(1, "Python API URL required"),
 
 });
 

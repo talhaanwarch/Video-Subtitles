@@ -3,7 +3,6 @@ from typing import Optional, Dict, Any, List
 from enum import Enum
 
 class ProcessingConfig(BaseModel):
-    subtitle_format: str = 'both'
     video_output: str = 'soft'
 
 class ProcessVideoRequest(BaseModel):

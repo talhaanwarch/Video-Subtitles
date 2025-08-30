@@ -43,7 +43,7 @@ export class VideoProcessor {
           callback_url: `http://localhost:${env.PORT}/api/callback`
         },
         { 
-          timeout: 5000 // 5 seconds timeout for the initial call
+          timeout: 50000 // 5 seconds timeout for the initial call
         }
       );
 

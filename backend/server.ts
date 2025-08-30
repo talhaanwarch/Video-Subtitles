@@ -1,10 +1,10 @@
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env';
-import authRoutes from './routes/auth';
-import videoRoutes from './routes/video';
-import callbackRoutes from './routes/callback';
+import { env } from './config/env.js';
+import authRoutes from './routes/auth.js';
+import videoRoutes from './routes/video.js';
+import callbackRoutes from './routes/callback.js';
 
 const app = express();
 

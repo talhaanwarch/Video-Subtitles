@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { AuthRequest } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
-import { uploadMiddleware } from "../middleware/upload.js";
+import { artifactUpload } from "../middleware/upload.js";
 import { UploadVideoRequest, VideoResponse } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
@@ -13,7 +13,7 @@ const router = Router();
 const storageService = new StorageService();
 
 // Upload video
-router.post("/upload", authMiddleware, uploadMiddleware.single("video"), async (req: Request, res: Response, next: NextFunction) => {
+router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     const { title, description, config }: UploadVideoRequest & { config?: any } = req.body;

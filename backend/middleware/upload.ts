@@ -37,7 +37,7 @@ const createFileFilter = (allowedTypes: string[] = []) => {
     if (allowedTypes.includes(file.mimetype)) {
       cb(null, true);
     } else {
-      cb(new Error(`Invalid file type. Allowed types: ${allowedTypes.join(', ')}`));
+      cb(new Error(`Invalid file type ${file.mimetype}. Allowed types: ${allowedTypes.join(', ')}`));
     }
   };
 };
@@ -61,8 +61,8 @@ export const audioUpload = createUploadMiddleware('audio', 1024 * 1024 * 20); //
 export const subtitleUpload = createUploadMiddleware('subtitle', 1024 * 1024); // 1MB for subtitles
 export const genericUpload = createUploadMiddleware('any', 1024 * 1024 * 50); // 50MB for any file
 
-// Legacy export for backward compatibility
-export const uploadMiddleware = videoUpload;
+// // Legacy export for backward compatibility
+// export const uploadMiddleware = videoUpload;
 
 // Smart upload middleware that accepts multiple file types
 export const artifactUpload = multer({

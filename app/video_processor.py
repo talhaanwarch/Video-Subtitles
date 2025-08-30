@@ -56,8 +56,8 @@ class VideoProcessor:
             subtitles_data = await self._generate_subtitles(audio_path)
             
             # Save subtitle files
-            srt_path, json_path = await self._save_subtitles(
-                subtitles_data, work_dir, request.config.subtitle_format
+            srt_path = await self._save_subtitles(
+                subtitles_data, work_dir
             )
             
             if srt_path:
@@ -65,10 +65,7 @@ class VideoProcessor:
                     srt_path, video_id, ArtifactType.SUBTITLES_SRT
                 )
             
-            if json_path:
-                await self.artifact_service.upload_artifact(
-                    json_path, video_id, ArtifactType.SUBTITLES_JSON
-                )
+          
             
             # Step 4: Create final video
             await self.callback_service.update_progress(
@@ -173,24 +170,18 @@ class VideoProcessor:
         language = getattr(info, "language", None)
         return {"language": language, "segments": segments}
     
-    async def _save_subtitles(self, subtitles_data: Dict[str, Any], work_dir: Path, 
-                             format_type: str) -> tuple[Optional[Path], Optional[Path]]:
+    async def _save_subtitles(self, subtitles_data: Dict[str, Any], work_dir: Path) -> Optional[Path]:
         """Save subtitles in requested formats"""
         srt_path = None
-        json_path = None
         
         segments = subtitles_data.get("segments", [])
         
-        if format_type in ['srt', 'both']:
-            srt_path = work_dir / "subtitles.srt"
-            self._write_srt(str(srt_path), segments)
+  
+        srt_path = work_dir / "subtitles.srt"
+        self._write_srt(str(srt_path), segments)
+   
         
-        if format_type in ['json', 'both']:
-            json_path = work_dir / "subtitles.json"
-            with open(json_path, 'w') as f:
-                json.dump(subtitles_data, f, indent=2)
-        
-        return srt_path, json_path
+        return srt_path
     
     def _write_srt(self, path: str, segments: List[Dict[str, Any]]) -> None:
         """Your existing SRT writing function"""

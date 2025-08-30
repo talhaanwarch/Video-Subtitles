@@ -30,7 +30,7 @@ class ArtifactService:
                 )
                 
                 if response.status_code != 200:
-                    raise Exception(f"Upload failed: {response.text}")
+                    raise Exception(f"Upload failed: File {file_path.name} \n Artifact type {artifact_type.value} \n {response.text}")
                 
                 result = response.json()
                 print(f"Uploaded {artifact_type.value} for video {video_id}: {result.get('url')}")
@@ -44,7 +44,6 @@ class ArtifactService:
         content_types = {
             ArtifactType.AUDIO: 'audio/wav',
             ArtifactType.SUBTITLES_SRT: 'text/plain',
-            ArtifactType.SUBTITLES_JSON: 'application/json',
             ArtifactType.FINAL_VIDEO: 'video/mp4'
         }
         return content_types.get(artifact_type, 'application/octet-stream')

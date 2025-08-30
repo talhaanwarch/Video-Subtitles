@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { videoProcessor } from '../services/videoProcessor.js';
 import { artifactService } from '../services/artifactService.js';
-import { uploadMiddleware } from '../middleware/upload.js';
+import { artifactUpload } from '../middleware/upload.js';
 
 const router = Router();
 
@@ -36,7 +36,7 @@ router.post('/progress', async (req: Request, res: Response) => {
 });
 
 // Artifact upload callback
-router.post('/upload-artifact', uploadMiddleware.single('file'), async (req: Request, res: Response) => {
+router.post('/upload-artifact', artifactUpload.single('file'), async (req: Request, res: Response) => {
     try {
         const { video_id, artifact_type } = req.body;
         const file = req.file;
@@ -48,7 +48,7 @@ router.post('/upload-artifact', uploadMiddleware.single('file'), async (req: Req
         }
 
         // Validate artifact type
-        const validTypes = ['AUDIO', 'SUBTITLES_SRT', 'SUBTITLES_JSON', 'FINAL_VIDEO'];
+        const validTypes = ['AUDIO', 'SUBTITLES_SRT',  'FINAL_VIDEO'];
         if (!validTypes.includes(artifact_type)) {
             return res.status(400).json({ error: 'Invalid artifact type' });
         }
