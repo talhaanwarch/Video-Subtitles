@@ -3,7 +3,7 @@ from typing import Optional
 from enum import Enum
 
 class ProcessingConfig(BaseModel):
-    video_output: str = 'soft'
+    video_output_format: str = 'soft'
 
 class ProcessVideoRequest(BaseModel):
     video_id: str

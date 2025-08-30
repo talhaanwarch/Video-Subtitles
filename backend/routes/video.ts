@@ -17,7 +17,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
   const authReq = req as AuthRequest;
   try {
     const { title, description, config }: UploadVideoRequest & { config?: ProcessingConfig } = req.body;
-
+    console.log("config_upload", config);
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });
     }
