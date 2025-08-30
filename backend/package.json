@@ -13,7 +13,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "PROPRIETARY",
   "description": "",
   "devDependencies": {
     "@prisma/client": "^6.15.0",

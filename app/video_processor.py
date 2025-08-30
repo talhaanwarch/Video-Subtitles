@@ -13,6 +13,7 @@ from core.subtitles.utils import convert_json_to_srt
 from core.renderer import create_final_video
 from core.utils.download_video import download_video
 from core.utils.clean_files import cleanup_files
+from core.utils.progress_tracker import ProgressTracker, ProcessingStep
 from core.llm import enhance_with_llm, translate_with_llm
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
@@ -43,6 +44,9 @@ class VideoProcessor:
         print(f"AIConfig: {config}")
         print("Subtitles Config: ", config.subtitles.mode)
         
+        # Initialize progress tracker
+        progress_tracker = ProgressTracker(config)
+        
         try:
             # Create working directory
             work_dir = Path(self.temp_dir) / video_id
@@ -52,19 +56,23 @@ class VideoProcessor:
             
             # Step 1: Download video
             #===============================================================
+            progress = progress_tracker.get_step_progress(ProcessingStep.DOWNLOAD_VIDEO, 0)
             await self.callback_service.update_progress(
-                video_id, "Downloading video", 20
+                video_id, "Downloading video", progress
             )
             
             video_path = await self._download_video(request.video_url, work_dir)
+            progress = progress_tracker.complete_step(ProcessingStep.DOWNLOAD_VIDEO)
             
             # Step 2: Extract audio
             #===============================================================
+            progress = progress_tracker.get_step_progress(ProcessingStep.EXTRACT_AUDIO, 0)
             await self.callback_service.update_progress(
-                video_id, "Extracting audio", 30
+                video_id, "Extracting audio", progress
             )
             
             audio_path = await self._extract_audio(video_path, work_dir)
+            progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
             
             await self.artifact_service.upload_artifact(
                 audio_path, video_id, ArtifactType.AUDIO
@@ -73,9 +81,9 @@ class VideoProcessor:
             # Step 3: Separate vocals
             #===============================================================
             if config.audio.separation.enabled:
-                
+                progress = progress_tracker.get_step_progress(ProcessingStep.SEPARATE_VOCALS, 0)
                 await self.callback_service.update_progress(
-                    video_id, "Separating vocals", 40
+                    video_id, "Separating vocals", progress
                 )
                 vocals_path = self._separate_vocals(audio_path, work_dir)
                 print(f"Vocals path: {vocals_path}")
@@ -84,13 +92,15 @@ class VideoProcessor:
                     await self.artifact_service.upload_artifact(
                         vocals_path, video_id, ArtifactType.VOCALS 
                     )
+                progress = progress_tracker.complete_step(ProcessingStep.SEPARATE_VOCALS)
             else:
                 vocals_path = audio_path
 
             # Step 4: Generate subtitles
             #===============================================================
+            progress = progress_tracker.get_step_progress(ProcessingStep.GENERATE_SUBTITLES, 0)
             await self.callback_service.update_progress(
-                video_id, "Generating subtitles", 50
+                video_id, "Generating subtitles", progress
             )
             
             json_path, srt_path = await self._generate_subtitles(audio_path, work_dir)
@@ -102,29 +112,41 @@ class VideoProcessor:
                 await self.artifact_service.upload_artifact(
                     json_path, video_id, ArtifactType.SUBTITLES_JSON
                 )
+            progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUBTITLES)
             
             processed_srt_path = srt_path  # Default to original SRT
             
             if config.llm.enhancer.enabled:
+                progress = progress_tracker.get_step_progress(ProcessingStep.ENHANCE_SUBTITLES, 0)
+                await self.callback_service.update_progress(
+                    video_id, "Enhancing subtitles", progress
+                )
                 enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config)
                 await self.artifact_service.upload_artifact(
                     enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED
                 )
                 # Convert enhanced JSON to SRT for final video
                 processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
+                progress = progress_tracker.complete_step(ProcessingStep.ENHANCE_SUBTITLES)
                 
             if config.llm.translator.enabled and config.llm.translator.target_language:
+                progress = progress_tracker.get_step_progress(ProcessingStep.TRANSLATE_SUBTITLES, 0)
+                await self.callback_service.update_progress(
+                    video_id, "Translating subtitles", progress
+                )
                 translated_json_path = await self._translate_subtitles(json_path, work_dir, config)
                 await self.artifact_service.upload_artifact(
                     translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED
                 )
                 # Convert translated JSON to SRT for final video (overrides enhanced if both enabled)
                 processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
+                progress = progress_tracker.complete_step(ProcessingStep.TRANSLATE_SUBTITLES)
              
             #===============================================================
             # Step 5: Create final video
+            progress = progress_tracker.get_step_progress(ProcessingStep.CREATE_FINAL_VIDEO, 0)
             await self.callback_service.update_progress(
-                video_id, "Creating final video", 80
+                video_id, "Creating final video", progress
             )
             
             final_video_path = await self._create_final_video(
@@ -135,6 +157,7 @@ class VideoProcessor:
             await self.artifact_service.upload_artifact(
                 final_video_path, video_id, ArtifactType.FINAL_VIDEO
             )
+            progress = progress_tracker.complete_step(ProcessingStep.CREATE_FINAL_VIDEO)
             
             #===============================================================
             # Step 6: Complete
