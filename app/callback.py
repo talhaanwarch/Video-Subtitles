@@ -1,6 +1,8 @@
+"""
+Callback Service: Calls Node.js backend to update processing progress.
+"""
 import os
 import requests
-from typing import Optional
 from models import CallbackData
 
 class CallbackService:

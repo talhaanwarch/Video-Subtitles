@@ -1,5 +1,13 @@
 import { VideoStatus } from "../types/prisma.js";
 
+
+export interface ProcessingConfig {
+    videoOutput?: 'soft' | 'burn';
+  }
+
+
+
+
 export interface UploadVideoRequest {
     title: string;
     description?: string;

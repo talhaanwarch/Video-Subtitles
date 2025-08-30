@@ -20,24 +20,39 @@ User → Node.js Backend → Python FastAPI → Process Video → Upload Artifac
 
 ```
 subtitle-generation/
-├── node-backend/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── middleware/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── types/
-│   │   └── server.ts
+├── backend/
+│   ├── config/
+│   │   ├── env.ts
+│   │   └── supabase.ts
+│   ├── lib/
+│   │   └── prisma.ts
+│   ├── middleware/
+│   │   ├── auth.ts
+│   │   └── upload.ts
+│   ├── routes/
+│   │   ├── auth.ts
+│   │   ├── callback.ts
+│   │   └── video.ts
+│   ├── services/
+│   │   ├── artifactService.ts
+│   │   ├── storage.ts
+│   │   └── videoProcessor.ts
+│   ├── types/
+│   │   ├── auth.ts
+│   │   ├── prisma.ts
+│   │   └── video.ts
 │   ├── prisma/
 │   │   └── schema.prisma
 │   ├── package.json
+│   ├── server.ts
+│   ├── tsconfig.json
 │   └── .env
-├── python-core/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── processing/
-│   │   ├── services/
-│   │   └── models/
+├── app/
+│   ├── main.py
+│   ├── models.py
+│   ├── video_processor.py
+│   ├── callback.py
+│   ├── artifacts.py
 │   ├── requirements.txt
 │   └── .env
 └── docker-compose.yml
@@ -47,7 +62,7 @@ subtitle-generation/
 
 Create the database schema that will store users, videos, and artifacts.
 
-**File: `node-backend/prisma/schema.prisma`**
+**File: `backend/prisma/schema.prisma`**
 
 ```prisma
 generator client {
@@ -123,7 +138,6 @@ enum VideoStatus {
 enum ArtifactType {
   AUDIO
   SUBTITLES_SRT
-  SUBTITLES_JSON
   FINAL_VIDEO
 }
 ```
@@ -132,7 +146,7 @@ enum ArtifactType {
 
 ### Environment Configuration
 
-**File: `node-backend/.env`**
+**File: `backend/.env`**
 
 ```env
 DATABASE_URL="postgresql://user:pass@localhost:5432/subtitle_db"
@@ -147,50 +161,182 @@ NODE_ENV=development
 
 ### Package.json
 
-**File: `node-backend/package.json`**
+**File: `backend/package.json`**
 
 ```json
 {
-  "name": "subtitle-backend",
+  "name": "backend",
   "version": "1.0.0",
-  "main": "dist/server.js",
+  "type": "module",
+  "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev"
   },
-  "dependencies": {
-    "express": "^4.18.2",
-    "cors": "^2.8.5",
-    "helmet": "^7.1.0",
-    "multer": "^1.4.5-lts.1",
-    "axios": "^1.6.0",
-    "zod": "^3.22.4",
-    "dotenv": "^16.3.1",
-    "@supabase/supabase-js": "^2.38.4",
-    "@prisma/client": "^5.6.0"
-  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
   "devDependencies": {
-    "@types/express": "^4.17.21",
-    "@types/node": "^20.9.0",
-    "@types/cors": "^2.8.17",
-    "@types/multer": "^1.4.11",
-    "tsx": "^4.1.4",
-    "typescript": "^5.2.2",
-    "prisma": "^5.6.0"
+    "@prisma/client": "^6.15.0",
+    "@supabase/supabase-js": "^2.56.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/multer": "^2.0.0",
+    "@types/node": "^24.3.0",
+    "axios": "^1.11.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.1",
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "multer": "^2.0.2",
+    "prisma": "^6.15.0",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "zod": "^4.1.5"
   }
+}
+```
+
+### Environment Configuration
+
+**File: `backend/config/env.ts`**
+
+```typescript
+import {z} from "zod";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const envSchema  = z.object({
+    SUPABASE_URL: z.string().min(1,"Supabase URL Required"),
+    SUPABASE_ANON_KEY: z.string().min(1,"Supabase Annon Key Required"),
+    SUPABASE_SERVICE_KEY: z.string().min(1,"Supabase Service Key Required"),
+
+    DATABASE_URL: z.string().min(1, "Database URL required"),
+
+    PORT: z.string().transform(Number).default("4000"),
+    NODE_ENV: z.enum(['development','production','test']).default("development"),
+    PYTHON_API_URL: z.string().min(1, "Python API URL required"),
+
+});
+
+export const env = envSchema.parse(process.env);
+
+console.log(`🌍 Environment: ${env.NODE_ENV}`);
+console.log(`🚀 Port: ${env.PORT}`);
+```
+
+### Supabase Configuration
+
+**File: `backend/config/supabase.ts`**
+
+```typescript
+import { createClient } from "@supabase/supabase-js";
+import { env } from "./env.js";
+
+// Regular Supabase client for auth operations
+// Uses anon key - limited to Row Level Security (RLS) permissions
+export const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY,
+    {
+        auth: {
+            autoRefreshToken: true,
+            persistSession: false, // We handle sessions via JWT tokens instead
+            // Note: If email confirmation is enabled in Supabase Auth settings,
+            // signUp() won't return a session immediately - user must verify email first
+        },
+    }
+);
+
+// Admin Supabase client for server-side operations  
+// Uses service key - bypasses RLS, has full database access
+export const supabaseAdmin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_KEY,
+    {
+        auth: {
+            autoRefreshToken: true,
+            persistSession: false,
+        },
+    }
+);
+```
+
+### Type Definitions
+
+**File: `backend/types/prisma.ts`**
+
+```typescript
+export type { User, Video, Artifact, VideoStatus, ArtifactType } from '@prisma/client';
+```
+
+**File: `backend/types/auth.ts`**
+
+```typescript
+import { Request } from "express";
+import { User } from "./prisma.js";
+
+export interface AuthRequest extends Request {
+    user: User;
+}
+
+export interface LoginRequest {
+    email: string;
+    password: string;
+}
+
+export interface RegisterRequest {
+    email: string;
+    password: string;
+    name: string;
+}
+
+export interface AuthResponse {
+    user: User;
+    accessToken: string;
+    refreshToken: string;
+}
+```
+
+**File: `backend/types/video.ts`**
+
+```typescript
+import { VideoStatus } from "../types/prisma.js";
+
+export interface UploadVideoRequest {
+    title: string;
+    description?: string;
+}
+
+export interface VideoResponse {
+    id: string;
+    title: string;
+    description: string;
+    fileName: string;
+    fileSize: number;
+    mimeType: string;
+    duration: number;
+    supabaseUrl: string;
+    status: VideoStatus;
+    progress: number;
+    currentStep: string | null;
+    createdAt: Date;
+    user: {
+        id: string;
+        name: string | null;
+    };
 }
 ```
 
 ### Prisma Client Setup
 
-**File: `node-backend/src/lib/prisma.ts`**
+**File: `backend/lib/prisma.ts`**
 
 ```typescript
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient } from "@prisma/client";
+import { env } from "../config/env.js";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -198,19 +344,160 @@ const globalForPrisma = globalThis as unknown as {
 
 const prisma = globalForPrisma.prisma ?? new PrismaClient();
 
-if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+if (env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
 export default prisma;
 ```
 
 ### Video Processing Service
 
-**File: `node-backend/src/services/videoProcessor.ts`**
+### Authentication Middleware
+
+**File: `backend/middleware/auth.ts`**
+
+```typescript
+import { Request, Response, NextFunction } from "express";
+import { AuthRequest } from "../types/auth.js";
+import prisma from "../lib/prisma.js";
+import { supabase } from "../config/supabase.js";
+
+export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+    try{
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader?.startsWith("Bearer ")) {
+        throw new Error("Invalid authorization header");}
+    
+    const token = authHeader.replace("Bearer ", "");
+
+    // verify token with supabase
+
+    const { data: { user: supabaseUser }, error } = await supabase.auth.getUser(token);
+    // user:supabaseUser is just renaming
+    if (error || !supabaseUser) {
+        throw new Error("Invalid or expired token");
+    }
+
+   // create user in dabatabse
+   let dbUser = await prisma.user.findUnique({where:{id:supabaseUser.id}});
+
+   if (!dbUser){
+    dbUser = await prisma.user.create({data:{
+        id: supabaseUser.id,
+        email: supabaseUser.email,
+        name: supabaseUser?.user_metadata?.name,
+    }})
+   }
+
+   (req as AuthRequest).user = dbUser;
+   next();
+}
+catch(error){
+    console.error("Error in authMiddleware", error);
+    res.status(500).json({message: "Internal server error"});
+}
+}
+```
+
+### Upload Middleware
+
+**File: `backend/middleware/upload.ts`**
+
+```typescript
+import multer from 'multer';
+import { Request } from 'express';
+
+// Define allowed MIME types for different contexts
+const MIME_TYPES = {
+  video: [
+    'video/mp4',
+    'video/mpeg', 
+    'video/quicktime',
+    'video/x-msvideo', // .avi
+    'video/x-ms-wmv'   // .wmv
+  ],
+  audio: [
+    'audio/wav',
+    'audio/wave',
+    'audio/x-wav',
+    'audio/mpeg',
+    'audio/mp3'
+  ],
+  subtitle: [
+    'text/plain',           // .srt files
+    'application/json',     // .json files
+    'text/srt'             // some systems use this for .srt
+  ],
+  any: [] // No restrictions
+};
+
+// Create configurable file filter
+const createFileFilter = (allowedTypes: string[] = []) => {
+  return (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+    // If no restrictions, allow all files
+    if (allowedTypes.length === 0) {
+      cb(null, true);
+      return;
+    }
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`Invalid file type ${file.mimetype}. Allowed types: ${allowedTypes.join(', ')}`));
+    }
+  };
+};
+
+// Create multer instances for different contexts
+const createUploadMiddleware = (fileTypes: keyof typeof MIME_TYPES = 'any', maxSize: number = 1024 * 1024 * 100) => {
+  const allowedTypes = MIME_TYPES[fileTypes];
+  
+  return multer({
+    storage: multer.memoryStorage(),
+    fileFilter: createFileFilter(allowedTypes),
+    limits: {
+      fileSize: maxSize,
+    },
+  });
+};
+
+// Export specific middleware instances
+export const videoUpload = createUploadMiddleware('video', 1024 * 1024 * 50); // 50MB for videos
+export const audioUpload = createUploadMiddleware('audio', 1024 * 1024 * 20); // 20MB for audio
+export const subtitleUpload = createUploadMiddleware('subtitle', 1024 * 1024); // 1MB for subtitles
+export const genericUpload = createUploadMiddleware('any', 1024 * 1024 * 50); // 50MB for any file
+
+// Smart upload middleware that accepts multiple file types
+export const artifactUpload = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: (req: Request, file: Express.Multer.File, cb: multer.FileFilterCallback) => {
+    // Combine all allowed types for artifacts
+    const allArtifactTypes = [
+      ...MIME_TYPES.video,
+      ...MIME_TYPES.audio, 
+      ...MIME_TYPES.subtitle
+    ];
+
+    if (allArtifactTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error(`Invalid artifact file type: ${file.mimetype}. Allowed: ${allArtifactTypes.join(', ')}`));
+    }
+  },
+  limits: {
+    fileSize: 1024 * 1024 * 50  , // 50MB max
+  },
+});
+```
+
+### Video Processing Service
+
+**File: `backend/services/videoProcessor.ts`**
 
 ```typescript
 import axios from 'axios';
-import prisma from '../lib/prisma';
-import { env } from '../config/env';
+import prisma from '../lib/prisma.js';
+import { env } from '../config/env.js';
 
 export interface ProcessingConfig {
   subtitleFormat?: 'srt' | 'json' | 'both';
@@ -250,10 +537,9 @@ export class VideoProcessor {
           video_id: videoId,
           video_url: video.supabaseUrl,
           config: config,
-          callback_url: `http://localhost:${env.PORT}/api/callback`
         },
         { 
-          timeout: 5000 // 5 seconds timeout for the initial call
+          timeout: 50000 // 50 seconds timeout for the initial call
         }
       );
 
@@ -407,13 +693,13 @@ export class ArtifactService {
 export const artifactService = new ArtifactService();
 ```
 
-### Simplified Storage Service
+### Storage Service
 
-**File: `node-backend/src/services/storage.ts`**
+**File: `backend/services/storage.ts`**
 
 ```typescript
-import { supabaseAdmin } from "../config/supabase";
-import { ArtifactType } from '@prisma/client';
+import { supabaseAdmin } from "../config/supabase.js";
+import { ArtifactType } from '../types/prisma.js';
 
 export class StorageService {
     private bucketName: string = "upload-bucket";
@@ -463,7 +749,6 @@ export class StorageService {
         const extensions: Record<ArtifactType, string> = {
             'AUDIO': 'wav',
             'SUBTITLES_SRT': 'srt',
-            'SUBTITLES_JSON': 'json',
             'FINAL_VIDEO': 'mp4'
         };
         return extensions[artifactType] || 'bin';
@@ -483,13 +768,13 @@ export class StorageService {
 
 ### Updated Callback Routes
 
-**File: `node-backend/src/routes/callback.ts`**
+**File: `backend/routes/callback.ts`**
 
 ```typescript
 import { Router, Request, Response } from 'express';
-import { videoProcessor } from '../services/videoProcessor';
-import { artifactService } from '../services/artifactService';
-import { artifactUpload } from '../middleware/upload'; // Use artifact-specific middleware
+import { videoProcessor } from '../services/videoProcessor.js';
+import { artifactService } from '../services/artifactService.js';
+import { artifactUpload } from '../middleware/upload.js';
 
 const router = Router();
 
@@ -536,7 +821,7 @@ router.post('/upload-artifact', artifactUpload.single('file'), async (req: Reque
         }
 
         // Validate artifact type
-        const validTypes = ['AUDIO', 'SUBTITLES_SRT', 'SUBTITLES_JSON', 'FINAL_VIDEO'];
+        const validTypes = ['AUDIO', 'SUBTITLES_SRT', 'FINAL_VIDEO'];
         if (!validTypes.includes(artifact_type)) {
             return res.status(400).json({ error: 'Invalid artifact type' });
         }
@@ -569,25 +854,25 @@ export default router;
 
 ### Updated Video Routes
 
-**File: `node-backend/src/routes/video.ts`**
+**File: `backend/routes/video.ts`**
 
 ```typescript
 import { Router, Request, Response, NextFunction } from "express";
 import { randomUUID } from "crypto";
-import { AuthRequest } from "../types/auth";
-import { authMiddleware } from "../middleware/auth";
-import prisma from "../lib/prisma";
-import { videoUpload } from "../middleware/upload"; // Use specific video upload
-import { UploadVideoRequest, VideoResponse } from "../types/video";
-import { StorageService } from "../services/storage";
-import { videoProcessor } from "../services/videoProcessor";
-import { artifactService } from "../services/artifactService";
+import { AuthRequest } from "../types/auth.js";
+import { authMiddleware } from "../middleware/auth.js";
+import prisma from "../lib/prisma.js";
+import { artifactUpload } from "../middleware/upload.js";
+import { UploadVideoRequest, VideoResponse } from "../types/video.js";
+import { StorageService } from "../services/storage.js";
+import { videoProcessor } from "../services/videoProcessor.js";
+import { artifactService } from "../services/artifactService.js";
 
 const router = Router();
 const storageService = new StorageService();
 
-// Upload video - use videoUpload middleware for video-specific validation
-router.post("/upload", authMiddleware, videoUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
+// Upload video
+router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     const { title, description, config }: UploadVideoRequest & { config?: any } = req.body;
@@ -734,16 +1019,16 @@ export default router;
 
 ### Updated Server Setup
 
-**File: `node-backend/src/server.ts`**
+**File: `backend/server.ts`**
 
 ```typescript
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { env } from './config/env';
-import authRoutes from './routes/auth';
-import videoRoutes from './routes/video';
-import callbackRoutes from './routes/callback';
+import { env } from './config/env.js';
+import authRoutes from './routes/auth.js';
+import videoRoutes from './routes/video.js';
+import callbackRoutes from './routes/callback.js';
 
 const app = express();
 
@@ -802,7 +1087,7 @@ app.listen(env.PORT, () => {
 
 ### Environment Configuration
 
-**File: `python-core/.env`**
+**File: `app/.env`**
 
 ```env
 NODE_API_URL=http://localhost:4000
@@ -814,7 +1099,7 @@ PYTHON_ENV=development
 
 ### Requirements
 
-**File: `python-core/requirements.txt`**
+**File: `app/requirements.txt`**
 
 ```txt
 fastapi==0.104.1
@@ -830,7 +1115,7 @@ torchaudio==2.1.0
 
 ### Models and Types
 
-**File: `python-core/app/models.py`**
+**File: `app/models.py`**
 
 ```python
 from pydantic import BaseModel
@@ -838,24 +1123,18 @@ from typing import Optional, Dict, Any, List
 from enum import Enum
 
 class ProcessingConfig(BaseModel):
-    subtitle_format: str = 'both'
     video_output: str = 'soft'
 
 class ProcessVideoRequest(BaseModel):
     video_id: str
     video_url: str
     config: ProcessingConfig
-    callback_url: str
 
-class ProcessingStep(BaseModel):
-    name: str
-    progress: int
-    description: str
+
 
 class ArtifactType(str, Enum):
     AUDIO = "AUDIO"
     SUBTITLES_SRT = "SUBTITLES_SRT"
-    SUBTITLES_JSON = "SUBTITLES_JSON"
     FINAL_VIDEO = "FINAL_VIDEO"
 
 class CallbackData(BaseModel):
@@ -864,15 +1143,12 @@ class CallbackData(BaseModel):
     progress: int
     error_message: Optional[str] = None
 
-class ArtifactUploadData(BaseModel):
-    video_id: str
-    artifact_type: str
-    file_path: str
+
 ```
 
 ### Processing Pipeline
 
-**File: `python-core/app/processing/video_processor.py`**
+**File: `app/video_processor.py`**
 
 ```python
 import os
@@ -885,9 +1161,9 @@ from typing import Dict, Any, List, Optional
 import requests
 from faster_whisper import WhisperModel
 
-from ..models import ProcessVideoRequest, ArtifactType, CallbackData
-from ..services.callback_service import CallbackService
-from ..services.artifact_service import ArtifactService
+from models import ProcessVideoRequest, ArtifactType, CallbackData
+from callback import CallbackService
+from artifacts import ArtifactService
 
 class VideoProcessor:
     
@@ -933,18 +1209,13 @@ class VideoProcessor:
             subtitles_data = await self._generate_subtitles(audio_path)
             
             # Save subtitle files
-            srt_path, json_path = await self._save_subtitles(
-                subtitles_data, work_dir, request.config.subtitle_format
+            srt_path = await self._save_subtitles(
+                subtitles_data, work_dir
             )
             
             if srt_path:
                 await self.artifact_service.upload_artifact(
                     srt_path, video_id, ArtifactType.SUBTITLES_SRT
-                )
-            
-            if json_path:
-                await self.artifact_service.upload_artifact(
-                    json_path, video_id, ArtifactType.SUBTITLES_JSON
                 )
             
             # Step 4: Create final video
@@ -1050,24 +1321,16 @@ class VideoProcessor:
         language = getattr(info, "language", None)
         return {"language": language, "segments": segments}
     
-    async def _save_subtitles(self, subtitles_data: Dict[str, Any], work_dir: Path, 
-                             format_type: str) -> tuple[Optional[Path], Optional[Path]]:
+    async def _save_subtitles(self, subtitles_data: Dict[str, Any], work_dir: Path) -> Optional[Path]:
         """Save subtitles in requested formats"""
         srt_path = None
-        json_path = None
         
         segments = subtitles_data.get("segments", [])
         
-        if format_type in ['srt', 'both']:
-            srt_path = work_dir / "subtitles.srt"
-            self._write_srt(str(srt_path), segments)
+        srt_path = work_dir / "subtitles.srt"
+        self._write_srt(str(srt_path), segments)
         
-        if format_type in ['json', 'both']:
-            json_path = work_dir / "subtitles.json"
-            with open(json_path, 'w') as f:
-                json.dump(subtitles_data, f, indent=2)
-        
-        return srt_path, json_path
+        return srt_path
     
     def _write_srt(self, path: str, segments: List[Dict[str, Any]]) -> None:
         """Your existing SRT writing function"""
@@ -1134,13 +1397,13 @@ class VideoProcessor:
 
 ### Callback Service
 
-**File: `python-core/app/services/callback_service.py`**
+**File: `app/callback.py`**
 
 ```python
 import os
 import requests
 from typing import Optional
-from ..models import CallbackData
+from models import CallbackData
 
 class CallbackService:
     
@@ -1197,13 +1460,13 @@ class CallbackService:
 
 ### Artifact Service
 
-**File: `python-core/app/services/artifact_service.py`**
+**File: `app/artifacts.py`**
 
 ```python
 import os
 import requests
 from pathlib import Path
-from ..models import ArtifactType
+from models import ArtifactType
 
 class ArtifactService:
     
@@ -1246,7 +1509,6 @@ class ArtifactService:
         content_types = {
             ArtifactType.AUDIO: 'audio/wav',
             ArtifactType.SUBTITLES_SRT: 'text/plain',
-            ArtifactType.SUBTITLES_JSON: 'application/json',
             ArtifactType.FINAL_VIDEO: 'video/mp4'
         }
         return content_types.get(artifact_type, 'application/octet-stream')
@@ -1254,7 +1516,7 @@ class ArtifactService:
 
 ### Main FastAPI Application
 
-**File: `python-core/app/main.py`**
+**File: `app/main.py`**
 
 ```python
 import asyncio
@@ -1263,10 +1525,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks
 from dotenv import load_dotenv
 
-from .models import ProcessVideoRequest
-from .processing.video_processor import VideoProcessor
-from .services.callback_service import CallbackService
-from .services.artifact_service import ArtifactService
+from models import ProcessVideoRequest
+from video_processor import VideoProcessor
+from callback import CallbackService
+from artifacts import ArtifactService
 
 # Load environment variables
 load_dotenv()
@@ -1326,7 +1588,7 @@ async def process_video(request: ProcessVideoRequest, background_tasks: Backgrou
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
-        "app.main:app",
+        "main:app",
         host="0.0.0.0",
         port=8000,
         reload=True if os.getenv('PYTHON_ENV') == 'development' else False
@@ -1341,9 +1603,9 @@ if __name__ == "__main__":
 version: '3.8'
 
 services:
-  node-backend:
+  backend:
     build: 
-      context: ./node-backend
+      context: ./backend
       dockerfile: Dockerfile
     ports:
       - "4000:4000"
@@ -1352,26 +1614,26 @@ services:
       - SUPABASE_URL=${SUPABASE_URL}
       - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
       - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
-      - PYTHON_API_URL=http://python-core:8000
+      - PYTHON_API_URL=http://app:8000
       - NODE_ENV=development
     depends_on:
-      - python-core
+      - app
     volumes:
-      - ./node-backend:/app
+      - ./backend:/app
       - /app/node_modules
 
-  python-core:
+  app:
     build:
-      context: ./python-core
+      context: ./app
       dockerfile: Dockerfile
     ports:
       - "8000:8000"
     environment:
-      - NODE_API_URL=http://node-backend:4000
+      - NODE_API_URL=http://backend:4000
       - PYTHON_ENV=development
       - TEMP_DIR=/tmp/processing
     volumes:
-      - ./python-core:/app
+      - ./app:/app
       - /tmp:/tmp/processing
 
 networks:
@@ -1379,7 +1641,7 @@ networks:
     name: subtitle-generation
 ```
 
-**File: `node-backend/Dockerfile`**
+**File: `backend/Dockerfile`**
 
 ```dockerfile
 FROM node:18-alpine
@@ -1400,7 +1662,7 @@ EXPOSE 4000
 CMD ["npm", "start"]
 ```
 
-**File: `python-core/Dockerfile`**
+**File: `app/Dockerfile`**
 
 ```dockerfile
 FROM python:3.11-slim
@@ -1430,21 +1692,21 @@ CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
 ```bash
 mkdir subtitle-generation
 cd subtitle-generation
-mkdir -p node-backend/src python-core/app
+mkdir -p backend app
 ```
 
 2. **Setup Node.js backend**
 ```bash
-cd node-backend
+cd backend
 npm install
 # Copy all the Node.js files from above
 npm run db:generate
 npm run db:push
 ```
 
-3. **Setup Python core**
+3. **Setup Python app**
 ```bash
-cd python-core
+cd app
 python -m venv venv
 source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
@@ -1461,12 +1723,12 @@ pip install -r requirements.txt
 5. **Start the services**
 ```bash
 # Terminal 1 - Node.js backend
-cd node-backend
+cd backend
 npm run dev
 
-# Terminal 2 - Python core
-cd python-core
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+# Terminal 2 - Python app
+cd app
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
 ```
 
 ### Testing the System

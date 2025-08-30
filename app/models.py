@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional, Dict, Any, List
+from typing import Optional
 from enum import Enum
 
 class ProcessingConfig(BaseModel):
@@ -9,12 +9,8 @@ class ProcessVideoRequest(BaseModel):
     video_id: str
     video_url: str
     config: ProcessingConfig
-    callback_url: str
 
-class ProcessingStep(BaseModel):
-    name: str
-    progress: int
-    description: str
+
 
 class ArtifactType(str, Enum):
     AUDIO = "AUDIO"
@@ -27,7 +23,3 @@ class CallbackData(BaseModel):
     progress: int
     error_message: Optional[str] = None
 
-class ArtifactUploadData(BaseModel):
-    video_id: str
-    artifact_type: str
-    file_path: str

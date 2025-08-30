@@ -44,6 +44,7 @@ class VideoProcessor:
             )
             
             audio_path = await self._extract_audio(video_path, work_dir)
+            
             await self.artifact_service.upload_artifact(
                 audio_path, video_id, ArtifactType.AUDIO
             )

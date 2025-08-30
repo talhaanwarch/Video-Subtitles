@@ -1,11 +1,8 @@
 import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { env } from '../config/env.js';
+import { ProcessingConfig } from '../types/video.js';
 
-export interface ProcessingConfig {
-  subtitleFormat?: 'srt' | 'json' | 'both';
-  videoOutput?: 'soft' | 'burn';
-}
 
 export class VideoProcessor {
   
@@ -40,7 +37,6 @@ export class VideoProcessor {
           video_id: videoId,
           video_url: video.supabaseUrl,
           config: config,
-          callback_url: `http://localhost:${env.PORT}/api/callback`
         },
         { 
           timeout: 50000 // 5 seconds timeout for the initial call

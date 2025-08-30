@@ -4,7 +4,7 @@ import { AuthRequest } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
 import { artifactUpload } from "../middleware/upload.js";
-import { UploadVideoRequest, VideoResponse } from "../types/video.js";
+import { UploadVideoRequest, VideoResponse,ProcessingConfig } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
@@ -16,7 +16,7 @@ const storageService = new StorageService();
 router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
-    const { title, description, config }: UploadVideoRequest & { config?: any } = req.body;
+    const { title, description, config }: UploadVideoRequest & { config?: ProcessingConfig } = req.body;
 
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });

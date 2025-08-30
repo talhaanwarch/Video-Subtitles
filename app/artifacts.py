@@ -1,3 +1,6 @@
+"""
+Artifact Service: Calls Node.js backend to upload artifacts to Supabase Storage.
+"""
 import os
 import requests
 from pathlib import Path
