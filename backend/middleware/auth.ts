@@ -26,7 +26,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
    if (!dbUser){
     dbUser = await prisma.user.create({data:{
         id: supabaseUser.id,
-        email: supabaseUser.email,
+        email: supabaseUser.email || '',
         name: supabaseUser?.user_metadata?.name,
     }})
    }

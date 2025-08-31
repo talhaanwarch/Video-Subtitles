@@ -67,7 +67,7 @@ router.post('/upload-artifact', artifactUpload.single('file'), async (req: Reque
         res.json({
             success: true,
             artifact_id: artifact.id,
-            url: artifact.url,
+            s3_key: artifact.s3Key,
             file_size: artifact.fileSize
         });
 

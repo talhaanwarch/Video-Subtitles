@@ -29,8 +29,10 @@ model Video {
   fileSize        Int         @map("file_size")
   mimeType        String      @map("mime_type")
   duration        Int         @default(0)
-  supabaseUrl     String      @map("supabase_url")
-  supabasePath    String      @map("supabase_path")
+  
+  // S3 storage - no more Supabase fields
+  s3Key           String      @map("s3_key")
+  
   status          VideoStatus @default(UPLOADED)
   progress        Int         @default(0)
   currentStep     String?     @map("current_step")
@@ -51,8 +53,10 @@ model Artifact {
   id           String       @id @default(uuid())
   videoId      String       @map("video_id")
   type         ArtifactType
-  supabaseUrl  String       @map("supabase_url")
-  supabasePath String       @map("supabase_path")
+  
+  // S3 storage - no more Supabase fields
+  s3Key        String       @map("s3_key")
+  
   fileSize     Int?         @map("file_size")
   createdAt    DateTime     @default(now()) @map("created_at")
   

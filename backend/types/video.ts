@@ -56,7 +56,6 @@ export interface VideoResponse {
     fileSize: number;
     mimeType: string;
     duration: number;
-    supabaseUrl: string;
     status: VideoStatus;
     progress: number;
     currentStep: string | null;
