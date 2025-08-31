@@ -8,21 +8,8 @@ import { UploadVideoRequest, VideoResponse, ProcessingConfig,  } from "../types/
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
+import { sanitizeConfig, ConfigValidationError } from "../utils/configValidation.js";
 
-// Helper function to sanitize config and fix common JSON formatting issues
-function sanitizeConfig(config: any): ProcessingConfig {
-  const sanitized = JSON.parse(JSON.stringify(config)); // Deep copy
-
-
-
-  // Ensure required structure exists with defaults
-  if (!sanitized.llm) sanitized.llm = {};
-  if (!sanitized.llm.enhancer) sanitized.llm.enhancer = { enabled: false };
-  if (!sanitized.llm.translator) sanitized.llm.translator = { enabled: false };
-  if (!sanitized.subtitles) sanitized.subtitles = { enabled: true, mode: 'burn' };
-
-  return sanitized as ProcessingConfig;
-}
 
 const router = Router();
 const storageService = new StorageService();
@@ -33,22 +20,19 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
   try {
     const { title, description, config }: UploadVideoRequest = req.body;
     
-    // Parse config if it's a string (from form data), otherwise use as-is
-    let parsedConfig: any = {};
+
+
+    // Sanitize and validate config
+    let finalConfig: ProcessingConfig;
     try {
-      parsedConfig = typeof config === 'string' ? JSON.parse(config) : config;
+      finalConfig = sanitizeConfig(config || {});
     } catch (error) {
-      console.error("Failed to parse config JSON:", error);
-      console.error("Raw config received:", config);
-      // Use empty config as fallback
-      parsedConfig = {};
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
     }
 
-    // Sanitize config to fix common JSON formatting issues
-    const sanitizedConfig = sanitizeConfig(parsedConfig || {});
-    const finalConfig = sanitizedConfig;
-
-    console.log("Original config:", parsedConfig);
     console.log("Sanitized config:", finalConfig);
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });

@@ -10,7 +10,7 @@ load_dotenv()
 
 from core.utils import logger
 from core.llm.base import process_batched_with_llm
-from core.subtitles.utils import read_json, write_json
+from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
 

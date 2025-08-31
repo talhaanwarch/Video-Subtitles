@@ -8,14 +8,13 @@ from artifacts import ArtifactService
 
 from core.audio.extract import extract_audio
 from core.audio.separator import separate_audio_file
-from core.subtitles import generate_subtitles
-from core.subtitles.utils import convert_json_to_srt
+from core.transcribe import generate_subtitles
+from core.transcribe import convert_json_to_srt
 from core.renderer import create_final_video
 from core.utils.download_video import download_video
 from core.utils.clean_files import cleanup_files
 from core.utils.progress_tracker import ProgressTracker, ProcessingStep
 from core.utils.video_info import get_video_duration
-from core.llm import enhance_with_llm, translate_with_llm
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
 
@@ -114,7 +113,7 @@ class VideoProcessor:
                 video_id, "Generating subtitles", progress
             )
             
-            json_path, srt_path = await self._generate_subtitles(audio_path, work_dir)
+            json_path, srt_path = await self._generate_subtitles(audio_path, work_dir,config)
             
             if srt_path and json_path:
                 await self.artifact_service.upload_artifact(
