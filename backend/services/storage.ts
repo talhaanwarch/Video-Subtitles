@@ -1,32 +1,31 @@
-import { supabaseAdmin } from "../config/supabase.js";
+import { S3Service } from './s3Service.js';
 import { ArtifactType } from '../types/prisma.js';
 
 export class StorageService {
-    private bucketName: string = "upload-bucket";
+    private s3Service: S3Service;
+
+    constructor() {
+        // S3 is now required
+        this.s3Service = new S3Service();
+    }
 
     /**
-     * Upload any file to storage with specified path
+     * Upload any file to S3 storage
      */
     async uploadFile(file: Express.Multer.File, filePath: string) {
-        const { data, error } = await supabaseAdmin.storage
-            .from(this.bucketName)
-            .upload(filePath, file.buffer, {
-                contentType: file.mimetype,
-                duplex: "half",
-            });
-
-        if (error) {
-            throw new Error(`Upload failed: ${error.message}`);
-        }
-
-        const { data: urlData } = supabaseAdmin.storage
-            .from(this.bucketName)
-            .getPublicUrl(filePath);
+        const s3Key = await this.s3Service.uploadFile(file, filePath);
         
         return {
-            path: filePath,
-            url: urlData.publicUrl,
+            path: s3Key,
+            url: null, // No URLs stored - use signed URLs on demand
         };
+    }
+
+    /**
+     * Generate signed URL when needed
+     */
+    async getSignedUrl(s3Key: string): Promise<string> {
+        return await this.s3Service.getSignedUrl(s3Key);
     }
 
     /**
@@ -63,13 +62,7 @@ export class StorageService {
         return extensions[artifactType] || 'bin';
     }
 
-    async deleteFile(path: string) {
-        const { error } = await supabaseAdmin.storage
-            .from(this.bucketName)
-            .remove([path]);
-
-        if (error) {
-            throw new Error(`Delete failed: ${error.message}`);
-        }
+    async deleteFile(s3Key: string) {
+        await this.s3Service.deleteFile(s3Key);
     }
 }

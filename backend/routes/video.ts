@@ -8,7 +8,6 @@ import { UploadVideoRequest, VideoResponse, ProcessingConfig,  } from "../types/
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
-import { getVideoDuration } from "../utils/video.js";
 
 // Helper function to sanitize config and fix common JSON formatting issues
 function sanitizeConfig(config: any): ProcessingConfig {
@@ -57,14 +56,13 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
 
     const videoId = randomUUID();
     
-    // Build path and upload to Supabase Storage
+    // Build S3 key and upload to S3
     const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
-    const { path, url } = await storageService.uploadFile(authReq.file, filePath);
+    const { path } = await storageService.uploadFile(authReq.file, filePath);
 
-    // Duration will be updated by Python processor via /duration endpoint
     let duration = 0;
 
-    // Create video record in database
+    // Create video record with S3 key
     const video = await prisma.video.create({
       data: {
         id: videoId,
@@ -74,8 +72,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         fileSize: authReq.file.size,
         mimeType: authReq.file.mimetype,
         duration,
-        supabaseUrl: url,
-        supabasePath: path,
+        s3Key: path, // Store S3 key only
         userId: authReq.user.id,
         processingConfig: finalConfig,
       },
@@ -102,7 +99,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       fileSize: video.fileSize,
       mimeType: video.mimeType,
       duration: video.duration,
-      supabaseUrl: video.supabaseUrl,
+      // No direct URL in response - use signed URL endpoint
       status: video.status,
       progress: video.progress,
       currentStep: video.currentStep,
@@ -172,7 +169,6 @@ router.get("/status/:videoId", authMiddleware, async (req: Request, res: Respons
       artifacts: artifacts.map((artifact: any) => ({
         id: artifact.id,
         type: artifact.type,
-        url: artifact.supabaseUrl,
         fileSize: artifact.fileSize,
         createdAt: artifact.createdAt
       }))
@@ -248,11 +244,9 @@ router.get("/artifacts", authMiddleware, async (req: Request, res: Response) => 
       videos: videos.map((video: any) => ({
         id: video.id,
         title: video.title,
-        videoUrl: video.supabaseUrl,
         artifacts: video.artifacts.map((artifact: any) => ({
           id: artifact.id,
-          type: artifact.type,
-          url: artifact.supabaseUrl
+          type: artifact.type
         }))
       })),
       pagination: {
@@ -268,6 +262,80 @@ router.get("/artifacts", authMiddleware, async (req: Request, res: Response) => 
   } catch (error) {
     console.error('Paginated video list error:', error);
     res.status(500).json({ error: 'Failed to get paginated video list' });
+  }
+});
+
+// Get signed URL for video access
+router.get('/:id/url', authMiddleware, async (req: Request, res: Response) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { id } = req.params;
+
+    if (!id) {
+      return res.status(400).json({ message: 'Video ID is required' });
+    }
+
+    // Verify user owns this video
+    const video = await prisma.video.findFirst({
+      where: {
+        id,
+        userId: authReq.user.id
+      }
+    });
+
+    if (!video) {
+      return res.status(404).json({ message: 'Video not found' });
+    }
+
+    // Use s3Key from database
+    const signedUrl = await storageService.getSignedUrl(video.s3Key);
+
+    res.json({
+      url: signedUrl,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString() // 1 hour
+    });
+
+  } catch (error) {
+    console.error('Signed URL generation error:', error);
+    res.status(500).json({ error: 'Failed to generate access URL' });
+  }
+});
+
+// Get signed URL for artifact access
+router.get('/artifact/:id/url', authMiddleware, async (req: Request, res: Response) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { id } = req.params;
+
+    if (!id) {
+      return res.status(400).json({ message: 'Artifact ID is required' });
+    }
+
+    // Verify user owns this artifact (through video ownership)
+    const artifact = await prisma.artifact.findFirst({
+      where: {
+        id,
+        video: {
+          userId: authReq.user.id
+        }
+      }
+    });
+
+    if (!artifact) {
+      return res.status(404).json({ message: 'Artifact not found' });
+    }
+
+    // Use s3Key from database
+    const signedUrl = await storageService.getSignedUrl(artifact.s3Key);
+
+    res.json({
+      url: signedUrl,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString()
+    });
+
+  } catch (error) {
+    console.error('Signed URL generation error:', error);
+    res.status(500).json({ error: 'Failed to generate access URL' });
   }
 });
 

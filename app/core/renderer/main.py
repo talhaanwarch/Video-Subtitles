@@ -18,5 +18,11 @@ async def create_final_video(video_output_format: str, video_path: Path, srt_pat
             str(srt_path), 
             str(final_video_path)
         )
-    
+    print(f"Final video size: {get_final_video_size_mb(final_video_path)} MB")
     return final_video_path
+
+def get_final_video_size_mb(final_video_path: Path) -> float:
+    """Calculate the size of the final video in megabytes"""
+    size_in_bytes = final_video_path.stat().st_size
+    size_in_mb = size_in_bytes / (1024 * 1024)  # Convert bytes to MB
+    return round(size_in_mb, 2)

@@ -14,6 +14,12 @@ const envSchema  = z.object({
     NODE_ENV: z.enum(['development','production','test']).default("development"),
     PYTHON_API_URL: z.string().min(1, "Python API URL required"),
 
+    // AWS S3 Configuration (now required)
+    AWS_ACCESS_KEY_ID: z.string().min(1, "AWS Access Key ID required"),
+    AWS_SECRET_ACCESS_KEY: z.string().min(1, "AWS Secret Access Key required"),
+    AWS_REGION: z.string().min(1, "AWS Region required"),
+    AWS_S3_BUCKET_NAME: z.string().min(1, "AWS S3 Bucket Name required"),
+    
 });
 
 export const env = envSchema.parse(process.env);

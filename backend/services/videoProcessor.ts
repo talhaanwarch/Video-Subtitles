@@ -2,8 +2,14 @@ import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { env } from '../config/env.js';
 import { ProcessingConfig } from '../types/video.js';
+import { StorageService } from './storage.js';
 
 export class VideoProcessor {
+  private storageService: StorageService;
+
+  constructor() {
+    this.storageService = new StorageService();
+  }
   
   async startProcessing(videoId: string, config: ProcessingConfig): Promise<void> {
     try {
@@ -30,16 +36,19 @@ export class VideoProcessor {
       console.log(`Starting processing for video: ${videoId}`);
       console.log(`Config: ${config}`);
 
+      // Generate signed URL for Python API access
+      const signedUrl = await this.storageService.getSignedUrl(video.s3Key);
+
       // Call Python API to start processing
       const response = await axios.post(
         `${env.PYTHON_API_URL}/process/video`,
         {
           video_id: videoId,
-          video_url: video.supabaseUrl,
+          video_url: signedUrl,
           config: config,
         },
         { 
-          timeout: 50000 // 5 seconds timeout for the initial call
+          timeout: 300000 // 5 minutes timeout for the initial call
         }
       );
 
