@@ -11,9 +11,15 @@ class AudioConfig(BaseModel):
 class VideoConfig(BaseModel):
     input_language: Optional[str] = 'en'
 
+class ASRBackend(str, Enum):
+    LOCAL_WHISPER = 'local_whisper'
+    GROQ_WHISPER = 'groq_whisper'
+    ASSEMBLYAI = 'assemblyai'
+
 class ASRConfig(BaseModel):
-    backend: Optional[str] = 'local_whisper'
+    backend: Optional[ASRBackend] = ASRBackend.LOCAL_WHISPER
     whisper_model: Optional[str] = 'large-v3'
+    groq_model: Optional[str] = 'whisper-large-v3'
 
 class EnhancerConfig(BaseModel):
     enabled: Optional[bool] = False
@@ -39,6 +45,7 @@ class APIConfig(BaseModel):
     groq_api_key: Optional[str] = ''
     openai_api_key: Optional[str] = ''
     openrouter_api_key: Optional[str] = ''
+    assemblyai_api_key: Optional[str] = ''
 
 class ProcessingConfig(BaseModel):
     video: Optional[VideoConfig] = VideoConfig()

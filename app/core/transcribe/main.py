@@ -1,0 +1,27 @@
+from pathlib import Path
+from typing import Dict, Any
+from core.transcribe.utils import save_subtitles
+from models import  ProcessingConfig
+
+from core.transcribe.local_whisper import transcribe_with_local_whisper
+from core.transcribe.groq_whisper import transcribe_with_groq_whisper
+from core.transcribe.assemblyai import transcribe_with_assemblyai
+from core.utils import logger
+
+async def generate_subtitles(audio_path: Path, work_dir: Path, config: ProcessingConfig) -> Dict[str, Any]:
+    """Generate subtitles using your existing transcription function"""
+    logger.info(f"Generating subtitles with backend: {config.asr.backend}")
+    if config.asr.backend == 'local_whisper':
+        subtitles_data = transcribe_with_local_whisper(str(audio_path), config)
+    elif config.asr.backend == 'groq_whisper':
+        subtitles_data = transcribe_with_groq_whisper(str(audio_path), config)
+    elif config.asr.backend == 'assemblyai':
+        subtitles_data = transcribe_with_assemblyai(str(audio_path), config)
+    else:
+        raise ValueError(f"Unsupported backend: {config.asr.backend}")
+
+    json_path, srt_path = await save_subtitles(
+                subtitles_data, work_dir
+            )
+    
+    return json_path, srt_path

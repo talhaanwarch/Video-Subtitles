@@ -1,21 +1,14 @@
 from faster_whisper import WhisperModel
 from pathlib import Path
 from typing import Dict, Any, List
-from core.subtitles.utils import save_subtitles, write_json
+from models import ProcessingConfig
 
-async def generate_subtitles(audio_path: Path, work_dir: Path) -> Dict[str, Any]:
-    """Generate subtitles using your existing transcription function"""
-    subtitles_data = _transcribe_with_local_whisper(str(audio_path))
-    json_path, srt_path = await save_subtitles(
-                subtitles_data, work_dir
-            )
-    
-    return json_path, srt_path
 
-def _transcribe_with_local_whisper( audio_path: str) -> Dict[str, Any]:
+
+def transcribe_with_local_whisper( audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
     """Your existing transcription function"""
-    model_name = "large-v3"
-    language = "en"
+    model_name = config.asr.whisper_model or "large-v3"
+    language = config.video.input_language or "en"
     model = WhisperModel(model_name, device="auto", compute_type="float16")
 
     segments_iter, info = model.transcribe(
