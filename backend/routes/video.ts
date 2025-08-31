@@ -8,6 +8,7 @@ import { UploadVideoRequest, VideoResponse, ProcessingConfig,  } from "../types/
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
+import { getVideoDuration } from "../utils/video.js";
 
 // Helper function to sanitize config and fix common JSON formatting issues
 function sanitizeConfig(config: any): ProcessingConfig {
@@ -71,6 +72,15 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
     const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
     const { path, url } = await storageService.uploadFile(authReq.file, filePath);
 
+    // Get video duration
+    let duration = 0;
+    try {
+      duration = await getVideoDuration(authReq.file.path);
+    } catch (error) {
+      console.error('Failed to get video duration:', error);
+      // Continue with duration = 0 as fallback
+    }
+
     // Create video record in database
     const video = await prisma.video.create({
       data: {
@@ -80,7 +90,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         fileName: authReq.file.originalname,
         fileSize: authReq.file.size,
         mimeType: authReq.file.mimetype,
-        duration: 0,
+        duration,
         supabaseUrl: url,
         supabasePath: path,
         userId: authReq.user.id,
@@ -195,6 +205,60 @@ router.get("/list", authMiddleware, async (req: Request, res: Response) => {
   } catch (error) {
     console.error('Video list error:', error);
     res.status(500).json({ error: 'Failed to get video list' });
+  }
+});
+
+// Get paginated videos with artifacts
+router.get("/artifacts", authMiddleware, async (req: Request, res: Response) => {
+  const authReq = req as AuthRequest;
+  try {
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 10;
+    const skip = (page - 1) * limit;
+
+    const [videos, totalCount] = await Promise.all([
+      prisma.video.findMany({
+        where: { userId: authReq.user.id },
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          artifacts: {
+            orderBy: { createdAt: 'desc' }
+          }
+        }
+      }),
+      prisma.video.count({
+        where: { userId: authReq.user.id }
+      })
+    ]);
+
+    const totalPages = Math.ceil(totalCount / limit);
+
+    res.json({
+      videos: videos.map((video: any) => ({
+        id: video.id,
+        title: video.title,
+        videoUrl: video.supabaseUrl,
+        artifacts: video.artifacts.map((artifact: any) => ({
+          id: artifact.id,
+          type: artifact.type,
+          url: artifact.supabaseUrl
+        }))
+      })),
+      pagination: {
+        currentPage: page,
+        totalPages,
+        totalCount,
+        limit,
+        hasNext: page < totalPages,
+        hasPrevious: page > 1
+      }
+    });
+
+  } catch (error) {
+    console.error('Paginated video list error:', error);
+    res.status(500).json({ error: 'Failed to get paginated video list' });
   }
 });
 

@@ -5,6 +5,7 @@ import { env } from './config/env.js';
 import authRoutes from './routes/auth.js';
 import videoRoutes from './routes/video.js';
 import callbackRoutes from './routes/callback.js';
+import analyticsRoutes from './routes/analytics.js';
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.get('/health', (req: Request, res: Response) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/video', videoRoutes);
 app.use('/api/callback', callbackRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // 404 handler
 app.use((req: Request, res: Response) => {
