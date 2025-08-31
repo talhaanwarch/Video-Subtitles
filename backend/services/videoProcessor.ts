@@ -2,7 +2,6 @@ import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { env } from '../config/env.js';
 import { ProcessingConfig } from '../types/video.js';
-import { InputJsonValue } from '@prisma/client/runtime/library';
 
 export class VideoProcessor {
   
