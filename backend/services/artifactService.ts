@@ -34,8 +34,7 @@ export class ArtifactService {
         data: {
           videoId,
           type: artifactType,
-          supabaseUrl: url,
-          supabasePath: path,
+          s3Key: path,
           fileSize: file.size
         }
       });
@@ -44,7 +43,7 @@ export class ArtifactService {
 
       return {
         id: artifact.id,
-        url: artifact.supabaseUrl,
+        s3Key: artifact.s3Key,
         type: artifact.type,
         fileSize: artifact.fileSize
       };

@@ -15,6 +15,7 @@ A scalable, full-stack video subtitle generation system that automatically creat
 
 ### Advanced Features
 - **User Authentication**: Secure user management with Supabase Auth
+- **S3 Storage**: Scalable file storage with on-demand signed URLs for security
 - **File Management**: Automatic artifact storage and cleanup
 - **Configurable Processing**: Customizable processing pipelines
 - **Background Processing**: Non-blocking video processing with progress callbacks
@@ -37,8 +38,13 @@ A scalable, full-stack video subtitle generation system that automatically creat
                        ┌─────────▼───────┐              │
                        │   Supabase      │              │
                        │  - Auth         │              │
-                       │  - Storage      │              │
                        │  - PostgreSQL   │              │
+                       └─────────────────┘              │
+                                                        │
+                       ┌─────────────────┐              │
+                       │   AWS S3        │              │
+                       │  - File Storage │              │
+                       │  - Signed URLs  │              │
                        └─────────────────┘              │
                                                         │
                        ┌─────────────────────────────────▼─┐
@@ -59,7 +65,7 @@ A scalable, full-stack video subtitle generation system that automatically creat
 - **Framework**: Express.js with TypeScript
 - **Database**: PostgreSQL with Prisma ORM
 - **Authentication**: Supabase Auth
-- **Storage**: Supabase Storage
+- **Storage**: AWS S3 with signed URLs
 - **File Processing**: Multer for uploads
 - **Validation**: Zod for request validation
 
@@ -77,6 +83,7 @@ A scalable, full-stack video subtitle generation system that automatically creat
 - Python 3.9+
 - FFmpeg installed
 - Supabase account
+- AWS S3 account
 - GPU support recommended for faster processing
 
 ## 🚀 Quick Start
@@ -94,7 +101,7 @@ npm install
 
 # Configure environment variables
 cp .env.example .env
-# Edit .env with your Supabase credentials
+# Edit .env with your Supabase and AWS S3 credentials
 
 # Setup database
 npm run db:generate
@@ -163,6 +170,8 @@ Video-Subtitles/
 - `POST /api/video/upload` - Upload video for processing
 - `GET /api/video/status/:videoId` - Check processing status
 - `GET /api/video/list` - List user's videos
+- `GET /api/video/:id/url` - Get signed URL for video access
+- `GET /api/video/artifact/:id/url` - Get signed URL for artifact access
 
 ### Callback Endpoints (Internal)
 - `POST /api/callback/progress` - Processing progress updates
@@ -233,6 +242,10 @@ DATABASE_URL=postgresql://user:pass@localhost:5432/subtitle_db
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_KEY=your-service-role-key
+AWS_ACCESS_KEY_ID=your-aws-access-key
+AWS_SECRET_ACCESS_KEY=your-aws-secret-key
+AWS_REGION=us-east-1
+AWS_S3_BUCKET_NAME=video-subtitles-ai
 PYTHON_API_URL=http://localhost:8000
 JWT_SECRET=your-jwt-secret
 PORT=4000
