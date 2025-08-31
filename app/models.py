@@ -45,6 +45,7 @@ class APIConfig(BaseModel):
     groq_api_key: Optional[str] = ''
     openai_api_key: Optional[str] = ''
     openrouter_api_key: Optional[str] = ''
+    assemblyai_api_key: Optional[str] = ''
 
 class ProcessingConfig(BaseModel):
     video: Optional[VideoConfig] = VideoConfig()

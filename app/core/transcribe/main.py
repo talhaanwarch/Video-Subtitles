@@ -5,6 +5,7 @@ from models import  ProcessingConfig
 
 from core.transcribe.local_whisper import transcribe_with_local_whisper
 from core.transcribe.groq_whisper import transcribe_with_groq_whisper
+from core.transcribe.assemblyai import transcribe_with_assemblyai
 from core.utils import logger
 
 async def generate_subtitles(audio_path: Path, work_dir: Path, config: ProcessingConfig) -> Dict[str, Any]:
@@ -14,6 +15,8 @@ async def generate_subtitles(audio_path: Path, work_dir: Path, config: Processin
         subtitles_data = transcribe_with_local_whisper(str(audio_path), config)
     elif config.asr.backend == 'groq_whisper':
         subtitles_data = transcribe_with_groq_whisper(str(audio_path), config)
+    elif config.asr.backend == 'assemblyai':
+        subtitles_data = transcribe_with_assemblyai(str(audio_path), config)
     else:
         raise ValueError(f"Unsupported backend: {config.asr.backend}")
 
