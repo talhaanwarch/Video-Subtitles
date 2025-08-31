@@ -36,6 +36,16 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 }
 catch(error){
     console.error("Error in authMiddleware", error);
+    
+    if (error instanceof Error) {
+        if (error.message === "Invalid authorization header") {
+            return res.status(400).json({message: "Invalid authorization header"});
+        }
+        if (error.message === "Invalid or expired token") {
+            return res.status(401).json({message: "Authentication failed"});
+        }
+    }
+    
     res.status(500).json({message: "Internal server error"});
 }
 }

@@ -14,18 +14,7 @@ import { getVideoDuration } from "../utils/video.js";
 function sanitizeConfig(config: any): ProcessingConfig {
   const sanitized = JSON.parse(JSON.stringify(config)); // Deep copy
 
-  // Fix malformed 'enabled:' keys that should be 'enabled'
-  if (sanitized.llm?.enhancer?.['enabled:'] !== undefined) {
-    console.log("Fixed malformed enhancer enabled key");
-    sanitized.llm.enhancer.enabled = sanitized.llm.enhancer['enabled:'];
-    delete sanitized.llm.enhancer['enabled:'];
-  }
 
-  if (sanitized.llm?.translator?.['enabled:'] !== undefined) {
-    console.log("Fixed malformed translator enabled key");
-    sanitized.llm.translator.enabled = sanitized.llm.translator['enabled:'];
-    delete sanitized.llm.translator['enabled:'];
-  }
 
   // Ensure required structure exists with defaults
   if (!sanitized.llm) sanitized.llm = {};
@@ -72,14 +61,8 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
     const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
     const { path, url } = await storageService.uploadFile(authReq.file, filePath);
 
-    // Get video duration
+    // Duration will be updated by Python processor via /duration endpoint
     let duration = 0;
-    try {
-      duration = await getVideoDuration(authReq.file.path);
-    } catch (error) {
-      console.error('Failed to get video duration:', error);
-      // Continue with duration = 0 as fallback
-    }
 
     // Create video record in database
     const video = await prisma.video.create({
@@ -130,6 +113,32 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
     res.status(201).json(response);
   } catch (error) {
     next(error);
+  }
+});
+
+// Update video duration (called by Python processor)
+router.patch('/:id/duration', async (req: Request, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { duration } = req.body;
+    
+    if (!id) {
+      return res.status(400).json({ message: "Video ID is required" });
+    }
+    
+    if (typeof duration !== 'number' || duration < 0) {
+      return res.status(400).json({ message: "Invalid duration value" });
+    }
+    
+    const video = await prisma.video.update({
+      where: { id },
+      data: { duration, updatedAt: new Date() }
+    });
+    
+    res.json({ duration: video.duration });
+  } catch (error) {
+    console.error('Duration update error:', error);
+    res.status(500).json({ error: 'Failed to update video duration' });
   }
 });
 

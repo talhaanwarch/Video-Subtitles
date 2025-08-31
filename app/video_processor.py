@@ -14,6 +14,7 @@ from core.renderer import create_final_video
 from core.utils.download_video import download_video
 from core.utils.clean_files import cleanup_files
 from core.utils.progress_tracker import ProgressTracker, ProcessingStep
+from core.utils.video_info import get_video_duration
 from core.llm import enhance_with_llm, translate_with_llm
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
@@ -62,6 +63,16 @@ class VideoProcessor:
             )
             
             video_path = await self._download_video(request.video_url, work_dir)
+            
+            # Extract and update video duration
+            try:
+                duration = get_video_duration(video_path)
+                await self.callback_service.update_video_duration(video_id, duration)
+                print(f"Updated video duration: {duration} seconds")
+            except Exception as e:
+                print(f"Failed to extract video duration: {e}")
+                # Continue processing even if duration extraction fails
+            
             progress = progress_tracker.complete_step(ProcessingStep.DOWNLOAD_VIDEO)
             
             # Step 2: Extract audio

@@ -40,8 +40,9 @@ model Video {
   updatedAt       DateTime    @updatedAt @map("updated_at")
   
   // Relations
-  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   artifacts       Artifact[]
+  aiContent       VideoAiContent?
   
   @@map("videos")
 }
@@ -59,6 +60,21 @@ model Artifact {
   video        Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
   
   @@map("artifacts")
+}
+
+model VideoAiContent {
+  id            String   @id @default(uuid())
+  videoId       String   @unique @map("video_id")
+  aiTitle       String?  @map("ai_title")
+  aiSummary     String?  @map("ai_summary")
+  subtitlesText String?  @map("subtitles_text")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  video         Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  
+  @@map("video_ai_content")
 }
 
 enum VideoStatus {

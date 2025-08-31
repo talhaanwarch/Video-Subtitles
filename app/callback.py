@@ -56,3 +56,23 @@ class CallbackService:
                 
         except Exception as e:
             print(f"Error updating error: {e}")
+    
+    async def update_video_duration(self, video_id: str, duration: int) -> None:
+        """Update video duration in Video table"""
+        try:
+            url = f"{self.node_api_url}/api/video/{video_id}/duration"
+            
+            response = requests.patch(
+                url,
+                json={"duration": duration},
+                timeout=10
+            )
+            
+            if response.status_code != 200:
+                raise Exception(f"Failed to update video duration: {response.status_code} - {response.text}")
+            else:
+                print(f"Updated video duration for {video_id}: {duration} seconds")
+                
+        except Exception as e:
+            print(f"Error updating video duration: {e}")
+            raise
