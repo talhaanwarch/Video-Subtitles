@@ -89,6 +89,7 @@ def enhance_batched_with_llm(
     batch_token_limit: int = 1000,
     workers: int = 4,
     summary_max_tokens: int = 512,
+    pre_generated_summary: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Enhance long transcripts by delegating to the shared batched processor."""
     def _build_system_prompt(_summary: Optional[str]) -> str:
@@ -109,6 +110,7 @@ def enhance_batched_with_llm(
         workers=effective_workers,
         summary_max_tokens=effective_summary,
         temperature=effective_temp,
+        pre_generated_summary=pre_generated_summary,
     )
 
 def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig) -> List[Dict[str, Any]]:
@@ -116,7 +118,7 @@ def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig) -
     return enhance_batched_with_llm(segments, config)
 
 
-async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig) -> Path:
+async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig, summary: Optional[str] = None) -> Path:
     """
     Enhance subtitles from JSON file and save enhanced version.
     
@@ -124,6 +126,7 @@ async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: P
         json_path: Path to input JSON file containing segments
         work_dir: Working directory for output
         config: Processing configuration
+        summary: Optional pre-generated summary for consistency
         
     Returns:
         Path to enhanced JSON file
@@ -131,8 +134,8 @@ async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: P
     # Read segments from JSON file
     segments = read_json(str(json_path))
     
-    # Enhance segments using LLM
-    enhanced_segments = enhance_with_llm(segments, config)
+    # Enhance segments using LLM with optional pre-generated summary
+    enhanced_segments = enhance_batched_with_llm(segments, config, pre_generated_summary=summary)
     
     # Save enhanced segments to new JSON file
     enhanced_json_path = work_dir / "subtitles_enhanced.json"

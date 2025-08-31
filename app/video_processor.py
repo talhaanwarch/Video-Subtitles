@@ -18,6 +18,8 @@ from core.utils.video_info import get_video_duration
 from core.llm import enhance_with_llm, translate_with_llm
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
+from core.llm.utils import generate_transcript_summary
+from core.subtitles.utils import read_json
 
 class VideoProcessor:
     
@@ -125,6 +127,20 @@ class VideoProcessor:
                 )
             progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUBTITLES)
             
+            # Generate summary once for consistency across LLM operations (if LLM processing is enabled)
+            summary = None
+            if (config.llm.enhancer.enabled or 
+                (config.llm.translator.enabled and config.llm.translator.target_language)):
+                try:
+                    print("Generating transcript summary for LLM processing consistency...")
+                    segments = read_json(str(json_path))
+                    summary_max_tokens = getattr(config.llm, "summary_max_tokens", 512)
+                    summary = generate_transcript_summary(segments, config, summary_max_tokens)
+                    print(f"Generated summary: {summary}")
+                except Exception as e:
+                    print(f"Failed to generate summary: {e}")
+                    summary = None
+            
             processed_srt_path = srt_path  # Default to original SRT
             
             if config.llm.enhancer.enabled:
@@ -132,7 +148,7 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Enhancing subtitles", progress
                 )
-                enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config)
+                enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config, summary)
                 await self.artifact_service.upload_artifact(
                     enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED
                 )
@@ -145,7 +161,7 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Translating subtitles", progress
                 )
-                translated_json_path = await self._translate_subtitles(json_path, work_dir, config)
+                translated_json_path = await self._translate_subtitles(json_path, work_dir, config, summary)
                 await self.artifact_service.upload_artifact(
                     translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED
                 )

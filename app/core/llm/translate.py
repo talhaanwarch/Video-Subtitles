@@ -52,6 +52,7 @@ def translate_batched_with_llm(
     batch_token_limit: int = 1000,
     workers: int = 4,
     summary_max_tokens: int = 512,
+    pre_generated_summary: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Translate segments using shared batched processor with global summary."""
 
@@ -71,6 +72,7 @@ def translate_batched_with_llm(
         workers=effective_workers,
         summary_max_tokens=effective_summary,
         temperature=effective_temp,
+        pre_generated_summary=pre_generated_summary,
     )
 
 
@@ -84,7 +86,7 @@ def translate_with_llm(segments: List[Dict[str, Any]], target_lang: str, config:
     )
 
 
-async def translate_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig) -> Path:
+async def translate_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig, summary: Optional[str] = None) -> Path:
     """
     Translate subtitles from JSON file and save translated version.
     
@@ -92,6 +94,7 @@ async def translate_subtitles_from_json(json_path: Path, work_dir: Path, config:
         json_path: Path to input JSON file containing segments
         work_dir: Working directory for output
         config: Processing configuration
+        summary: Optional pre-generated summary for consistency
         
     Returns:
         Path to translated JSON file
@@ -102,8 +105,8 @@ async def translate_subtitles_from_json(json_path: Path, work_dir: Path, config:
     # Get target language from config
     target_lang = config.llm.translator.target_language
     
-    # Translate segments using LLM
-    translated_segments = translate_with_llm(segments, target_lang, config)
+    # Translate segments using LLM with optional pre-generated summary
+    translated_segments = translate_batched_with_llm(segments, target_lang, config, pre_generated_summary=summary)
     
     # Save translated segments to new JSON file
     translated_json_path = work_dir / "subtitles_translated.json"
