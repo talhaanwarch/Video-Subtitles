@@ -14,7 +14,7 @@ def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig) -> D
         raise ValueError("Groq API key is required. Set it in config or GROQ_API_KEY environment variable.")
     
     client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=api_key)
-    logger.info("language groq whisper",config.video.input_language)
+    logger.info(f"language groq whisper {config.video.input_language}")
     with open(audio_path, "rb") as f:
         # Attempt to use verbose_json to get segments when supported
         transcript = client.audio.transcriptions.create(
@@ -33,8 +33,6 @@ def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig) -> D
             text = str(getattr(seg, "text", "")).strip()
             segments.append({"start": start, "end": end, "text": text})
     else:
-        # Fallback to single full-text segment
-        text = transcript.text.strip() if hasattr(transcript, "text") else ""
-        segments.append({"start": 0.0, "end": 0.0, "text": text})
+        raise ValueError("No segments found in the transcription groq whisper")
     language = getattr(transcript, "language", None)
     return {"language": language, "segments": segments}

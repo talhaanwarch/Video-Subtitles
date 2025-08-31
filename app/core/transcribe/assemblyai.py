@@ -108,14 +108,7 @@ def transcribe_with_assemblyai(audio_path: str, config: ProcessingConfig) -> Dic
     
     # If no word-level segments or segments are empty, create single segment
     if not segments:
-        logger.warning("No word-level segments or segments are empty, creating single segment")
-        text = result.get("text", "").strip()
-        if text:
-            segments.append({
-                "start": 0.0,
-                "end": float(result.get("audio_duration", 0) / 1000.0) if result.get("audio_duration") else 0.0,
-                "text": text
-            })
+        raise ValueError("No segments found in the transcription assemblyai")
     
     # Get detected or specified language
     language = result.get("language_code")
