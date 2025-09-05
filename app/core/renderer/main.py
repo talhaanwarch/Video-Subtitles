@@ -8,7 +8,7 @@ async def create_final_video(video_output_format: str, video_path: Path, srt_pat
     final_video_path = work_dir / "final_video.mp4"
     
     # Extract font and language settings from configuration
-    font_name = "Arial"  # default
+    font_name = None  # no default; let validator pick based on language
     target_language = "english"  # default
     font_size = 30  # default
     box_opacity = 0.8  # default
@@ -28,11 +28,8 @@ async def create_final_video(video_output_format: str, video_path: Path, srt_pat
         if (config.llm and config.llm.translator and 
             config.llm.translator.enabled and config.llm.translator.target_language):
             target_language = config.llm.translator.target_language
-            
-            # If no subtitles font provided, fall back to language default
-            if not (config.subtitles and config.subtitles.font_name and config.subtitles.font_name.strip()):
-                from core.renderer.fonts import get_default_font
-                font_name = get_default_font(target_language)
+            # If no subtitles font provided, do not set a specific font here.
+            # Passing None allows the validator to auto-select the best font for the language
     
     if video_output_format == "soft":
         _add_subtitles_soft(

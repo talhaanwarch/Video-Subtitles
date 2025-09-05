@@ -39,7 +39,7 @@ class SubtitlesConfig(BaseModel):
     enabled: Optional[bool] = True
     mode: Optional[str] = 'burn'
     box_opacity: Optional[float] = 0.8
-    font_name: Optional[str] = 'Arial'
+    font_name: Optional[str] = None
     font_size: Optional[int] = 30
 
 class APIConfig(BaseModel):
