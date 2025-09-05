@@ -27,6 +27,7 @@ class EnhancerConfig(BaseModel):
 class TranslatorConfig(BaseModel):
     enabled: Optional[bool] = False
     target_language: Optional[str] = 'urdu'
+    font_name: Optional[str] = None  # If None, auto-select based on target_language
  
 class LLMConfig(BaseModel):
     backend: Optional[str] = 'openrouter'

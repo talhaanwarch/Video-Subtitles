@@ -161,7 +161,7 @@ class VideoProcessor:
             
             final_video_path = await self._create_final_video(
                 config.subtitles.mode,
-                video_path, processed_srt_path, work_dir
+                video_path, processed_srt_path, work_dir, config
             )
             
             await self.artifact_service.upload_artifact(

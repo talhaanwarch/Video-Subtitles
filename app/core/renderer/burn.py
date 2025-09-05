@@ -5,7 +5,7 @@ from core.utils import logger
 import tempfile
 import os
 
-def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20) -> str:
+def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20, target_language: str = "english") -> str:
     """
     Burn subtitles into video with a semi-transparent background overlay.
 
@@ -16,18 +16,29 @@ def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_o
         box_opacity: Opacity of the background box (0.0 to 1.0, default 0.6)
         font_name: Font family for subtitles (default "Arial")
         font_size: Font size for subtitles (default 20)
+        target_language: Target language for font optimization (default "english")
 
     Returns:
         Path to the output video file
     """
+    # Use enhanced font validation with language-specific fallbacks
+    from core.fonts import validate_font_for_language, get_font_installation_command
     
-
+    font_result = validate_font_for_language(font_name, target_language)
     
-    if _is_font_available(font_name):
-        logger.info(f"Font {font_name} found")
-    else:
-        logger.warning(f"Font {font_name} not found, using Arial")
-        font_name = "Arial"
+    if font_result.warning_message:
+        logger.warning(font_result.warning_message)
+        
+        # If there are missing fonts, provide installation instructions
+        if "not available" in font_result.warning_message.lower():
+            from core.fonts import get_language_fonts
+            missing_fonts = [f for f in get_language_fonts(target_language) if not _is_font_available(f)]
+            if missing_fonts:
+                install_cmd = get_font_installation_command(missing_fonts)
+                logger.info(f"To install missing fonts, run: {install_cmd}")
+    
+    font_name = font_result.font_name
+    logger.info(f"Using font '{font_name}' for {target_language} subtitles")
 
     # Create a temporary ASS file with proper background styling
     with tempfile.NamedTemporaryFile(mode='w', suffix='.ass', delete=False, encoding='utf-8') as temp_ass:
