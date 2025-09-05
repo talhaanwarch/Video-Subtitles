@@ -96,7 +96,7 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
     Returns:
         Tuple of (summary_content, summary_path) - both None if failed
     """
-    from core.subtitles.utils import read_json
+    from core.transcribe.utils import read_json
 
     try:
         # Read segments from JSON file

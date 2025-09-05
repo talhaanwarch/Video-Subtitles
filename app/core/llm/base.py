@@ -85,7 +85,6 @@ def summarize_transcript(
         print(f"Summarizing transcript completed in {end - start} seconds.")
         if getattr(completion, "choices", None):
             summary = completion.choices[0].message.content or ""
-            print(f"Summary generated: {summary}")
             return summary
     except Exception as e:  # pragma: no cover - network errors
         raise Exception(f"Failed to summarize transcript {e}. Fix the issue first.")

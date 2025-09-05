@@ -15,7 +15,7 @@ import time
 import requests
 import pytest
 import os
-from .config import (
+from config import (
     NODE_API_BASE_URL,
     TEST_USER_EMAIL,
     TEST_USER_PASSWORD,
