@@ -1,8 +1,11 @@
-from typing import  Optional, Tuple, Dict, Any, List
+from typing import Optional, Tuple, Dict, Any, List
 import os
 import json
 import time
+from pathlib import Path
 from models import ProcessingConfig
+
+
 def resolve_llm_credentials(config: ProcessingConfig) -> Tuple[Optional[str], Optional[str]]:
     """Resolve API key and base_url for the configured LLM backend.
 
@@ -79,3 +82,42 @@ def generate_transcript_summary(
     except Exception as e:  # pragma: no cover - network errors
         logger.error(f"Failed to generate transcript summary: {e}")
         return ""
+
+
+async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig) -> Tuple[Optional[str], Optional[Path]]:
+    """
+    Generate transcript summary, save it to a file, and return both the content and path.
+
+    Args:
+        json_path: Path to the subtitles JSON file
+        work_dir: Working directory for output
+        config: Processing configuration
+
+    Returns:
+        Tuple of (summary_content, summary_path) - both None if failed
+    """
+    from core.subtitles.utils import read_json
+
+    try:
+        # Read segments from JSON file
+        segments = read_json(json_path)
+
+        # Get summary parameters
+        summary_max_tokens = getattr(config.llm, "summary_max_tokens", 512)
+
+        # Generate summary
+        summary = generate_transcript_summary(segments, config, summary_max_tokens)
+
+        if summary:
+            # Save summary to file
+            summary_path = work_dir / "summary.txt"
+            with open(summary_path, 'w', encoding='utf-8') as f:
+                f.write(summary)
+
+            return summary, summary_path
+        else:
+            return None, None
+
+    except Exception as e:
+        print(f"Failed to generate and save summary: {e}")
+        return None, None
