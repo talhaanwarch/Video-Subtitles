@@ -113,9 +113,9 @@ def enhance_batched_with_llm(
         pre_generated_summary=pre_generated_summary,
     )
 
-def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig) -> List[Dict[str, Any]]:
+def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig, pre_generated_summary: Optional[str] = None) -> List[Dict[str, Any]]:
     """For backward compatibility with old code."""
-    return enhance_batched_with_llm(segments, config)
+    return enhance_batched_with_llm(segments, config, pre_generated_summary=pre_generated_summary)
 
 
 async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig, summary: Optional[str] = None) -> Path:
@@ -135,7 +135,7 @@ async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: P
     segments = read_json(str(json_path))
     
     # Enhance segments using LLM with optional pre-generated summary
-    enhanced_segments = enhance_batched_with_llm(segments, config, pre_generated_summary=summary)
+    enhanced_segments = enhance_with_llm(segments, config, pre_generated_summary=summary)
     
     # Save enhanced segments to new JSON file
     enhanced_json_path = work_dir / "subtitles_enhanced.json"
