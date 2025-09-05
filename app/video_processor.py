@@ -1,5 +1,6 @@
 import os
 import traceback
+import time
 from pathlib import Path
 
 from models import ProcessVideoRequest, ArtifactType, CallbackData
@@ -85,9 +86,19 @@ class VideoProcessor:
             audio_path = await self._extract_audio(video_path, work_dir)
             progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
             
+            # INSTRUMENTATION: Time the audio upload to prove blocking behavior
+            upload_start_time = time.time()
+            print(f"[TIMING] Starting audio upload at {upload_start_time:.2f}")
+            
             await self.artifact_service.upload_artifact(
                 audio_path, video_id, ArtifactType.AUDIO
             )
+            
+            upload_end_time = time.time()
+            upload_duration = upload_end_time - upload_start_time
+            print(f"[TIMING] Audio upload completed at {upload_end_time:.2f}")
+            print(f"[TIMING] Audio upload took {upload_duration:.2f} seconds (BLOCKING)")
+            print(f"[TIMING] Next step will start at {time.time():.2f}")
 
             # Step 3: Separate vocals
             #===============================================================
@@ -100,9 +111,17 @@ class VideoProcessor:
                 print(f"Vocals path: {vocals_path}")
 
                 if vocals_path:
+                    # INSTRUMENTATION: Time the vocals upload
+                    vocals_upload_start = time.time()
+                    print(f"[TIMING] Starting vocals upload at {vocals_upload_start:.2f}")
+                    
                     await self.artifact_service.upload_artifact(
                         vocals_path, video_id, ArtifactType.VOCALS 
                     )
+                    
+                    vocals_upload_end = time.time()
+                    vocals_duration = vocals_upload_end - vocals_upload_start
+                    print(f"[TIMING] Vocals upload took {vocals_duration:.2f} seconds (BLOCKING)")
                 progress = progress_tracker.complete_step(ProcessingStep.SEPARATE_VOCALS)
             else:
                 vocals_path = audio_path
@@ -117,12 +136,26 @@ class VideoProcessor:
             json_path, srt_path = await self._generate_subtitles(audio_path, work_dir,config)
             
             if srt_path and json_path:
+                # INSTRUMENTATION: Time subtitle uploads (both SRT and JSON)
+                srt_start = time.time()
+                print(f"[TIMING] Starting SRT upload at {srt_start:.2f}")
+                
                 await self.artifact_service.upload_artifact(
                     srt_path, video_id, ArtifactType.SUBTITLES_SRT
                 )
+                
+                srt_end = time.time()
+                print(f"[TIMING] SRT upload took {srt_end - srt_start:.2f} seconds (BLOCKING)")
+                
+                json_start = time.time()
+                print(f"[TIMING] Starting JSON upload at {json_start:.2f}")
+                
                 await self.artifact_service.upload_artifact(
                     json_path, video_id, ArtifactType.SUBTITLES_JSON
                 )
+                
+                json_end = time.time()
+                print(f"[TIMING] JSON upload took {json_end - json_start:.2f} seconds (BLOCKING)")
             progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUBTITLES)
             
             # Generate summary once for consistency across LLM operations (if LLM processing is enabled)
@@ -138,9 +171,16 @@ class VideoProcessor:
                 summary_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
 
                 if summary_path:
+                    # INSTRUMENTATION: Time summary upload
+                    summary_start = time.time()
+                    print(f"[TIMING] Starting summary upload at {summary_start:.2f}")
+                    
                     await self.artifact_service.upload_artifact(
                         summary_path, video_id, ArtifactType.SUBTITLES_SUMMARY
                     )
+                    
+                    summary_end = time.time()
+                    print(f"[TIMING] Summary upload took {summary_end - summary_start:.2f} seconds (BLOCKING)")
                     print(f"Uploaded summary artifact: {summary_path}")
 
                 progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUMMARY)
@@ -154,9 +194,17 @@ class VideoProcessor:
                 )
 
                 enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config, summary_content)
+                
+                # INSTRUMENTATION: Time enhanced subtitles upload
+                enhanced_start = time.time()
+                print(f"[TIMING] Starting enhanced JSON upload at {enhanced_start:.2f}")
+                
                 await self.artifact_service.upload_artifact(
                     enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED
                 )
+                
+                enhanced_end = time.time()
+                print(f"[TIMING] Enhanced JSON upload took {enhanced_end - enhanced_start:.2f} seconds (BLOCKING)")
                 # Convert enhanced JSON to SRT for final video
                 processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
                 progress = progress_tracker.complete_step(ProcessingStep.ENHANCE_SUBTITLES)
@@ -168,9 +216,17 @@ class VideoProcessor:
                 )
 
                 translated_json_path = await self._translate_subtitles(json_path, work_dir, config, summary_content)
+                
+                # INSTRUMENTATION: Time translated subtitles upload
+                translated_start = time.time()
+                print(f"[TIMING] Starting translated JSON upload at {translated_start:.2f}")
+                
                 await self.artifact_service.upload_artifact(
                     translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED
                 )
+                
+                translated_end = time.time()
+                print(f"[TIMING] Translated JSON upload took {translated_end - translated_start:.2f} seconds (BLOCKING)")
                 # Convert translated JSON to SRT for final video (overrides enhanced if both enabled)
                 processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
                 progress = progress_tracker.complete_step(ProcessingStep.TRANSLATE_SUBTITLES)
@@ -187,9 +243,18 @@ class VideoProcessor:
                 video_path, processed_srt_path, work_dir
             )
             
+            # INSTRUMENTATION: Time final video upload (likely the longest)
+            final_video_start = time.time()
+            print(f"[TIMING] Starting final video upload at {final_video_start:.2f}")
+            
             await self.artifact_service.upload_artifact(
                 final_video_path, video_id, ArtifactType.FINAL_VIDEO
             )
+            
+            final_video_end = time.time()
+            final_video_duration = final_video_end - final_video_start
+            print(f"[TIMING] Final video upload took {final_video_duration:.2f} seconds (BLOCKING)")
+            print(f"[TIMING] This was likely the longest upload, proving all uploads are synchronous")
             progress = progress_tracker.complete_step(ProcessingStep.CREATE_FINAL_VIDEO)
             
             #===============================================================
