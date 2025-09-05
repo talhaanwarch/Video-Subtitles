@@ -16,6 +16,7 @@ TEST_USER_PASSWORD = os.getenv("TEST_USER_PASSWORD", "t1o56xudz2@")
 TEST_USER_NAME = os.getenv("TEST_USER_NAME", "tester")
 
 # Test Video Configuration
+TEST_VIDEO_PATH = os.getenv("TEST_VIDEO_PATH")
 TEST_VIDEO_TITLE = "E2E Test Video"
 TEST_VIDEO_CONFIG = {
     "audio": {

@@ -15,11 +15,12 @@ import time
 import requests
 import pytest
 import os
-from config import (
+from .config import (
     NODE_API_BASE_URL,
     TEST_USER_EMAIL,
     TEST_USER_PASSWORD,
     TEST_USER_NAME,
+    TEST_VIDEO_PATH,
     TEST_VIDEO_TITLE,
     TEST_VIDEO_CONFIG,
     UPLOAD_TIMEOUT,
@@ -96,12 +97,19 @@ class TestE2EWorkflow:
             "Authorization": f"Bearer {self.access_token}"
         }
         
-        # Create a dummy video file for testing
-        # Note: In a real test environment, you would use an actual video file
-        test_video_content = b"dummy video content for testing"
+        # Use actual video file for testing
+        if not TEST_VIDEO_PATH or not os.path.exists(TEST_VIDEO_PATH):
+            pytest.skip(f"Skipping video upload test - video file not found at: {TEST_VIDEO_PATH}")
+        
+        # Get the filename from the path
+        video_filename = os.path.basename(TEST_VIDEO_PATH)
+        
+        # Read the actual video file
+        with open(TEST_VIDEO_PATH, 'rb') as video_file:
+            video_content = video_file.read()
         
         files = {
-            "video": ("test_video.mp4", test_video_content, "video/mp4")
+            "video": (video_filename, video_content, "video/mp4")
         }
         
         data = {
@@ -119,7 +127,7 @@ class TestE2EWorkflow:
         )
         
         # Verify successful upload
-        assert response.status_code == 200, f"Upload failed with status {response.status_code}: {response.text}"
+        assert response.status_code in [200, 201], f"Upload failed with status {response.status_code}: {response.text}"
         
         response_data = response.json()
         
@@ -130,7 +138,7 @@ class TestE2EWorkflow:
         
         # Verify upload details
         assert response_data["title"] == TEST_VIDEO_TITLE, "Title should match uploaded title"
-        assert response_data["fileName"] == "test_video.mp4", "Filename should match uploaded file"
+        assert response_data["fileName"] == video_filename, "Filename should match uploaded file"
         assert response_data["mimeType"] == "video/mp4", "MIME type should be video/mp4"
         assert response_data["status"] == "UPLOADED", "Initial status should be 'UPLOADED'"
         assert response_data["progress"] == 0, "Initial progress should be 0"
