@@ -218,6 +218,10 @@ class TestE2EWorkflow:
                     required_artifact_fields = ["id", "type", "fileSize", "createdAt"]
                     for field in required_artifact_fields:
                         assert field in artifact, f"Artifact should contain '{field}' field"
+                    
+                    # executionTimeMinutes is optional and should be present for most artifacts
+                    if "executionTimeMinutes" in artifact:
+                        assert isinstance(artifact["executionTimeMinutes"], (int, float)) or artifact["executionTimeMinutes"] is None, "Execution time should be a number or null"
                 
                 # Store artifacts for next test
                 self.artifacts = artifacts
@@ -225,7 +229,9 @@ class TestE2EWorkflow:
                 print(f"✓ Processing completed successfully")
                 print(f"✓ Generated {len(artifacts)} artifacts:")
                 for artifact in artifacts:
-                    print(f"  - {artifact['type']}: {artifact['fileSize']} bytes")
+                    exec_time = artifact.get('executionTimeMinutes')
+                    exec_time_str = f" ({exec_time:.2f} min)" if exec_time else ""
+                    print(f"  - {artifact['type']}: {artifact['fileSize']} bytes{exec_time_str}")
                 
                 break
             

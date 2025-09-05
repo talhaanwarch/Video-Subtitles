@@ -50,18 +50,19 @@ model Video {
 }
 
 model Artifact {
-  id           String       @id @default(uuid())
-  videoId      String       @map("video_id")
-  type         ArtifactType
+  id                  String       @id @default(uuid())
+  videoId             String       @map("video_id")
+  type                ArtifactType
   
   // S3 storage - no more Supabase fields
-  s3Key        String       @map("s3_key")
+  s3Key               String       @map("s3_key")
   
-  fileSize     Int?         @map("file_size")
-  createdAt    DateTime     @default(now()) @map("created_at")
+  fileSize            Int?         @map("file_size")
+  executionTimeMinutes Float?      @map("execution_time_minutes")
+  createdAt           DateTime     @default(now()) @map("created_at")
   
   // Relations
-  video        Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  video               Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
   
   @@map("artifacts")
 }

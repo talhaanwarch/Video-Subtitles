@@ -85,8 +85,9 @@ class VideoProcessor:
             audio_path = await self._extract_audio(video_path, work_dir)
             progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
             
+            execution_time = progress_tracker.get_step_execution_time(ProcessingStep.EXTRACT_AUDIO)
             await self.artifact_service.upload_artifact(
-                audio_path, video_id, ArtifactType.AUDIO
+                audio_path, video_id, ArtifactType.AUDIO, execution_time
             )
 
             # Step 3: Separate vocals
@@ -100,8 +101,9 @@ class VideoProcessor:
                 print(f"Vocals path: {vocals_path}")
 
                 if vocals_path:
+                    execution_time = progress_tracker.get_step_execution_time(ProcessingStep.SEPARATE_VOCALS)
                     await self.artifact_service.upload_artifact(
-                        vocals_path, video_id, ArtifactType.VOCALS 
+                        vocals_path, video_id, ArtifactType.VOCALS, execution_time
                     )
                 progress = progress_tracker.complete_step(ProcessingStep.SEPARATE_VOCALS)
             else:
@@ -117,11 +119,12 @@ class VideoProcessor:
             json_path, srt_path = await self._generate_subtitles(audio_path, work_dir,config)
             
             if srt_path and json_path:
+                execution_time = progress_tracker.get_step_execution_time(ProcessingStep.GENERATE_SUBTITLES)
                 await self.artifact_service.upload_artifact(
-                    srt_path, video_id, ArtifactType.SUBTITLES_SRT
+                    srt_path, video_id, ArtifactType.SUBTITLES_SRT, execution_time
                 )
                 await self.artifact_service.upload_artifact(
-                    json_path, video_id, ArtifactType.SUBTITLES_JSON
+                    json_path, video_id, ArtifactType.SUBTITLES_JSON, execution_time
                 )
             progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUBTITLES)
             
@@ -138,8 +141,9 @@ class VideoProcessor:
                 summary_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
 
                 if summary_path:
+                    execution_time = progress_tracker.get_step_execution_time(ProcessingStep.GENERATE_SUMMARY)
                     await self.artifact_service.upload_artifact(
-                        summary_path, video_id, ArtifactType.SUBTITLES_SUMMARY
+                        summary_path, video_id, ArtifactType.SUBTITLES_SUMMARY, execution_time
                     )
                     print(f"Uploaded summary artifact: {summary_path}")
 
@@ -154,8 +158,9 @@ class VideoProcessor:
                 )
 
                 enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config, summary_content)
+                execution_time = progress_tracker.get_step_execution_time(ProcessingStep.ENHANCE_SUBTITLES)
                 await self.artifact_service.upload_artifact(
-                    enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED
+                    enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED, execution_time
                 )
                 # Convert enhanced JSON to SRT for final video
                 processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
@@ -168,8 +173,9 @@ class VideoProcessor:
                 )
 
                 translated_json_path = await self._translate_subtitles(json_path, work_dir, config, summary_content)
+                execution_time = progress_tracker.get_step_execution_time(ProcessingStep.TRANSLATE_SUBTITLES)
                 await self.artifact_service.upload_artifact(
-                    translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED
+                    translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED, execution_time
                 )
                 # Convert translated JSON to SRT for final video (overrides enhanced if both enabled)
                 processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
@@ -187,8 +193,9 @@ class VideoProcessor:
                 video_path, processed_srt_path, work_dir
             )
             
+            execution_time = progress_tracker.get_step_execution_time(ProcessingStep.CREATE_FINAL_VIDEO)
             await self.artifact_service.upload_artifact(
-                final_video_path, video_id, ArtifactType.FINAL_VIDEO
+                final_video_path, video_id, ArtifactType.FINAL_VIDEO, execution_time
             )
             progress = progress_tracker.complete_step(ProcessingStep.CREATE_FINAL_VIDEO)
             

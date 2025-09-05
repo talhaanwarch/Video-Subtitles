@@ -154,6 +154,7 @@ router.get("/status/:videoId", authMiddleware, async (req: Request, res: Respons
         id: artifact.id,
         type: artifact.type,
         fileSize: artifact.fileSize,
+        executionTimeMinutes: artifact.executionTimeMinutes,
         createdAt: artifact.createdAt
       }))
     });

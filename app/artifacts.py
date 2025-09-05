@@ -12,7 +12,7 @@ class ArtifactService:
         self.node_api_url = os.getenv('NODE_API_URL', 'http://localhost:4000')
     
     async def upload_artifact(self, file_path: Path, video_id: str, 
-                            artifact_type: ArtifactType) -> None:
+                            artifact_type: ArtifactType, execution_time_minutes: float = 0.0) -> None:
         """Upload artifact to Node.js backend"""
         try:
             if not file_path.exists():
@@ -22,7 +22,8 @@ class ArtifactService:
                 files = {'file': (file_path.name, file, self._get_content_type(artifact_type))}
                 data = {
                     'video_id': video_id,
-                    'artifact_type': artifact_type.value
+                    'artifact_type': artifact_type.value,
+                    'execution_time_minutes': str(execution_time_minutes)
                 }
                 
                 response = requests.post(
