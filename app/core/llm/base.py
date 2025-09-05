@@ -163,6 +163,7 @@ def process_batched_with_llm(
     workers: Optional[int] = None,
     summary_max_tokens: Optional[int] = None,
     temperature: Optional[float] = None,
+    pre_generated_summary: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """Generic batched LLM processing for transcripts.
 
@@ -184,8 +185,13 @@ def process_batched_with_llm(
         f"Processor settings: batch_token_limit={effective_batch_limit}, workers={effective_workers}, summary_max_tokens={effective_summary_tokens}, temperature={effective_temperature}"
     )
 
-    # Always compute a short global summary to drive consistency
-    global_summary = summarize_transcript(segments, config, effective_summary_tokens)
+    # Use pre-generated summary if provided, otherwise compute new one
+    if pre_generated_summary is not None:
+        global_summary = pre_generated_summary
+        logger.info("Using pre-generated summary for consistency across batches")
+    else:
+        global_summary = summarize_transcript(segments, config, effective_summary_tokens)
+        logger.info("Generated new summary for consistency across batches")
 
     batches = split_segments_by_token_limit(segments, effective_batch_limit)
     logger.info(

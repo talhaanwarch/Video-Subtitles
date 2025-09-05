@@ -51,13 +51,14 @@ export class StorageService {
 
             'SUBTITLES_SRT': 'srt',
             'SUBTITLES_JSON': 'json',
-            
+
             'SUBTITLES_SRT_ENHANCED': 'srt',
             'SUBTITLES_JSON_ENHANCED': 'json',
             'SUBTITLES_SRT_TRANSLATED': 'srt',
             'SUBTITLES_JSON_TRANSLATED': 'json',
-            
-            'FINAL_VIDEO': 'mp4'
+
+            'FINAL_VIDEO': 'mp4',
+            'SUBTITLES_SUMMARY': 'txt'
         };
         return extensions[artifactType] || 'bin';
     }

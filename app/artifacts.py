@@ -56,6 +56,7 @@ class ArtifactService:
             ArtifactType.SUBTITLES_JSON_ENHANCED: 'application/json',
             ArtifactType.SUBTITLES_JSON_TRANSLATED: 'application/json',
             
-            ArtifactType.FINAL_VIDEO: 'video/mp4'
+            ArtifactType.FINAL_VIDEO: 'video/mp4',
+            ArtifactType.SUBTITLES_SUMMARY: 'text/plain'
         }
         return content_types.get(artifact_type, 'application/octet-stream')
