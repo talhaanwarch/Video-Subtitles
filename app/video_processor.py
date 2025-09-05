@@ -20,8 +20,30 @@ from core.llm.translate import translate_subtitles_from_json
 from core.llm.utils import generate_and_save_summary
 
 class VideoProcessor:
+    """Main video processing pipeline for subtitle generation.
+    
+    Orchestrates the complete video processing workflow including video download,
+    audio extraction, speech recognition, subtitle enhancement/translation, and
+    final video generation with embedded or soft subtitles.
+    
+    Attributes:
+        callback_service: Service for sending progress updates
+        artifact_service: Service for uploading generated artifacts
+        temp_dir: Temporary directory for processing files
+    """
     
     def __init__(self, callback_service: CallbackService, artifact_service: ArtifactService):
+        """Initialize the VideoProcessor with required services.
+        
+        Args:
+            callback_service: Service instance for progress callbacks and notifications.
+            artifact_service: Service instance for artifact storage and management.
+            
+        Example:
+            >>> callback_svc = CallbackService()
+            >>> artifact_svc = ArtifactService()
+            >>> processor = VideoProcessor(callback_svc, artifact_svc)
+        """
         self.callback_service = callback_service
         self.artifact_service = artifact_service
         self.temp_dir = os.getenv('TEMP_DIR', '/tmp/subtitle_processing')
@@ -39,7 +61,26 @@ class VideoProcessor:
        
     
     async def process_video(self, request: ProcessVideoRequest) -> None:
-        """Main processing pipeline"""
+        """Execute the complete video processing pipeline.
+        
+        Processes a video through all configured stages including download, audio extraction,
+        vocal separation (if enabled), transcription, LLM enhancement/translation (if enabled),
+        and final video generation with subtitles.
+        
+        Args:
+            request: Video processing request containing video details and configuration.
+            
+        Raises:
+            Exception: Any processing errors are caught, logged, and reported via callback.
+            
+        Example:
+            >>> request = ProcessVideoRequest(
+            ...     video_id="video_123",
+            ...     video_url="https://example.com/video.mp4",
+            ...     config=ProcessingConfig()
+            ... )
+            >>> await processor.process_video(request)
+        """
         video_id = request.video_id
         config = request.config
         print(f"AIConfig: {config}")

@@ -1,3 +1,10 @@
+"""Base LLM processing module for transcript enhancement and translation.
+
+This module provides the core functionality for processing transcripts using
+Large Language Models (LLMs). It handles batching, parallel processing, and
+consistent formatting across different LLM providers.
+"""
+
 import os
 import sys
 import json
@@ -20,6 +27,21 @@ from core.utils import logger
 
 
 def _num_tokens_from_string(string: str) -> int:
+    """Calculate the number of tokens in a string using tiktoken.
+    
+    Uses the cl100k_base encoding (used by GPT-4 and similar models) to estimate
+    token count for batch size calculation and token limit management.
+    
+    Args:
+        string (str): Input text to count tokens for.
+
+    Returns:
+        int: Number of tokens in the string.
+
+    Example:
+        >>> token_count = _num_tokens_from_string("Hello world!")
+        >>> print(f"Token count: {token_count}")
+    """
     encoding = tiktoken.get_encoding("cl100k_base")
     return len(encoding.encode(string))
 

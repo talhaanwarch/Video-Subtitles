@@ -1,3 +1,9 @@
+"""Main video rendering module with subtitle integration.
+
+This module provides the primary interface for creating final videos with
+either soft or burned-in subtitles based on user configuration.
+"""
+
 from pathlib import Path
 from core.renderer.soft import _add_subtitles_soft
 from core.renderer.burn import _add_subtitles_burn

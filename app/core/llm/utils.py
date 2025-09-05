@@ -1,3 +1,10 @@
+"""Utility functions for LLM operations and credential management.
+
+This module provides helper functions for resolving API credentials,
+generating transcript summaries, and managing LLM-related operations
+across different providers (OpenAI, Groq, OpenRouter).
+"""
+
 from typing import Optional, Tuple, Dict, Any, List
 import os
 import json

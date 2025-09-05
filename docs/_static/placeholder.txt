@@ -1,0 +1,2 @@
+# This file ensures the _static directory is included in the repository
+# You can add custom CSS, JavaScript, or other static assets here

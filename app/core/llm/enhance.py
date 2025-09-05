@@ -1,3 +1,9 @@
+"""LLM-based subtitle enhancement module.
+
+This module provides functionality to enhance transcript quality using Large Language
+Models. It fixes common ASR errors, improves grammar and punctuation, maintains
+consistency, and handles multilingual content including Urdu script corrections.
+"""
 
 from typing import Dict, Any, List, Optional, Tuple
 from pathlib import Path
@@ -16,7 +22,27 @@ from models import ProcessingConfig
 
 
 def get_param_or_config(args_value, config_obj, config_attr, default_value, param_type=int):
-    """Get parameter value preferring args over config, with fallback to default."""
+    """Get parameter value preferring args over config, with fallback to default.
+    
+    Utility function to resolve parameter values from multiple sources with
+    a priority order: explicit args > config object > default value.
+    
+    Args:
+        args_value: Explicitly provided argument value (can be None).
+        config_obj: Configuration object to check for attribute.
+        config_attr (str): Attribute name to look for in config object.
+        default_value: Fallback value if neither args nor config provide value.
+        param_type: Type conversion function (int, float, str, etc.).
+            Defaults to int.
+    
+    Returns:
+        Resolved parameter value converted to specified type.
+    
+    Example:
+        >>> config = Config(batch_size=100)
+        >>> batch_size = get_param_or_config(None, config, 'batch_size', 50)
+        >>> print(batch_size)  # 100 (from config)
+    """
     if args_value is not None:
         return param_type(args_value)
     return param_type(getattr(config_obj, config_attr, default_value))
@@ -91,7 +117,34 @@ def enhance_batched_with_llm(
     summary_max_tokens: int = 512,
     pre_generated_summary: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
-    """Enhance long transcripts by delegating to the shared batched processor."""
+    """Enhance long transcripts using batched LLM processing.
+    
+    Improves transcript quality by fixing ASR errors, grammar, punctuation,
+    and maintaining consistency across segments. Handles large transcripts
+    by processing in parallel batches while preserving timing information.
+    
+    Args:
+        segments (List[Dict[str, Any]]): List of transcript segments with
+            'start', 'end', and 'text' fields.
+        config (ProcessingConfig): Configuration with LLM settings and API credentials.
+        batch_token_limit (int): Maximum tokens per batch for processing.
+            Defaults to 1000.
+        workers (int): Number of parallel worker threads. Defaults to 4.
+        summary_max_tokens (int): Maximum tokens for context summary.
+            Defaults to 512.
+        pre_generated_summary (Optional[str]): Existing summary to use for
+            consistency instead of generating new one. Defaults to None.
+    
+    Returns:
+        List[Dict[str, Any]]: Enhanced segments with improved text while
+            preserving original timing information.
+    
+    Example:
+        >>> segments = [{"start": 0.0, "end": 1.0, "text": "hello everbody"}]
+        >>> config = ProcessingConfig()
+        >>> enhanced = enhance_batched_with_llm(segments, config)
+        >>> print(enhanced[0]["text"])  # "Hello everybody."
+    """
     def _build_system_prompt(_summary: Optional[str]) -> str:
         # Summary is provided separately as a system message by the processor.
         return SYSTEM_PROMPT
@@ -114,22 +167,61 @@ def enhance_batched_with_llm(
     )
 
 def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig, pre_generated_summary: Optional[str] = None) -> List[Dict[str, Any]]:
-    """For backward compatibility with old code."""
+    """Enhance transcript segments using LLM with default settings.
+    
+    Backward compatibility wrapper for enhance_batched_with_llm using
+    default processing parameters from configuration.
+    
+    Args:
+        segments (List[Dict[str, Any]]): Transcript segments to enhance.
+        config (ProcessingConfig): Processing configuration.
+        pre_generated_summary (Optional[str]): Optional summary for consistency.
+            Defaults to None.
+    
+    Returns:
+        List[Dict[str, Any]]: Enhanced transcript segments.
+    
+    Example:
+        >>> segments = read_transcript("transcript.json")
+        >>> enhanced = enhance_with_llm(segments, config)
+    """
     return enhance_batched_with_llm(segments, config, pre_generated_summary=pre_generated_summary)
 
 
 async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig, summary: Optional[str] = None) -> Path:
-    """
-    Enhance subtitles from JSON file and save enhanced version.
+    """Enhance subtitles from JSON file and save enhanced version.
+    
+    Reads transcript segments from a JSON file, enhances them using LLM,
+    and saves the improved version to a new file. Preserves original timing
+    while improving text quality.
     
     Args:
-        json_path: Path to input JSON file containing segments
-        work_dir: Working directory for output
-        config: Processing configuration
-        summary: Optional pre-generated summary for consistency
+        json_path (Path): Path to input JSON file containing transcript segments.
+        work_dir (Path): Working directory where enhanced file will be saved.
+        config (ProcessingConfig): Processing configuration with LLM settings.
+        summary (Optional[str]): Pre-generated summary for maintaining consistency
+            across batches. If None, generates new summary. Defaults to None.
         
     Returns:
-        Path to enhanced JSON file
+        Path: Path to the enhanced JSON file (subtitles_enhanced.json in work_dir).
+    
+    Raises:
+        FileNotFoundError: If input JSON file doesn't exist.
+        Exception: If enhancement process fails or file writing fails.
+    
+    Example:
+        >>> import asyncio
+        >>> from pathlib import Path
+        >>> 
+        >>> async def main():
+        ...     enhanced_path = await enhance_subtitles_from_json(
+        ...         Path("original_subtitles.json"),
+        ...         Path("/tmp/work"),
+        ...         processing_config
+        ...     )
+        ...     print(f"Enhanced subtitles saved to: {enhanced_path}")
+        >>> 
+        >>> asyncio.run(main())
     """
     # Read segments from JSON file
     segments = read_json(str(json_path))

@@ -1,4 +1,11 @@
 
+"""LLM-based subtitle translation module.
+
+This module provides functionality to translate transcript segments from one
+language to another using Large Language Models while preserving timing
+information and maintaining natural subtitle flow.
+"""
+
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 from dotenv import load_dotenv

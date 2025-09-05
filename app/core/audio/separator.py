@@ -24,12 +24,19 @@ from core.utils import check_gpu_availability
 
 
 class AudioSeparator:
-    """
-    Audio separation class that handles separating audio into different stems.
+    """Audio separation class that handles separating audio into different stems.
     
     This class provides methods to separate audio files into vocals and instrumental
     tracks, which can improve transcription quality when dealing with music or
-    background audio.
+    background audio. It uses the python-audio-separator library with various
+    AI models for high-quality stem separation.
+    
+    Attributes:
+        output_dir (str): Directory to save separated audio files.
+        output_format (str): Output format for separated files (WAV, MP3, FLAC, etc.).
+        sample_rate (int): Sample rate for output audio.
+        stem_type (str): Target stem type for separation.
+        separator (Separator): The underlying audio separator instance.
     """
     
     def __init__(self, 
