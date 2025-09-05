@@ -11,7 +11,8 @@ from .validator import (
     is_font_available,
     validate_font_for_language,
     get_best_available_font,
-    FontValidationResult
+    FontValidationResult,
+    get_font_installation_command
 )
 
 __all__ = [
@@ -25,5 +26,6 @@ __all__ = [
     'is_font_available',
     'validate_font_for_language',
     'get_best_available_font',
-    'FontValidationResult'
+    'FontValidationResult',
+    'get_font_installation_command'
 ]
