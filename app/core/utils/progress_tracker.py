@@ -6,6 +6,7 @@ class ProcessingStep(Enum):
     EXTRACT_AUDIO = "extract_audio"
     SEPARATE_VOCALS = "separate_vocals"
     GENERATE_SUBTITLES = "generate_subtitles"
+    GENERATE_SUMMARY = "generate_summary"
     ENHANCE_SUBTITLES = "enhance_subtitles"
     TRANSLATE_SUBTITLES = "translate_subtitles"
     CREATE_FINAL_VIDEO = "create_final_video"
@@ -17,6 +18,7 @@ class ProgressTracker:
         ProcessingStep.EXTRACT_AUDIO: 10,
         ProcessingStep.SEPARATE_VOCALS: 15,
         ProcessingStep.GENERATE_SUBTITLES: 30,
+        ProcessingStep.GENERATE_SUMMARY: 5,
         ProcessingStep.ENHANCE_SUBTITLES: 10,
         ProcessingStep.TRANSLATE_SUBTITLES: 10,
         ProcessingStep.CREATE_FINAL_VIDEO: 25,
@@ -39,10 +41,14 @@ class ProgressTracker:
             steps.append(ProcessingStep.SEPARATE_VOCALS)
             
         steps.append(ProcessingStep.GENERATE_SUBTITLES)
-        
+        # TODO: May be generate summary in any case 
+        if (self.config.llm.enhancer.enabled or
+            (self.config.llm.translator.enabled and self.config.llm.translator.target_language)):
+            steps.append(ProcessingStep.GENERATE_SUMMARY)
+
         if self.config.llm.enhancer.enabled:
             steps.append(ProcessingStep.ENHANCE_SUBTITLES)
-            
+
         if self.config.llm.translator.enabled and self.config.llm.translator.target_language:
             steps.append(ProcessingStep.TRANSLATE_SUBTITLES)
             

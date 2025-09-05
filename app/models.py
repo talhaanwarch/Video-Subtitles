@@ -75,6 +75,7 @@ class ArtifactType(str, Enum):
     SUBTITLES_JSON_TRANSLATED = "SUBTITLES_JSON_TRANSLATED"
 
     FINAL_VIDEO = "FINAL_VIDEO"
+    SUBTITLES_SUMMARY = "SUBTITLES_SUMMARY"
 
 class CallbackData(BaseModel):
     video_id: str
