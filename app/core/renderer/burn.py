@@ -1,6 +1,12 @@
 import shlex
 from core.utils import _run_cmd
-from core.renderer.utils import _is_font_available, _srt_time_to_ass_time
+from core.renderer.utils import  _srt_time_to_ass_time
+from core.renderer.fonts import (
+    validate_font_for_language,
+    get_font_installation_command,
+    get_language_fonts,
+    is_font_available
+)
 from core.utils import logger
 import tempfile
 import os
@@ -22,11 +28,7 @@ def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_o
         Path to the output video file
     """
     # Use enhanced font validation with language-specific fallbacks
-    from core.renderer.fonts import (
-        validate_font_for_language,
-        get_font_installation_command,
-        get_language_fonts,
-    )
+  
     
     font_result = validate_font_for_language(font_name, target_language)
     
@@ -35,11 +37,10 @@ def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_o
     
     # If selected font is not language-specific, suggest installing language fonts
     if not font_result.is_language_specific:
-        missing_fonts = [f for f in get_language_fonts(target_language) if not _is_font_available(f)]
+        missing_fonts = [f for f in get_language_fonts(target_language) if not is_font_available(f)]
         if missing_fonts:
             install_cmd = get_font_installation_command(missing_fonts)
             logger.info(f"Language-specific fonts missing. To install them, run: {install_cmd}")
-            print(f"Language-specific fonts missing. To install them, run: {install_cmd}")
     
     font_name = font_result.font_name
     logger.info(f"Using font '{font_name}' for {target_language} subtitles")
