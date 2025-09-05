@@ -51,7 +51,7 @@ LANGUAGE_FONT_MAPPING: Dict[str, List[str]] = {
     "ukrainian": ["Arial", "Times New Roman", "Calibri", "PT Sans"],
 
     # Non-Latin Script Languages
-
+    
     # Arabic Script
     "arabic": ["Arial Unicode MS", "Tahoma", "Traditional Arabic", "Noto Sans Arabic"],
     "persian": ["Arial Unicode MS", "Tahoma", "Iranian Sans", "Noto Sans Arabic"],
@@ -198,3 +198,5 @@ def get_all_supported_languages() -> List[str]:
         List of supported language names
     """
     return list(LANGUAGE_FONT_MAPPING.keys())
+
+

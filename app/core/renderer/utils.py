@@ -1,7 +1,7 @@
 def _is_font_available(font_name: str) -> bool:
     """Check if a font is available on the system using fc-list."""
     # Use the enhanced font validation from the fonts module
-    from core.fonts import is_font_available
+    from core.renderer.fonts import is_font_available
     return is_font_available(font_name)
 
 def _srt_time_to_ass_time(srt_time: str) -> str:

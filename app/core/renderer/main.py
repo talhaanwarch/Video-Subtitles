@@ -13,28 +13,26 @@ async def create_final_video(video_output_format: str, video_path: Path, srt_pat
     font_size = 30  # default
     box_opacity = 0.8  # default
     
-    if config:
+    if config: 
         # Get subtitle settings
         if config.subtitles:
-            font_name = config.subtitles.font_name or font_name
             font_size = config.subtitles.font_size or font_size
             box_opacity = config.subtitles.box_opacity or box_opacity
+            # Do not set font_name here; we'll decide based on translator below
+        
+        # Prefer subtitles font if provided
+        if config.subtitles and config.subtitles.font_name and config.subtitles.font_name.strip():
+            font_name = config.subtitles.font_name
         
         # Get target language from translator config if translation is enabled
         if (config.llm and config.llm.translator and 
             config.llm.translator.enabled and config.llm.translator.target_language):
             target_language = config.llm.translator.target_language
             
-            # Use translator-specific font if specified
-            if config.llm.translator.font_name:
-                font_name = config.llm.translator.font_name
-        
-        # If no font specified in translator but translation is enabled, auto-select
-        elif (config.llm and config.llm.translator and 
-              config.llm.translator.enabled and config.llm.translator.target_language):
-            from core.fonts import get_default_font
-            target_language = config.llm.translator.target_language
-            font_name = get_default_font(target_language)
+            # If no subtitles font provided, fall back to language default
+            if not (config.subtitles and config.subtitles.font_name and config.subtitles.font_name.strip()):
+                from core.renderer.fonts import get_default_font
+                font_name = get_default_font(target_language)
     
     if video_output_format == "soft":
         _add_subtitles_soft(

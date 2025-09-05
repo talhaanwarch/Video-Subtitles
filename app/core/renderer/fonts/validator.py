@@ -206,4 +206,6 @@ def get_font_installation_command(font_names: List[str]) -> str:
         package_list = ' '.join(sorted(packages))
         return f"sudo apt update && sudo apt install -y {package_list}"
     
-    return "sudo apt update && sudo apt install -y fonts-liberation fonts-dejavu fonts-noto"
+    return "Download font .ttf, copy it to /usr/share/fonts/folder_name/ and run sudo fc-cache -fv, run fc-list to check if the font is installed."
+
+

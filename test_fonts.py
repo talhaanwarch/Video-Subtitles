@@ -4,7 +4,7 @@ import sys
 sys.path.append('./app')
 
 try:
-    from core.fonts import get_language_fonts, get_default_font, validate_font_for_language
+    from core.renderer.fonts import get_language_fonts, get_default_font, validate_font_for_language
     print('✓ Font module imports successfully')
     
     # Test language font mapping
