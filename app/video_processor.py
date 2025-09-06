@@ -17,7 +17,7 @@ from core.utils.progress_tracker import ProgressTracker, ProcessingStep
 from core.utils.video_info import get_video_duration
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
-from core.llm.utils import generate_and_save_summary
+from core.llm.utils import generate_and_save_summary, save_ai_content_to_backend
 
 class VideoProcessor:
     
@@ -127,6 +127,7 @@ class VideoProcessor:
             
             # Generate summary once for consistency across LLM operations (if LLM processing is enabled)
             summary_content = None
+            title_content = None
             summary_path = None
             if (config.llm.enhancer.enabled or
                 (config.llm.translator.enabled and config.llm.translator.target_language)):
@@ -135,7 +136,7 @@ class VideoProcessor:
                     video_id, "Generating transcript summary", progress
                 )
 
-                summary_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
+                summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
 
                 if summary_path:
                     await self.artifact_service.upload_artifact(
@@ -144,7 +145,7 @@ class VideoProcessor:
                     print(f"Uploaded summary artifact: {summary_path}")
 
                 progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUMMARY)
-            
+
             processed_srt_path = srt_path  # Default to original SRT
             
             if config.llm.enhancer.enabled:
@@ -174,7 +175,17 @@ class VideoProcessor:
                 # Convert translated JSON to SRT for final video (overrides enhanced if both enabled)
                 processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
                 progress = progress_tracker.complete_step(ProcessingStep.TRANSLATE_SUBTITLES)
-             
+            #============================================================
+            # After processing subtitles (enhance/translate), read processed SRT and save AI content
+            if summary_content and title_content and processed_srt_path:
+                try:
+                    with open(processed_srt_path, 'r', encoding='utf-8') as f:
+                        subtitles_text = f.read()
+                    await save_ai_content_to_backend(video_id, summary_content, title_content, subtitles_text)
+                except Exception as e:
+                    print(f"Warning: Failed to save AI content to backend: {e}")
+            
+            
             #===============================================================
             # Step 5: Create final video
             progress = progress_tracker.get_step_progress(ProcessingStep.CREATE_FINAL_VIDEO, 0)
