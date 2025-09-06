@@ -1,6 +1,8 @@
-// Re-export Prisma types to avoid import issues
-// Using require to access runtime enums and generated model types
-import { ArtifactType, VideoStatus, User, Video, Artifact } from '@prisma/client';
+// Re-export Prisma enums (as values) and model types
+import { ArtifactType, VideoStatus, type User, type Video, type Artifact } from '@prisma/client';
 
-// Re-export Prisma types for easier importing
-export type { ArtifactType, VideoStatus, User, Video, Artifact };
+// Export runtime enums
+export { ArtifactType, VideoStatus };
+
+// Export types
+export type { User, Video, Artifact };

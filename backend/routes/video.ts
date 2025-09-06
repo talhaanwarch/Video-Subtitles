@@ -9,6 +9,7 @@ import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
 import { sanitizeConfig, ConfigValidationError } from "../utils/configValidation.js";
+import { VideoStatus } from "@prisma/client";
 
 
 const router = Router();
@@ -33,20 +34,18 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       throw error;
     }
 
-    console.log("Sanitized config:", finalConfig);
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });
     }
 
     const videoId = randomUUID();
     
-    // Build S3 key and upload to S3
+    // Build S3 key (upload happens asynchronously)
     const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
-    const { path } = await storageService.uploadFile(authReq.file, filePath);
 
     let duration = 0;
 
-    // Create video record with S3 key
+    // Create video record with S3 key (object may not exist yet)
     const video = await prisma.video.create({
       data: {
         id: videoId,
@@ -56,8 +55,9 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         fileSize: authReq.file.size,
         mimeType: authReq.file.mimetype,
         duration,
-        s3Key: path, // Store S3 key only
+        s3Key: filePath, // Store S3 key only
         userId: authReq.user.id,
+        status: VideoStatus.UPLOADING,
         processingConfig: finalConfig,
       },
       include: {
@@ -70,9 +70,50 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       }
     });
 
-    // Start processing asynchronously
-    videoProcessor.startProcessing(videoId, finalConfig).catch((error: unknown) => {
-      console.error('Processing failed:', error);
+    console.log(`[Upload] Video ${videoId} created; initial status: ${video.status}.`);
+
+    // Perform upload and then start processing in background
+    async function uploadAndProcess() {
+      try {
+        const uploadStart = Date.now();
+        const fileBytes = authReq.file!.size;
+        console.log(`[Upload] Starting S3 upload for video ${videoId} -> ${filePath} (${fileBytes} bytes)`);
+        await storageService.uploadFile(authReq.file!, filePath);
+        const uploadMs = Date.now() - uploadStart;
+        const uploadSec = uploadMs / 1000;
+        const mb = fileBytes / (1024 * 1024);
+        const mbps = uploadSec > 0 ? (mb / uploadSec) : 0;
+        console.log(`[Upload] Completed S3 upload for video ${videoId} in ${uploadMs} ms (${uploadSec.toFixed(2)} s) at ${mbps.toFixed(2)} MB/s`);
+        await prisma.video.update({
+          where: { id: videoId },
+          data: {
+            status: VideoStatus.UPLOADED,
+            currentStep: 'Upload completed',
+            updatedAt: new Date()
+          }
+        });
+        console.log(`[Upload] Marked video ${videoId} as UPLOADED`);
+        await videoProcessor.startProcessing(videoId, finalConfig);
+      } catch (error) {
+        console.error('Upload or processing failed:', error);
+        try {
+          await prisma.video.update({
+            where: { id: videoId },
+            data: {
+              status: VideoStatus.FAILED,
+              errorMessage: error instanceof Error ? error.message : 'Unknown upload error',
+              currentStep: 'Upload failed',
+              updatedAt: new Date()
+            }
+          });
+        } catch (updateError) {
+          console.error('Failed to update video status after upload error:', updateError);
+        }
+      }
+    }
+    // Fire-and-forget with rejection handling to avoid unhandled promise rejections
+    void uploadAndProcess().catch((err) => {
+      console.error('Background uploadAndProcess unhandled error:', err);
     });
 
     const response: VideoResponse = {
