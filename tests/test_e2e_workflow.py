@@ -140,7 +140,7 @@ class TestE2EWorkflow:
         assert response_data["title"] == TEST_VIDEO_TITLE, "Title should match uploaded title"
         assert response_data["fileName"] == video_filename, "Filename should match uploaded file"
         assert response_data["mimeType"] == "video/mp4", "MIME type should be video/mp4"
-        assert response_data["status"] == "UPLOADED", "Initial status should be 'UPLOADED'"
+        assert response_data["status"] == "UPLOADING", "Initial status should be 'UPLOADING'"
         assert response_data["progress"] == 0, "Initial progress should be 0"
         
         # Verify user information

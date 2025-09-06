@@ -1,5 +1,6 @@
 import asyncio
 import os
+import threading
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks
 from dotenv import load_dotenv
@@ -53,12 +54,15 @@ async def health_check():
 
 @app.post("/process/video")
 async def process_video(request: ProcessVideoRequest, background_tasks: BackgroundTasks):
-    """Start video processing in background"""
+    """Start video processing in a separate daemon thread to keep the event loop responsive"""
     print(f"Received processing request for video: {request.video_id}")
-    
-    # Add processing task to background
-    background_tasks.add_task(video_processor.process_video, request)
-    
+
+    def _run_processing() -> None:
+        # Run the async pipeline in a dedicated event loop on a separate thread
+        asyncio.run(video_processor.process_video(request))
+
+    threading.Thread(target=_run_processing, daemon=True).start()
+
     return {
         "message": "Processing started",
         "video_id": request.video_id

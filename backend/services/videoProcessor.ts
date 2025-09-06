@@ -48,7 +48,7 @@ export class VideoProcessor {
           config: config,
         },
         { 
-          timeout: 300000 // 5 minutes timeout for the initial call
+          timeout: 30000 // 30s timeout for the initial call
         }
       );
 
