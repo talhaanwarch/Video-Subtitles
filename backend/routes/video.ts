@@ -326,26 +326,26 @@ router.get('/:id/url', authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
-// Save AI-generated content (summary and title)
+// Save AI-generated content (summary, title, and subtitles text)
 router.post('/:id/ai-content', async (req: Request, res: Response) => {
   // save summary and title generated one AI side in DB table
   try {
     const { id } = req.params;
-    const { summary, title } = req.body;
+    const { summary, title, subtitlesText } = req.body;
 
     if (!id) {
       return res.status(400).json({ message: 'Video ID is required' });
     }
 
-    if (!summary || !title) {
+    if (!summary || !title || !subtitlesText) {
       return res.status(400).json({ 
-        message: 'Both summary and title are required' 
+        message: 'Summary, title, and subtitlesText are required' 
       });
     }
 
-    if (typeof summary !== 'string' || typeof title !== 'string') {
+    if (typeof summary !== 'string' || typeof title !== 'string' || typeof subtitlesText !== 'string') {
       return res.status(400).json({ 
-        message: 'Summary and title must be strings' 
+        message: 'Summary, title, and subtitlesText must be strings' 
       });
     }
 
@@ -364,16 +364,18 @@ router.post('/:id/ai-content', async (req: Request, res: Response) => {
       update: {
         aiTitle: title,
         aiSummary: summary,
+        subtitlesText: subtitlesText,
         updatedAt: new Date()
       },
       create: {
         videoId: id,
         aiTitle: title,
-        aiSummary: summary
+        aiSummary: summary,
+        subtitlesText: subtitlesText
       }
     });
 
-    console.log(`AI content saved for video ${id}: title="${title.substring(0, 50)}...", summary="${summary.substring(0, 100)}..."`);
+    console.log(`AI content saved for video ${id}: title="${title.substring(0, 50)}...", summary="${summary.substring(0, 100)}...", subtitlesTextLen=${subtitlesText.length}`);
 
     res.json({
       success: true,

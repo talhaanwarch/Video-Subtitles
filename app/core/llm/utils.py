@@ -163,7 +163,7 @@ def generate_transcript_summary(
         return None, None
 
 
-async def save_ai_content_to_backend(video_id: str, summary: str, title: str) -> bool:
+async def save_ai_content_to_backend(video_id: str, summary: str, title: str, subtitles_text: str) -> bool:
     """
     Save AI-generated content (summary and title) to the backend database.
     
@@ -186,7 +186,8 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str) ->
         
         payload = {
             'summary': summary,
-            'title': title
+            'title': title,
+            'subtitlesText': subtitles_text
         }
         
         # Make POST request to backend
@@ -205,7 +206,7 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str) ->
         return False
 
 
-async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig, video_id: Optional[str] = None) -> Tuple[Optional[str], Optional[Path]]:
+async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
     """
     Generate transcript summary and title, save to file, and optionally save to backend database.
 
@@ -216,7 +217,7 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         video_id: Optional video ID for saving to backend database
 
     Returns:
-        Tuple of (summary_content, summary_path) - both None if failed
+        Tuple of (summary_content, title, summary_path) - all None if failed
     """
     from core.transcribe.utils import read_json
 
@@ -241,18 +242,11 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
             with open(title_path, 'w', encoding='utf-8') as f:
                 f.write(title)
             
-            # Save to backend database if video_id is provided
-            if video_id:
-                backend_success = await save_ai_content_to_backend(video_id, summary, title)
-                if backend_success:
-                    print(f"Successfully saved AI content to backend for video {video_id}")
-                else:
-                    print(f"Warning: Failed to save AI content to backend for video {video_id}")
-
-            return summary, summary_path
+            # Return summary, title, and path for later saving
+            return summary, title, summary_path
         else:
-            return None, None
+            return None, None, None
 
     except Exception as e:
         print(f"Failed to generate and save summary: {e}")
-        return None, None
+        return None, None, None
