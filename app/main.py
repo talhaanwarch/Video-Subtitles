@@ -1,6 +1,6 @@
 import asyncio
 import os
-import threading
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, BackgroundTasks
 from dotenv import load_dotenv
@@ -17,6 +17,7 @@ load_dotenv()
 callback_service = CallbackService()
 artifact_service = ArtifactService()
 video_processor = VideoProcessor(callback_service, artifact_service)
+processing_executor = ThreadPoolExecutor(max_workers=int(os.getenv('PROCESSING_MAX_WORKERS', '4')))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -32,6 +33,14 @@ async def lifespan(app: FastAPI):
     
     # Shutdown
     print("🛑 Python AI Core shutting down...")
+    # Attempt to gracefully shut down the thread pool executor for processing tasks.
+    # This ensures that no new tasks are accepted and attempts to cancel running futures,
+    # but does not wait for currently running tasks to finish.
+    try:
+        processing_executor.shutdown(wait=False, cancel_futures=True)
+    except Exception:
+        # Ignore any exceptions during shutdown (e.g., if already shut down)
+        pass
 
 app = FastAPI(
     title="Subtitle Generation AI Core",
@@ -54,14 +63,14 @@ async def health_check():
 
 @app.post("/process/video")
 async def process_video(request: ProcessVideoRequest, background_tasks: BackgroundTasks):
-    """Start video processing in a separate daemon thread to keep the event loop responsive"""
+    """Start video processing in a bounded worker thread to keep the event loop responsive"""
     print(f"Received processing request for video: {request.video_id}")
 
     def _run_processing() -> None:
-        # Run the async pipeline in a dedicated event loop on a separate thread
+        # Run the async pipeline in a dedicated event loop on a worker thread
         asyncio.run(video_processor.process_video(request))
 
-    threading.Thread(target=_run_processing, daemon=True).start()
+    processing_executor.submit(_run_processing)
 
     return {
         "message": "Processing started",

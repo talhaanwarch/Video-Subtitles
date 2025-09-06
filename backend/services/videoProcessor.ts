@@ -2,6 +2,7 @@ import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { env } from '../config/env.js';
 import { ProcessingConfig } from '../types/video.js';
+import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
 
 export class VideoProcessor {
@@ -26,7 +27,7 @@ export class VideoProcessor {
       await prisma.video.update({
         where: { id: videoId },
         data: {
-          status: 'PROCESSING',
+          status: VideoStatus.PROCESSING,
           progress: 10,
           currentStep: 'Starting processing...',
           processingConfig: config as any
@@ -48,7 +49,7 @@ export class VideoProcessor {
           config: config,
         },
         { 
-          timeout: 30000 // 30s timeout for the initial call
+          timeout: 60000 // 60s timeout for the initial call
         }
       );
 
@@ -92,7 +93,7 @@ export class VideoProcessor {
       await prisma.video.update({
         where: { id: videoId },
         data: {
-          status: 'COMPLETED',
+          status: VideoStatus.COMPLETED,
           progress: 100,
           currentStep: 'Processing completed successfully'
         }
@@ -111,7 +112,7 @@ export class VideoProcessor {
       await prisma.video.update({
         where: { id: videoId },
         data: {
-          status: 'FAILED',
+          status: VideoStatus.FAILED,
           errorMessage,
           currentStep: 'Processing failed',
           updatedAt: new Date()

@@ -9,6 +9,7 @@ import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
 import { sanitizeConfig, ConfigValidationError } from "../utils/configValidation.js";
+import { VideoStatus } from "@prisma/client";
 
 
 const router = Router();
@@ -56,7 +57,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         duration,
         s3Key: filePath, // Store S3 key only
         userId: authReq.user.id,
-        status: 'UPLOADING',
+        status: VideoStatus.UPLOADING,
         processingConfig: finalConfig,
       },
       include: {
@@ -86,7 +87,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         await prisma.video.update({
           where: { id: videoId },
           data: {
-            status: 'UPLOADED',
+            status: VideoStatus.UPLOADED,
             currentStep: 'Upload completed',
             updatedAt: new Date()
           }
@@ -99,7 +100,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
           await prisma.video.update({
             where: { id: videoId },
             data: {
-              status: 'FAILED',
+              status: VideoStatus.FAILED,
               errorMessage: error instanceof Error ? error.message : 'Unknown upload error',
               currentStep: 'Upload failed',
               updatedAt: new Date()
@@ -110,7 +111,10 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         }
       }
     }
-    uploadAndProcess();
+    // Fire-and-forget with rejection handling to avoid unhandled promise rejections
+    void uploadAndProcess().catch((err) => {
+      console.error('Background uploadAndProcess unhandled error:', err);
+    });
 
     const response: VideoResponse = {
       id: video.id,
