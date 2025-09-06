@@ -326,6 +326,72 @@ router.get('/:id/url', authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
+// Save AI-generated content (summary, title, and subtitles text)
+router.post('/:id/ai-content', async (req: Request, res: Response) => {
+  // save summary and title generated one AI side in DB table
+  try {
+    const { id } = req.params;
+    const { summary, title, subtitlesText } = req.body;
+
+    if (!id) {
+      return res.status(400).json({ message: 'Video ID is required' });
+    }
+
+    if (!summary || !title || !subtitlesText) {
+      return res.status(400).json({ 
+        message: 'Summary, title, and subtitlesText are required' 
+      });
+    }
+
+    if (typeof summary !== 'string' || typeof title !== 'string' || typeof subtitlesText !== 'string') {
+      return res.status(400).json({ 
+        message: 'Summary, title, and subtitlesText must be strings' 
+      });
+    }
+
+    // Verify video exists
+    const video = await prisma.video.findUnique({
+      where: { id }
+    });
+
+    if (!video) {
+      return res.status(404).json({ message: 'Video not found' });
+    }
+
+    // Upsert AI content (create or update if exists)
+    const aiContent = await prisma.videoAiContent.upsert({
+      where: { videoId: id },
+      update: {
+        aiTitle: title,
+        aiSummary: summary,
+        subtitlesText: subtitlesText,
+        updatedAt: new Date()
+      },
+      create: {
+        videoId: id,
+        aiTitle: title,
+        aiSummary: summary,
+        subtitlesText: subtitlesText
+      }
+    });
+
+    console.log(`AI content saved for video ${id}: title="${title.substring(0, 50)}...", summary="${summary.substring(0, 100)}...", subtitlesTextLen=${subtitlesText.length}`);
+
+    res.json({
+      success: true,
+      aiContentId: aiContent.id,
+      message: 'AI content saved successfully'
+    });
+
+  } catch (error) {
+    console.error('Save AI content error:', error);
+    res.status(500).json({ 
+      error: 'Failed to save AI content',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Get signed URL for artifact access
 router.get('/artifact/:id/url', authMiddleware, async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
