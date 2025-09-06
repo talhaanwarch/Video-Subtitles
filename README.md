@@ -164,14 +164,22 @@ Video-Subtitles/
 ### Authentication
 - `POST /api/auth/register` - Register new user
 - `POST /api/auth/login` - User login
+- `POST /api/auth/logout` - Logout current user
 - `GET /api/auth/me` - Get current user
 
 ### Video Processing
-- `POST /api/video/upload` - Upload video for processing
+- `POST /api/video/upload` - Upload video for processing (multipart: `video`, `title`, `config`)
+- `PATCH /api/video/:id/duration` - Update video duration (internal callback used by AI core)
 - `GET /api/video/status/:videoId` - Check processing status
 - `GET /api/video/list` - List user's videos
+- `GET /api/video/artifacts?page=1&limit=10` - Paginated videos with artifacts
 - `GET /api/video/:id/url` - Get signed URL for video access
 - `GET /api/video/artifact/:id/url` - Get signed URL for artifact access
+
+### Analytics
+- `GET /api/analytics` - Full analytics for completed tasks
+- `GET /api/analytics/summary` - Aggregated analytics summary
+- `GET /api/analytics/range?startDate=ISO&endDate=ISO` - Analytics summary for a date range
 
 ### Callback Endpoints (Internal)
 - `POST /api/callback/progress` - Processing progress updates
