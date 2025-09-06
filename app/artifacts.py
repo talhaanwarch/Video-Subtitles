@@ -14,6 +14,7 @@ class ArtifactService:
     async def upload_artifact(self, file_path: Path, video_id: str, 
                             artifact_type: ArtifactType) -> None:
         """Upload artifact to Node.js backend"""
+        print(f"Uploading artifact {artifact_type.value} for video {video_id}")
         try:
             if not file_path.exists():
                 raise Exception(f"File not found: {file_path}")

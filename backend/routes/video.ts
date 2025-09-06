@@ -1,5 +1,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { randomUUID } from "crypto";
+import { writeFileSync, mkdirSync } from "fs";
+import { join } from "path";
 import { AuthRequest } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
@@ -9,19 +11,18 @@ import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
 import { sanitizeConfig, ConfigValidationError } from "../utils/configValidation.js";
+import { uploadQueue } from "../lib/queue.js";
 
 
 const router = Router();
 const storageService = new StorageService();
 
-// Upload video
+// Upload video - Now with background processing
 router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     const { title, description, config }: UploadVideoRequest = req.body;
     
-
-
     // Sanitize and validate config
     let finalConfig: ProcessingConfig;
     try {
@@ -33,20 +34,24 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       throw error;
     }
 
-    console.log("Sanitized config:", finalConfig);
     if (!authReq.file) {
       return res.status(400).json({ message: "Video file is required" });
     }
 
     const videoId = randomUUID();
+
+    // Save file temporarily to disk
+    const tempDir = join(process.cwd(), 'tmp');
+    try {
+      mkdirSync(tempDir, { recursive: true });
+    } catch (err) {
+      // Directory already exists
+    }
     
-    // Build S3 key and upload to S3
-    const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
-    const { path } = await storageService.uploadFile(authReq.file, filePath);
+    const tempFilePath = join(tempDir, `${videoId}_${authReq.file.originalname}`);
+    writeFileSync(tempFilePath, authReq.file.buffer);
 
-    let duration = 0;
-
-    // Create video record with S3 key
+    // Create video record immediately with 'queued' status
     const video = await prisma.video.create({
       data: {
         id: videoId,
@@ -55,10 +60,13 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         fileName: authReq.file.originalname,
         fileSize: authReq.file.size,
         mimeType: authReq.file.mimetype,
-        duration,
-        s3Key: path, // Store S3 key only
+        duration: 0,
+        s3Key: "", // Will be set after upload
         userId: authReq.user.id,
         processingConfig: finalConfig,
+        status: 'QUEUED',
+        progress: 0,
+        currentStep: 'Queued for upload'
       },
       include: {
         user: {
@@ -69,10 +77,19 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         }
       }
     });
-
-    // Start processing asynchronously
-    videoProcessor.startProcessing(videoId, finalConfig).catch((error: unknown) => {
-      console.error('Processing failed:', error);
+    console.log("Video added to queue:", videoId);
+    // Add upload job to queue with temp file path
+    await uploadQueue.add('upload', {
+      videoId,
+      userId: authReq.user.id,
+      tempFilePath,
+      originalName: authReq.file.originalname,
+      mimeType: authReq.file.mimetype,
+      fileSize: authReq.file.size,
+      config: finalConfig
+    }, {
+      priority: 1,
+      delay: 0
     });
 
     const response: VideoResponse = {
@@ -83,7 +100,6 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       fileSize: video.fileSize,
       mimeType: video.mimeType,
       duration: video.duration,
-      // No direct URL in response - use signed URL endpoint
       status: video.status,
       progress: video.progress,
       currentStep: video.currentStep,

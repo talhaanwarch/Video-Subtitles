@@ -5,8 +5,10 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch server.ts",
+    "dev:worker": "tsx watch worker.ts",
     "build": "tsc",
     "start": "node dist/server.js",
+    "start:worker": "node dist/worker.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
     "db:migrate": "prisma migrate dev"
@@ -35,6 +37,10 @@
     "zod": "^4.1.5"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.879.0"
+    "@aws-sdk/client-s3": "^3.879.0",
+    "@types/bull": "^3.15.9",
+    "@types/ioredis": "^4.28.10",
+    "bull": "^4.16.5",
+    "ioredis": "^5.7.0"
   }
 }

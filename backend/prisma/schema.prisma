@@ -82,6 +82,8 @@ model VideoAiContent {
 }
 
 enum VideoStatus {
+  QUEUED
+  UPLOADING
   UPLOADED
   PROCESSING
   COMPLETED

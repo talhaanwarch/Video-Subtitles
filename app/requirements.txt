@@ -73,4 +73,7 @@ urllib3==2.5.0
 wheel==0.45.1
 yt-dlp==2025.8.11
 audio-separator[gpu]
+redis==5.0.1
+fastapi==0.115.6
+uvicorn==0.25.0
 

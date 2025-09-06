@@ -34,6 +34,19 @@ export class S3Service {
     return key; // Return S3 key instead of URL
   }
 
+  // Upload buffer directly to S3
+  async uploadBuffer(buffer: Buffer, key: string, mimeType: string): Promise<string> {
+    const command = new PutObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      Body: buffer,
+      ContentType: mimeType,
+    });
+
+    await this.client.send(command);
+    return key; // Return S3 key instead of URL
+  }
+
   // Generate signed URL for downloading
   async getSignedUrl(key: string, expiresIn = 3600): Promise<string> {
     const command = new GetObjectCommand({

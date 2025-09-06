@@ -1,8 +1,7 @@
-import axios from 'axios';
 import prisma from '../lib/prisma.js';
-import { env } from '../config/env.js';
 import { ProcessingConfig } from '../types/video.js';
 import { StorageService } from './storage.js';
+import { processingQueue } from '../lib/queue.js';
 
 export class VideoProcessor {
   private storageService: StorageService;
@@ -22,40 +21,25 @@ export class VideoProcessor {
         throw new Error('Video not found');
       }
 
-      // Update status to processing
-      await prisma.video.update({
-        where: { id: videoId },
-        data: {
-          status: 'PROCESSING',
-          progress: 10,
-          currentStep: 'Starting processing...',
-          processingConfig: config as any
-        }
-      });
+      console.log(`Queueing processing job for video: ${videoId}`);
 
-      console.log(`Starting processing for video: ${videoId}`);
-      console.log(`Config: ${config}`);
-
-      // Generate signed URL for Python API access
+      // Generate signed URL for Python worker access
       const signedUrl = await this.storageService.getSignedUrl(video.s3Key);
 
-      // Call Python API to start processing
-      const response = await axios.post(
-        `${env.PYTHON_API_URL}/process/video`,
-        {
-          video_id: videoId,
-          video_url: signedUrl,
-          config: config,
-        },
-        { 
-          timeout: 300000 // 5 minutes timeout for the initial call
-        }
-      );
+      // Add processing job to Redis queue instead of HTTP call
+      await processingQueue.add('process', {
+        video_id: videoId,
+        video_url: signedUrl,
+        config: config,
+      }, {
+        priority: 1,
+        delay: 0
+      });
 
-      console.log(`Processing initiated for video: ${videoId}`);
+      console.log(`Processing job queued for video: ${videoId}`);
 
     } catch (error) {
-      console.error(`Failed to start processing for video ${videoId}:`, error);
+      console.error(`Failed to queue processing for video ${videoId}:`, error);
       
       // Update video with error
       await this.updateError(videoId, error instanceof Error ? error.message : 'Unknown error');

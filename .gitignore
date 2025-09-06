@@ -8,6 +8,7 @@ __pycache__/
 
 # Distribution / packaging
 node_modules/
+tmp/
 .Python
 build/
 develop-eggs/
