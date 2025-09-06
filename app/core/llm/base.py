@@ -127,14 +127,10 @@ def _call_llm_on_batch(
         "temperature": float(temperature),
     }
 
-    print(f"Calling LLM on batch started...")
-    start = time.time()
     completion = client.chat.completions.create(
         **request_kwargs,
         response_format={"type": "json_object"},
     )
-    end = time.time()
-    print(f"Calling LLM on batch completed in {end - start} seconds.")
 
     if not getattr(completion, "choices", None):
         raise RuntimeError("LLM completion returned no choices")
@@ -210,7 +206,6 @@ def process_batched_with_llm(
             context_summary=global_summary,
         )
         return (start_idx, end_idx, processed)
-
     if max(1, int(effective_workers)) > 1 and len(batches) > 1:
         with ThreadPoolExecutor(max_workers=max(1, int(effective_workers))) as ex:
             futures = [ex.submit(_run_batch, s, e, b) for (s, e, b) in batches]

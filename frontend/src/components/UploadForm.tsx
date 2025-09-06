@@ -9,6 +9,7 @@ import { MAX_VIDEO_DURATION_MINUTES } from '@/lib/config';
 const schema = z.object({
   title: z.string().min(2, 'Title is required'),
   video: z.any().refine((f) => f instanceof FileList && f.length > 0, 'Video file is required'),
+  inputLanguage: z.string().optional(),
   separation: z.boolean().default(false),
   whisperModel: z.enum(['base', 'small', 'medium', 'large-v3']).default('large-v3'),
   llmEnhance: z.boolean().default(false),
@@ -53,6 +54,7 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
       return;
     }
     const config: UploadConfig = {
+      video: { input_language: values.inputLanguage || undefined },
       audio: { separation: { enabled: values.separation } },
       asr: { backend: 'local_whisper', whisper_model: values.whisperModel },
       llm: {
@@ -91,6 +93,11 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
         <label className="label">Video File</label>
         <input type="file" accept="video/*" className="input" {...register('video')} />
         {errors.video && <p className="mt-1 text-sm text-red-600">{String(errors.video.message)}</p>}
+      </div>
+
+      <div>
+        <label className="label">Video language (optional)</label>
+        <input className="input" placeholder="en, urdu, spanish..." {...register('inputLanguage')} />
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
