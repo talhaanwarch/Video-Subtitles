@@ -38,7 +38,7 @@ export type VideoItem = {
   fileName: string;
   fileSize?: number;
   mimeType?: string;
-  status: 'UPLOADING' | 'PROCESSING' | 'FAILED' | 'COMPLETED';
+  status: 'UPLOADING' | 'UPLOADED' | 'PROCESSING' | 'FAILED' | 'COMPLETED';
   progress: number;
   currentStep?: string | null;
   createdAt: string;

@@ -2,12 +2,12 @@ import dayjs from 'dayjs';
 import { useMemo } from 'react';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getArtifactUrl, getVideoList, getVideoStatus, getVideosWithArtifacts } from '@/services/api';
-import type { VideoItem } from '@/types/api';
+import type { ArtifactsPage, StatusResponse, VideoItem, VideoListResponse } from '@/types/api';
 import ProgressBar from './ProgressBar';
 
 export default function VideoTable() {
   const queryClient = useQueryClient();
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, refetch } = useQuery<VideoListResponse>({
     queryKey: ['videos'],
     queryFn: () => getVideoList(),
     refetchInterval: 10000,
@@ -16,11 +16,11 @@ export default function VideoTable() {
   const videos = data?.videos || [];
   
   // Fetch artifacts list via paginated endpoint and merge into video list by id
-  const { data: artifactsPage, refetch: refetchArtifacts } = useQuery({
+  const { data: artifactsPage, refetch: refetchArtifacts } = useQuery<ArtifactsPage>({
     queryKey: ['videos-with-artifacts', { page: 1, limit: 50 }],
     queryFn: () => getVideosWithArtifacts(1, 50),
     refetchInterval: 10000,
-    onSuccess: (artifactPage) => {
+    onSuccess: (artifactPage: ArtifactsPage) => {
       queryClient.setQueryData(['videos'], (old: any) => {
         if (!old) return old;
         const artifactsByVideo: Record<string, any[]> = {};
@@ -46,15 +46,34 @@ export default function VideoTable() {
     return map;
   }, [artifactsPage]);
 
+  // Prefer rendering rows coming from artifacts endpoint; fall back to list if empty
+  const rows: Array<{
+    id: string;
+    title: string;
+    createdAt?: string;
+    status?: string;
+  }> = useMemo(() => {
+    if (artifactsPage?.videos?.length) {
+      const listById: Record<string, VideoItem> = Object.fromEntries(videos.map((v: VideoItem) => [v.id, v as VideoItem]));
+      return artifactsPage.videos.map((v: { id: string; title: string }) => ({
+        id: v.id,
+        title: v.title,
+        createdAt: listById[v.id]?.createdAt,
+        status: listById[v.id]?.status
+      }));
+    }
+    return videos;
+  }, [artifactsPage, videos]);
+
   // Poll status only for videos that are still processing or recently uploaded
-  const processing = videos.filter(v => v.status === 'PROCESSING' || v.status === 'UPLOADED');
+  const processing = videos.filter((v: VideoItem) => v.status === 'PROCESSING' || v.status === 'UPLOADED');
   useQueries({
-    queries: processing.map((v) => ({
+    queries: processing.map((v: VideoItem) => ({
       queryKey: ['video-status', v.id],
       queryFn: () => getVideoStatus(v.id),
       refetchInterval: 5000,
       enabled: true,
-      onSuccess: (status) => {
+      onSuccess: (status: StatusResponse) => {
         queryClient.setQueryData(['videos'], (old: any) => {
           if (!old) return old;
           const updated = old.videos.map((item: any) => (
@@ -92,13 +111,13 @@ export default function VideoTable() {
           </tr>
         </thead>
         <tbody>
-          {videos.map((v) => (
+          {rows.map((v) => (
             <tr key={v.id} className="border-t border-gray-100 dark:border-gray-800">
               <td className="p-2 font-medium">{v.title}</td>
-              <td className="p-2">{dayjs(v.createdAt).format('YYYY-MM-DD HH:mm')}</td>
+              <td className="p-2">{v.createdAt ? dayjs(v.createdAt).format('YYYY-MM-DD HH:mm') : '-'}</td>
               <td className="p-2">
                 <div className="flex flex-wrap gap-2">
-                  {(artifactsByVideoId[v.id] || v.artifacts || []).map((a) => (
+                  {(artifactsByVideoId[v.id] || (v as any).artifacts || []).map((a) => (
                     <button
                       key={a.id}
                       className="rounded bg-gray-100 px-2 py-1 text-xs hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700"
