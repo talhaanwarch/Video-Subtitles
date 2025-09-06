@@ -326,6 +326,70 @@ router.get('/:id/url', authMiddleware, async (req: Request, res: Response) => {
   }
 });
 
+// Save AI-generated content (summary and title)
+router.post('/:id/ai-content', async (req: Request, res: Response) => {
+  // save summary and title generated one AI side in DB table
+  try {
+    const { id } = req.params;
+    const { summary, title } = req.body;
+
+    if (!id) {
+      return res.status(400).json({ message: 'Video ID is required' });
+    }
+
+    if (!summary || !title) {
+      return res.status(400).json({ 
+        message: 'Both summary and title are required' 
+      });
+    }
+
+    if (typeof summary !== 'string' || typeof title !== 'string') {
+      return res.status(400).json({ 
+        message: 'Summary and title must be strings' 
+      });
+    }
+
+    // Verify video exists
+    const video = await prisma.video.findUnique({
+      where: { id }
+    });
+
+    if (!video) {
+      return res.status(404).json({ message: 'Video not found' });
+    }
+
+    // Upsert AI content (create or update if exists)
+    const aiContent = await prisma.videoAiContent.upsert({
+      where: { videoId: id },
+      update: {
+        aiTitle: title,
+        aiSummary: summary,
+        updatedAt: new Date()
+      },
+      create: {
+        videoId: id,
+        aiTitle: title,
+        aiSummary: summary
+      }
+    });
+
+    console.log(`AI content saved for video ${id}: title="${title.substring(0, 50)}...", summary="${summary.substring(0, 100)}..."`);
+
+    res.json({
+      success: true,
+      aiContentId: aiContent.id,
+      message: 'AI content saved successfully'
+    });
+
+  } catch (error) {
+    console.error('Save AI content error:', error);
+    res.status(500).json({ 
+      error: 'Failed to save AI content',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    });
+  }
+});
+
 // Get signed URL for artifact access
 router.get('/artifact/:id/url', authMiddleware, async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;

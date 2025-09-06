@@ -135,7 +135,7 @@ class VideoProcessor:
                     video_id, "Generating transcript summary", progress
                 )
 
-                summary_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
+                summary_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config, video_id)
 
                 if summary_path:
                     await self.artifact_service.upload_artifact(
