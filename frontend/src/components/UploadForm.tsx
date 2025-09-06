@@ -18,7 +18,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
-export default function UploadForm({ onUploaded }: { onUploaded: (video?: UploadedVideo) => void }) {
+export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart }: { onUploaded: (video?: UploadedVideo) => void; onUploadProgress?: (percent: number) => void; onUploadStart?: (info: { title: string }) => void }) {
   const { register, handleSubmit, watch, formState: { errors }, reset } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { whisperModel: 'large-v3', separation: false, llmEnhance: false, translate: false },
@@ -64,9 +64,13 @@ export default function UploadForm({ onUploaded }: { onUploaded: (video?: Upload
       subtitles: { enabled: true, mode: 'burn' },
     };
     try {
+      onUploadStart?.({ title: values.title });
       setUploading(true);
       setProgress(0);
-      const uploaded = await uploadVideo(file, values.title, config, setProgress);
+      const uploaded = await uploadVideo(file, values.title, config, (p) => {
+        setProgress(p);
+        onUploadProgress?.(p);
+      });
       reset();
       onUploaded(uploaded);
     } catch (e) {
