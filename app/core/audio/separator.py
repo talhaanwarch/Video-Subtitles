@@ -449,18 +449,19 @@ def print_available_models(filter_stem: Optional[str] = None, limit: Optional[in
     models = list_available_models(filter_stem=filter_stem, limit=limit)
     
     if not models:
-        print("No models found.")
+        logger.info("No models found.")
         return
     
-    print(f"\nAvailable Audio Separation Models{f' (filtered by stem: {filter_stem})' if filter_stem else ''}:")
-    print("=" * 80)
+    header = f"Available Audio Separation Models{f' (filtered by stem: {filter_stem})' if filter_stem else ''}:"
+    separator_line = "=" * 80
+    logger.info("\n" + header)
+    logger.info(separator_line)
     
     for i, model in enumerate(models, 1):
-        print(f"{i:3d}. {model['name']}")
-        print(f"     Filename: {model['filename']}")
-        print(f"     Stems: {', '.join(model['stems']) if model['stems'] else 'N/A'}")
-        print(f"     SDR: {model['sdr']}")
-        print(f"     Target: {model['target_stem'] if model['target_stem'] else 'N/A'}")
-        print()
+        logger.info(f"{i:3d}. {model['name']}")
+        logger.info(f"     Filename: {model['filename']}")
+        logger.info(f"     Stems: {', '.join(model['stems']) if model['stems'] else 'N/A'}")
+        logger.info(f"     SDR: {model['sdr']}")
+        logger.info(f"     Target: {model['target_stem'] if model['target_stem'] else 'N/A'}")
 
 

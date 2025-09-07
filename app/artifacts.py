@@ -5,6 +5,7 @@ import os
 import requests
 from pathlib import Path
 from models import ArtifactType
+from core.utils import logger
 
 class ArtifactService:
     
@@ -37,10 +38,10 @@ class ArtifactService:
                     raise Exception(f"Upload failed: File {file_path.name} \n Artifact type {artifact_type.value} \n {response.text}")
                 
                 result = response.json()
-                print(f"Uploaded {artifact_type.value} for video {video_id}: {result.get('url')}")
+                logger.info(f"Uploaded {artifact_type.value} for video {video_id}: {result.get('url')}")
                 
         except Exception as e:
-            print(f"Error uploading artifact {artifact_type.value}: {e}")
+            logger.error(f"Error uploading artifact {artifact_type.value}: {e}")
             raise
     
     def _get_content_type(self, artifact_type: ArtifactType) -> str:

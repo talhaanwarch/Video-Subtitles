@@ -4,6 +4,7 @@ Callback Service: Calls Node.js backend to update processing progress.
 import os
 import requests
 from models import CallbackData
+from core.utils import logger
 
 class CallbackService:
     
@@ -26,12 +27,12 @@ class CallbackService:
             )
             
             if response.status_code != 200:
-                print(f"Failed to update progress: {response.text}")
+                logger.error(f"Failed to update progress: {response.status_code} - {response.text}")
             else:
-                print(f"Updated progress for {video_id}: {progress}% - {step}")
+                logger.info(f"Updated progress for {video_id}: {progress}% - {step}")
                 
         except Exception as e:
-            print(f"Error updating progress: {e}")
+            logger.error(f"Error updating progress: {e}")
     
     async def update_error(self, video_id: str, error_message: str) -> None:
         """Update with error via callback"""
@@ -50,12 +51,12 @@ class CallbackService:
             )
             
             if response.status_code != 200:
-                print(f"Failed to update error: {response.text}")
+                logger.error(f"Failed to update error: {response.status_code} - {response.text}")
             else:
-                print(f"Updated error for {video_id}: {error_message}")
+                logger.warning(f"Updated error for {video_id}: {error_message}")
                 
         except Exception as e:
-            print(f"Error updating error: {e}")
+            logger.error(f"Error updating error: {e}")
     
     async def update_video_duration(self, video_id: str, duration: int) -> None:
         """Update video duration in Video table"""
@@ -71,8 +72,8 @@ class CallbackService:
             if response.status_code != 200:
                 raise Exception(f"Failed to update video duration: {response.status_code} - {response.text}")
             else:
-                print(f"Updated video duration for {video_id}: {duration} seconds")
+                logger.info(f"Updated video duration for {video_id}: {duration} seconds")
                 
         except Exception as e:
-            print(f"Error updating video duration: {e}")
+            logger.error(f"Error updating video duration: {e}")
             raise

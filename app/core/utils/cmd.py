@@ -1,5 +1,6 @@
 import subprocess
 import shlex
+from core.utils import logger
 def _run_cmd( command: str) -> None:
     """Your existing command runner"""
     process = subprocess.run(
@@ -9,6 +10,6 @@ def _run_cmd( command: str) -> None:
     )
     if process.returncode != 0:
         output = process.stdout.decode("utf-8", errors="ignore")
-        print(f"Command failed: {command}")
-        print(f"Output: {output}")
+        logger.error(f"Command failed: {command}")
+        logger.error(f"Output: {output}")
         raise RuntimeError(f"Command failed: {command}")

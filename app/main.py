@@ -6,6 +6,7 @@ from fastapi import FastAPI, BackgroundTasks
 from dotenv import load_dotenv
 
 from models import ProcessVideoRequest
+from core.utils import logger
 from video_processor import VideoProcessor
 from callback import CallbackService
 from artifacts import ArtifactService
@@ -22,8 +23,8 @@ processing_executor = ThreadPoolExecutor(max_workers=int(os.getenv('PROCESSING_M
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    print("🚀 Python AI Core starting up...")
-    print(f"Node API URL: {os.getenv('NODE_API_URL')}")
+    logger.info("🚀 Python AI Core starting up…")
+    logger.info(f"Node API URL: {os.getenv('NODE_API_URL')}")
     
     # Ensure temp directory exists
     temp_dir = os.getenv('TEMP_DIR', '/tmp/subtitle_processing')
@@ -32,7 +33,7 @@ async def lifespan(app: FastAPI):
     yield
     
     # Shutdown
-    print("🛑 Python AI Core shutting down...")
+    logger.info("🛑 Python AI Core shutting down…")
     # Attempt to gracefully shut down the thread pool executor for processing tasks.
     # This ensures that no new tasks are accepted and attempts to cancel running futures,
     # but does not wait for currently running tasks to finish.
@@ -64,7 +65,7 @@ async def health_check():
 @app.post("/process/video")
 async def process_video(request: ProcessVideoRequest, background_tasks: BackgroundTasks):
     """Start video processing in a bounded worker thread to keep the event loop responsive"""
-    print(f"Received processing request for video: {request.video_id}")
+    logger.info(f"Received processing request for video: {request.video_id}")
 
     def _run_processing() -> None:
         # Run the async pipeline in a dedicated event loop on a worker thread
