@@ -1,7 +1,7 @@
 import os
 import traceback
 from pathlib import Path
-
+import time
 from models import ProcessVideoRequest, ArtifactType, CallbackData
 from core.utils import logger
 from callback import CallbackService
@@ -81,15 +81,16 @@ class VideoProcessor:
             progress = progress_tracker.get_step_progress(ProcessingStep.EXTRACT_AUDIO, 0)
             await self.callback_service.update_progress(
                 video_id, "Extracting audio", progress
-            )
-            
+            )   
+            start = time.time()
             audio_path = await self._extract_audio(video_path, work_dir)
-            progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
-            
-            execution_time = progress_tracker.get_step_execution_time(ProcessingStep.EXTRACT_AUDIO)
+            end = time.time()
+            logger.info(f"Audio extraction completed in {end - start} seconds.")
+            execution_time = (end - start) / 60.0
             await self.artifact_service.upload_artifact(
                 audio_path, video_id, ArtifactType.AUDIO, execution_time
             )
+            progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
 
             # Step 3: Separate vocals
             #===============================================================
@@ -98,11 +99,12 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Separating vocals", progress
                 )
+                start = time.time()
                 vocals_path = self._separate_vocals(audio_path, work_dir)
                 logger.info(f"Vocals path: {vocals_path}")
-
                 if vocals_path:
-                    execution_time = progress_tracker.get_step_execution_time(ProcessingStep.SEPARATE_VOCALS)
+                    end = time.time()
+                    execution_time = (end - start) / 60.0
                     await self.artifact_service.upload_artifact(
                         vocals_path, video_id, ArtifactType.VOCALS, execution_time
                     )
@@ -116,11 +118,12 @@ class VideoProcessor:
             await self.callback_service.update_progress(
                 video_id, "Generating subtitles", progress
             )
-            
+            start = time.time()
             json_path, srt_path = await self._generate_subtitles(audio_path, work_dir,config)
-            
+            end = time.time()
+            logger.info(f"Subtitles generation completed in {end - start} seconds.")
             if srt_path and json_path:
-                execution_time = progress_tracker.get_step_execution_time(ProcessingStep.GENERATE_SUBTITLES)
+                execution_time = (end - start) / 60.0
                 await self.artifact_service.upload_artifact(
                     srt_path, video_id, ArtifactType.SUBTITLES_SRT, execution_time
                 )
@@ -139,11 +142,12 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Generating transcript summary", progress
                 )
-
+                start = time.time()
                 summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
-
+                end = time.time()
+                logger.info(f"Summary generation completed in {end - start} seconds.")
                 if summary_path:
-                    execution_time = progress_tracker.get_step_execution_time(ProcessingStep.GENERATE_SUMMARY)
+                    execution_time = (end - start) / 60.0
                     await self.artifact_service.upload_artifact(
                         summary_path, video_id, ArtifactType.SUBTITLES_SUMMARY, execution_time
                     )
@@ -158,9 +162,11 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Enhancing subtitles", progress
                 )
-
+                start = time.time()
                 enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config, summary_content)
-                execution_time = progress_tracker.get_step_execution_time(ProcessingStep.ENHANCE_SUBTITLES)
+                end = time.time()
+                logger.info(f"Subtitles enhancement completed in {end - start} seconds.")
+                execution_time = (end - start) / 60.0
                 await self.artifact_service.upload_artifact(
                     enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED, execution_time
                 )
@@ -173,9 +179,11 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Translating subtitles", progress
                 )
-
+                start = time.time()
                 translated_json_path = await self._translate_subtitles(json_path, work_dir, config, summary_content)
-                execution_time = progress_tracker.get_step_execution_time(ProcessingStep.TRANSLATE_SUBTITLES)
+                end = time.time()
+                logger.info(f"Subtitles translation completed in {end - start} seconds.")
+                execution_time = (end - start) / 60.0
                 await self.artifact_service.upload_artifact(
                     translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED, execution_time
                 )
@@ -199,13 +207,14 @@ class VideoProcessor:
             await self.callback_service.update_progress(
                 video_id, "Creating final video", progress
             )
-            
+            start = time.time()
             final_video_path = await self._create_final_video(
                 config.subtitles.mode,
                 video_path, processed_srt_path, work_dir, config
             )
-            
-            execution_time = progress_tracker.get_step_execution_time(ProcessingStep.CREATE_FINAL_VIDEO)
+            end = time.time()
+            logger.info(f"Final video creation completed in {end - start} seconds.")
+            execution_time = (end - start) / 60.0
             await self.artifact_service.upload_artifact(
                 final_video_path, video_id, ArtifactType.FINAL_VIDEO, execution_time
             )
