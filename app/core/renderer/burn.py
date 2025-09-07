@@ -8,12 +8,14 @@ from core.renderer.fonts import (
     is_font_available
 )
 from core.utils import logger
+from core.utils.check_gpu_availability import check_gpu_availability
 import tempfile
 import os
 
 def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20, target_language: str = "english") -> str:
     """
     Burn subtitles into video with a semi-transparent background overlay.
+    Automatically uses GPU acceleration (NVENC) if available, otherwise falls back to CPU.
 
     Args:
         input_video: Path to input video file
@@ -107,11 +109,26 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     temp_ass.write(f"Dialogue: 0,{start_ass},{end_ass},Default,,0,0,0,,{text_with_bg}\n")
     
     try:
+        # Check for GPU availability and build FFmpeg command accordingly
+        gpu_available = check_gpu_availability()
+        
         # Use the ASS file with subtitles filter
         vf = f"ass={shlex.quote(temp_ass_path)}"
-        cmd = (
-            f"ffmpeg -y -i {shlex.quote(input_video)} -vf {vf} -c:a copy {shlex.quote(output_path)}"
-        )
+        
+        if gpu_available:
+            logger.info("GPU detected - using hardware acceleration for subtitle burning")
+            # Use GPU acceleration with NVENC encoder
+            cmd = (
+                f"ffmpeg -y -hwaccel cuda -i {shlex.quote(input_video)} "
+                f"-vf {vf} -c:v h264_nvenc -preset fast -c:a copy {shlex.quote(output_path)}"
+            )
+        else:
+            logger.info("No GPU detected - using CPU for subtitle burning")
+            # Fallback to CPU processing
+            cmd = (
+                f"ffmpeg -y -i {shlex.quote(input_video)} -vf {vf} -c:a copy {shlex.quote(output_path)}"
+            )
+        
         _run_cmd(cmd)
         return output_path
     finally:
