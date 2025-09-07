@@ -27,6 +27,7 @@ class EnhancerConfig(BaseModel):
 class TranslatorConfig(BaseModel):
     enabled: Optional[bool] = False
     target_language: Optional[str] = 'urdu'
+    font_name: Optional[str] = None  # If None, auto-select based on target_language
  
 class LLMConfig(BaseModel):
     backend: Optional[str] = 'openrouter'
@@ -38,7 +39,7 @@ class SubtitlesConfig(BaseModel):
     enabled: Optional[bool] = True
     mode: Optional[str] = 'burn'
     box_opacity: Optional[float] = 0.8
-    font_name: Optional[str] = 'Arial'
+    font_name: Optional[str] = None
     font_size: Optional[int] = 30
 
 class APIConfig(BaseModel):

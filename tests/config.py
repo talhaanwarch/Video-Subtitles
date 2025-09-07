@@ -35,7 +35,7 @@ TEST_VIDEO_CONFIG = {
             "enabled": True
         },
         "translator": {
-            "enabled": False,
+            "enabled": True,
             "target_language": "urdu"
         }
     }

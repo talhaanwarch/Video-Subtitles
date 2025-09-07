@@ -13,7 +13,7 @@
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n        \"email\": \"9xwwu0izhb@xkxkud.com\",\n        \"password\": \"9xwwu0izhb@\",\n        \"name\":\"tester\"\n    }",
+					"raw": "{\n        \"email\": \"t1o56xudz2@osxofulk.com\",\n        \"password\": \"t1o56xudz2@\",\n        \"name\":\"tester\"\n    }",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -43,7 +43,7 @@
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n        \"email\": \"9xwwu0izhb@xkxkud.com\",\n        \"password\": \"9xwwu0izhb@\"\n    }",
+					"raw": "{\n         \"email\": \"t1o56xudz2@osxofulk.com\",\n        \"password\": \"t1o56xudz2@\"\n    }",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -112,7 +112,7 @@
 					"bearer": [
 						{
 							"key": "token",
-							"value": "eyJhbGciOiJIUzI1NiIsImtpZCI6InF1RXgyVEU4Ym8yZVJibnYiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2lrdWJ1dnB5bG5pb2Z2cWdqaGVqLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiIyMmZiMDdkYi1kNTgwLTQzNWUtOTY2NS02MDg4ZTJhMzYzNGYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzU2NTkxNTI1LCJpYXQiOjE3NTY1ODc5MjUsImVtYWlsIjoiOXh3d3UwaXpoYkB4a3hrdWQuY29tIiwicGhvbmUiOiIiLCJhcHBfbWV0YWRhdGEiOnsicHJvdmlkZXIiOiJlbWFpbCIsInByb3ZpZGVycyI6WyJlbWFpbCJdfSwidXNlcl9tZXRhZGF0YSI6eyJlbWFpbCI6Ijl4d3d1MGl6aGJAeGt4a3VkLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJuYW1lIjoidGVzdGVyIiwicGhvbmVfdmVyaWZpZWQiOmZhbHNlLCJzdWIiOiIyMmZiMDdkYi1kNTgwLTQzNWUtOTY2NS02MDg4ZTJhMzYzNGYifSwicm9sZSI6ImF1dGhlbnRpY2F0ZWQiLCJhYWwiOiJhYWwxIiwiYW1yIjpbeyJtZXRob2QiOiJwYXNzd29yZCIsInRpbWVzdGFtcCI6MTc1NjU4NzkyNX1dLCJzZXNzaW9uX2lkIjoiY2ZiMTEzNGQtYTQ3Yi00NDUxLTk1N2UtZDE1NzAxYTc0ZTcxIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.mbFh0CAedw4Ut8LN3gtiWQKm6AC-HNWAQ27E3It5buQ",
+							"value": "{{auth_token}}",
 							"type": "string"
 						}
 					]
@@ -125,16 +125,16 @@
 						{
 							"key": "video",
 							"type": "file",
-							"src": "/home/talha/Videos/upload_3cad1754c677_tmpnnh41k0s.mp4"
+							"src": "/home/talha/Videos/fateh trailer 360p.mp4"
 						},
 						{
 							"key": "title",
-							"value": "test",
+							"value": "sultan fateh season 3",
 							"type": "text"
 						},
 						{
 							"key": "config",
-							"value": "{\"subtitles\":{\"mode\": \"burn\"},\"llm\":{\"enhancer\":{\"enabled:\":true},\"translator\":{\"enabled:\":true}}}",
+							"value": "{\"video\":{\"input_language\":\"tr\"},\n  \"audio\": {\n    \"separation\": {\n      \"enabled\": false\n    }\n  },\n  \"asr\": {\n    \"backend\": \"local_whisper\"\n  },\n  \"subtitles\": {\n    \"mode\": \"burn\"\n  },\n  \"llm\": {\n    \"enhancer\": {\n      \"enabled\": false\n    },\n    \"translator\": {\n      \"enabled\": true,\n      \"target_language\": \"urdu\"\n    }\n  }\n}",
 							"type": "text"
 						}
 					]
@@ -163,7 +163,7 @@
 					"bearer": [
 						{
 							"key": "token",
-							"value": "eyJhbGciOiJIUzI1NiIsImtpZCI6InF1RXgyVEU4Ym8yZVJibnYiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2lrdWJ1dnB5bG5pb2Z2cWdqaGVqLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiIyMmZiMDdkYi1kNTgwLTQzNWUtOTY2NS02MDg4ZTJhMzYzNGYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzU2NTkxNzYyLCJpYXQiOjE3NTY1ODgxNjIsImVtYWlsIjoiOXh3d3UwaXpoYkB4a3hrdWQuY29tIiwicGhvbmUiOiIiLCJhcHBfbWV0YWRhdGEiOnsicHJvdmlkZXIiOiJlbWFpbCIsInByb3ZpZGVycyI6WyJlbWFpbCJdfSwidXNlcl9tZXRhZGF0YSI6eyJlbWFpbCI6Ijl4d3d1MGl6aGJAeGt4a3VkLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJuYW1lIjoidGVzdGVyIiwicGhvbmVfdmVyaWZpZWQiOmZhbHNlLCJzdWIiOiIyMmZiMDdkYi1kNTgwLTQzNWUtOTY2NS02MDg4ZTJhMzYzNGYifSwicm9sZSI6ImF1dGhlbnRpY2F0ZWQiLCJhYWwiOiJhYWwxIiwiYW1yIjpbeyJtZXRob2QiOiJwYXNzd29yZCIsInRpbWVzdGFtcCI6MTc1NjU4ODE2Mn1dLCJzZXNzaW9uX2lkIjoiMjhiMDE5NDktNzU4My00ZTE0LWIzMDEtYjU2NTlkOTkxYWJlIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.6fDfAQMVBvnFZVeKWgyeaUXOP9G6IuJhXwj2F_crVPY",
+							"value": "{{auth_token}}",
 							"type": "string"
 						}
 					]
@@ -171,7 +171,7 @@
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "http://localhost:4000/api/video/status/beed5356-c4ec-4b2e-b2b2-5fd0e1f04668",
+					"raw": "http://localhost:4000/api/video/status/436e6da6-f9f5-4f1a-85a2-500c4494fa9a",
 					"protocol": "http",
 					"host": [
 						"localhost"
@@ -181,7 +181,154 @@
 						"api",
 						"video",
 						"status",
-						"beed5356-c4ec-4b2e-b2b2-5fd0e1f04668"
+						"436e6da6-f9f5-4f1a-85a2-500c4494fa9a"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "artiact",
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{auth_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:4000/api/video/artifact/9b5a21ef-2288-4c3b-9c48-d3f5857fdee0/url",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "4000",
+					"path": [
+						"api",
+						"video",
+						"artifact",
+						"9b5a21ef-2288-4c3b-9c48-d3f5857fdee0",
+						"url"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "vide/list",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{auth_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n         \"email\": \"t1o56xudz2@osxofulk.com\",\n        \"password\": \"t1o56xudz2@\"\n    }"
+				},
+				"url": {
+					"raw": "http://localhost:4000/api/video/list",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "4000",
+					"path": [
+						"api",
+						"video",
+						"list"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "artifacts",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{auth_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n        \"email\": \"n8n6fg2iq8@jkotypc.com\",\n        \"password\": \"n8n6fg2iq8@\",\n        \"name\":\"tester\"\n    }"
+				},
+				"url": {
+					"raw": "http://localhost:4000/api/video/artifacts",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "4000",
+					"path": [
+						"api",
+						"video",
+						"artifacts"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "analytics",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "bearer",
+					"bearer": [
+						{
+							"key": "token",
+							"value": "{{auth_token}}",
+							"type": "string"
+						}
+					]
+				},
+				"method": "GET",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": ""
+				},
+				"url": {
+					"raw": "http://localhost:4000/api/analytics/summary",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "4000",
+					"path": [
+						"api",
+						"analytics",
+						"summary"
 					]
 				}
 			},
@@ -253,6 +400,34 @@
 				}
 			},
 			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "auth_token",
+			"value": ""
 		}
 	]
 }
