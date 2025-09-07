@@ -5,6 +5,7 @@ import os
 import requests
 from pathlib import Path
 from models import ArtifactType
+from core.utils import logger
 
 class ArtifactService:
     
@@ -12,7 +13,7 @@ class ArtifactService:
         self.node_api_url = os.getenv('NODE_API_URL', 'http://localhost:4000')
     
     async def upload_artifact(self, file_path: Path, video_id: str, 
-                            artifact_type: ArtifactType) -> None:
+                            artifact_type: ArtifactType, execution_time_minutes: float = 0.0) -> None:
         """Upload artifact to Node.js backend"""
         try:
             if not file_path.exists():
@@ -22,7 +23,8 @@ class ArtifactService:
                 files = {'file': (file_path.name, file, self._get_content_type(artifact_type))}
                 data = {
                     'video_id': video_id,
-                    'artifact_type': artifact_type.value
+                    'artifact_type': artifact_type.value,
+                    'execution_time_minutes': str(execution_time_minutes)
                 }
                 
                 response = requests.post(
@@ -36,10 +38,10 @@ class ArtifactService:
                     raise Exception(f"Upload failed: File {file_path.name} \n Artifact type {artifact_type.value} \n {response.text}")
                 
                 result = response.json()
-                print(f"Uploaded {artifact_type.value} for video {video_id}: {result.get('url')}")
+                logger.info(f"Uploaded {artifact_type.value} for video {video_id}: {result.get('url')}")
                 
         except Exception as e:
-            print(f"Error uploading artifact {artifact_type.value}: {e}")
+            logger.error(f"Error uploading artifact {artifact_type.value}: {e}")
             raise
     
     def _get_content_type(self, artifact_type: ArtifactType) -> str:

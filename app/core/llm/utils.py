@@ -130,8 +130,6 @@ def generate_transcript_summary(
     )
 
     try:
-        print(f"Generating transcript summary...")
-        start = time.time()
         completion = client.chat.completions.create(
             model=config.llm.model,
             messages=[
@@ -141,21 +139,16 @@ def generate_transcript_summary(
             temperature=max(0.0, min(0.5, float(getattr(config.llm, "temperature", 0.2)))),
             max_tokens=max(128, int(max_summary_tokens)),
         )
-        end = time.time()
-        print(f"Summary generation completed in {end - start} seconds.")
         if getattr(completion, "choices", None):
             content = completion.choices[0].message.content or ""
-            print(f"AI content generated: {type(content)}-{content}")
             
             # Validate and extract summary and title from JSON response
             summary, title = validate_ai_content_json(content)
             
             if summary and title:
-                print(f"Summary extracted: {summary}")
-                print(f"Title extracted: {title}")
                 return summary, title
             else:
-                print("Failed to extract valid summary and title from AI response")
+                logger.warning("Failed to extract valid summary and title from AI response")
                 return None, None
         return None, None
     except Exception as e:  # pragma: no cover - network errors
@@ -248,5 +241,5 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
             return None, None, None
 
     except Exception as e:
-        print(f"Failed to generate and save summary: {e}")
+        logger.error(f"Failed to generate and save summary: {e}")
         return None, None, None

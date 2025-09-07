@@ -8,7 +8,8 @@ export class ArtifactService {
   async uploadArtifact(
     file: Express.Multer.File,
     videoId: string,
-    artifactType: ArtifactType
+    artifactType: ArtifactType,
+    executionTimeMinutes?: number | null
   ) {
     try {
       // Get video to get user ID
@@ -35,7 +36,8 @@ export class ArtifactService {
           videoId,
           type: artifactType,
           s3Key: path,
-          fileSize: file.size
+          fileSize: file.size,
+          executionTimeMinutes: executionTimeMinutes
         }
       });
 

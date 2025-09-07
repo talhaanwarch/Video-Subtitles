@@ -1,5 +1,6 @@
 from typing import Dict, List
 from enum import Enum
+import time
 
 class ProcessingStep(Enum):
     DOWNLOAD_VIDEO = "download_video"
@@ -30,6 +31,8 @@ class ProgressTracker:
         self.total_weight = sum(self.STEP_WEIGHTS[step] for step in self.enabled_steps)
         self.completed_weight = 0
         self.current_step_index = 0
+        self.step_start_times: Dict[ProcessingStep, float] = {}
+        self.step_execution_times: Dict[ProcessingStep, float] = {}
         
     def _determine_enabled_steps(self) -> List[ProcessingStep]:
         steps = [
@@ -56,9 +59,17 @@ class ProgressTracker:
         
         return steps
     
+    def start_step(self, step: ProcessingStep):
+        """Start tracking execution time for a step"""
+        self.step_start_times[step] = time.time()
+    
     def get_step_progress(self, step: ProcessingStep, step_completion_percent: int = 0) -> int:
         if step not in self.enabled_steps:
             return int((self.completed_weight / self.total_weight) * 100)
+        
+        # Start tracking time if not already started
+        if step not in self.step_start_times:
+            self.start_step(step)
             
         step_weight = self.STEP_WEIGHTS[step]
         current_step_progress = (step_weight * step_completion_percent) / 100
@@ -70,7 +81,16 @@ class ProgressTracker:
         if step in self.enabled_steps:
             self.completed_weight += self.STEP_WEIGHTS[step]
             
+            # Calculate execution time if step was started
+            if step in self.step_start_times:
+                execution_time = time.time() - self.step_start_times[step]
+                self.step_execution_times[step] = execution_time / 60.0  # Convert to minutes
+            
         return min(int((self.completed_weight / self.total_weight) * 100), 100)
     
     def get_enabled_steps(self) -> List[ProcessingStep]:
         return self.enabled_steps.copy()
+    
+    def get_step_execution_time(self, step: ProcessingStep) -> float:
+        """Get execution time in minutes for a completed step"""
+        return self.step_execution_times.get(step, 0.0)

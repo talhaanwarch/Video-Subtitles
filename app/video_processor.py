@@ -1,8 +1,9 @@
 import os
 import traceback
 from pathlib import Path
-
+import time
 from models import ProcessVideoRequest, ArtifactType, CallbackData
+from core.utils import logger
 from callback import CallbackService
 from artifacts import ArtifactService
 
@@ -42,8 +43,8 @@ class VideoProcessor:
         """Main processing pipeline"""
         video_id = request.video_id
         config = request.config
-        print(f"AIConfig: {config}")
-        print("Subtitles Config: ", config.subtitles.mode)
+        logger.debug(f"AIConfig: {config}")
+        logger.info(f"Subtitles mode: {config.subtitles.mode}")
         
         # Initialize progress tracker
         progress_tracker = ProgressTracker(config)
@@ -53,7 +54,7 @@ class VideoProcessor:
             work_dir = Path(self.temp_dir) / video_id
             work_dir.mkdir(parents=True, exist_ok=True)
             
-            print(f"Starting processing for video: {video_id}")
+            logger.info(f"Starting processing for video: {video_id}")
             
             # Step 1: Download video
             #===============================================================
@@ -68,9 +69,9 @@ class VideoProcessor:
             try:
                 duration = get_video_duration(video_path)
                 await self.callback_service.update_video_duration(video_id, duration)
-                print(f"Updated video duration: {duration} seconds")
+                logger.info(f"Updated video duration: {duration} seconds")
             except Exception as e:
-                print(f"Failed to extract video duration: {e}")
+                logger.warning(f"Failed to extract video duration: {e}")
                 # Continue processing even if duration extraction fails
             
             progress = progress_tracker.complete_step(ProcessingStep.DOWNLOAD_VIDEO)
@@ -80,14 +81,16 @@ class VideoProcessor:
             progress = progress_tracker.get_step_progress(ProcessingStep.EXTRACT_AUDIO, 0)
             await self.callback_service.update_progress(
                 video_id, "Extracting audio", progress
-            )
-            
+            )   
+            start = time.time()
             audio_path = await self._extract_audio(video_path, work_dir)
-            progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
-            
+            end = time.time()
+            logger.info(f"Audio extraction completed in {end - start} seconds.")
+            execution_time = (end - start) / 60.0
             await self.artifact_service.upload_artifact(
-                audio_path, video_id, ArtifactType.AUDIO
+                audio_path, video_id, ArtifactType.AUDIO, execution_time
             )
+            progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
 
             # Step 3: Separate vocals
             #===============================================================
@@ -96,12 +99,14 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Separating vocals", progress
                 )
+                start = time.time()
                 vocals_path = self._separate_vocals(audio_path, work_dir)
-                print(f"Vocals path: {vocals_path}")
-
+                logger.info(f"Vocals path: {vocals_path}")
                 if vocals_path:
+                    end = time.time()
+                    execution_time = (end - start) / 60.0
                     await self.artifact_service.upload_artifact(
-                        vocals_path, video_id, ArtifactType.VOCALS 
+                        vocals_path, video_id, ArtifactType.VOCALS, execution_time
                     )
                 progress = progress_tracker.complete_step(ProcessingStep.SEPARATE_VOCALS)
             else:
@@ -113,15 +118,17 @@ class VideoProcessor:
             await self.callback_service.update_progress(
                 video_id, "Generating subtitles", progress
             )
-            
+            start = time.time()
             json_path, srt_path = await self._generate_subtitles(audio_path, work_dir,config)
-            
+            end = time.time()
+            logger.info(f"Subtitles generation completed in {end - start} seconds.")
             if srt_path and json_path:
+                execution_time = (end - start) / 60.0
                 await self.artifact_service.upload_artifact(
-                    srt_path, video_id, ArtifactType.SUBTITLES_SRT
+                    srt_path, video_id, ArtifactType.SUBTITLES_SRT, execution_time
                 )
                 await self.artifact_service.upload_artifact(
-                    json_path, video_id, ArtifactType.SUBTITLES_JSON
+                    json_path, video_id, ArtifactType.SUBTITLES_JSON, execution_time
                 )
             progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUBTITLES)
             
@@ -135,14 +142,16 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Generating transcript summary", progress
                 )
-
+                start = time.time()
                 summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config)
-
+                end = time.time()
+                logger.info(f"Summary generation completed in {end - start} seconds.")
                 if summary_path:
+                    execution_time = (end - start) / 60.0
                     await self.artifact_service.upload_artifact(
-                        summary_path, video_id, ArtifactType.SUBTITLES_SUMMARY
+                        summary_path, video_id, ArtifactType.SUBTITLES_SUMMARY, execution_time
                     )
-                    print(f"Uploaded summary artifact: {summary_path}")
+                    logger.info(f"Uploaded summary artifact: {summary_path}")
 
                 progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUMMARY)
 
@@ -153,10 +162,13 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Enhancing subtitles", progress
                 )
-
+                start = time.time()
                 enhanced_json_path = await self._enhance_subtitles(json_path, work_dir, config, summary_content)
+                end = time.time()
+                logger.info(f"Subtitles enhancement completed in {end - start} seconds.")
+                execution_time = (end - start) / 60.0
                 await self.artifact_service.upload_artifact(
-                    enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED
+                    enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED, execution_time
                 )
                 # Convert enhanced JSON to SRT for final video
                 processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
@@ -167,10 +179,13 @@ class VideoProcessor:
                 await self.callback_service.update_progress(
                     video_id, "Translating subtitles", progress
                 )
-
+                start = time.time()
                 translated_json_path = await self._translate_subtitles(json_path, work_dir, config, summary_content)
+                end = time.time()
+                logger.info(f"Subtitles translation completed in {end - start} seconds.")
+                execution_time = (end - start) / 60.0
                 await self.artifact_service.upload_artifact(
-                    translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED
+                    translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED, execution_time
                 )
                 # Convert translated JSON to SRT for final video (overrides enhanced if both enabled)
                 processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
@@ -183,7 +198,7 @@ class VideoProcessor:
                         subtitles_text = f.read()
                     await save_ai_content_to_backend(video_id, summary_content, title_content, subtitles_text)
                 except Exception as e:
-                    print(f"Warning: Failed to save AI content to backend: {e}")
+                    logger.warning(f"Failed to save AI content to backend: {e}")
             
             
             #===============================================================
@@ -192,14 +207,16 @@ class VideoProcessor:
             await self.callback_service.update_progress(
                 video_id, "Creating final video", progress
             )
-            
+            start = time.time()
             final_video_path = await self._create_final_video(
                 config.subtitles.mode,
                 video_path, processed_srt_path, work_dir, config
             )
-            
+            end = time.time()
+            logger.info(f"Final video creation completed in {end - start} seconds.")
+            execution_time = (end - start) / 60.0
             await self.artifact_service.upload_artifact(
-                final_video_path, video_id, ArtifactType.FINAL_VIDEO
+                final_video_path, video_id, ArtifactType.FINAL_VIDEO, execution_time
             )
             progress = progress_tracker.complete_step(ProcessingStep.CREATE_FINAL_VIDEO)
             
@@ -209,12 +226,12 @@ class VideoProcessor:
                 video_id, "Processing completed", 100
             )
             
-            print(f"Completed processing for video: {video_id}")
+            logger.info(f"Completed processing for video: {video_id}")
             
         except Exception as e:
             error_msg = f"Processing failed: {str(e)}"
-            print(f"Error processing video {video_id}: {error_msg}")
-            print(traceback.format_exc())
+            logger.error(f"Error processing video {video_id}: {error_msg}")
+            logger.exception(e)
             await self.callback_service.update_error(video_id, error_msg)
             
         finally:
