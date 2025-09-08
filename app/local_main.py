@@ -16,8 +16,9 @@ from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
 from core.llm.utils import generate_and_save_summary
 from core.renderer import create_final_video
+from core.utils.video_info import get_video_duration
 
-
+import time
 # Load environment variables
 load_dotenv()
 
@@ -59,6 +60,7 @@ async def health_check():
 @app.post("/transcribe/path")
 async def transcribe_from_path(request: TranscribeVideoPathRequest):
     """Transcribe subtitles directly from a local video file path and return output paths."""
+    start_time = time.time()
     video_path = request.video_path
     if not video_path or not os.path.isfile(video_path):
         raise HTTPException(status_code=400, detail="Invalid or non-existent video_path")
@@ -70,8 +72,22 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
 
     def _run_transcription() -> dict:
         async def _pipeline() -> dict:
-            # 1) Extract audio
+            # 0) Log input video duration
+            try:
+                video_duration_seconds = get_video_duration(str(video_path))
+                logger.info(f"Input video duration: {video_duration_seconds} seconds")
+            except Exception as e:
+                logger.warning(f"Failed to determine input video duration: {e}")
+
+       
             audio_path = await extract_audio(Path(video_path), work_dir)
+
+            # 1.1) Log extracted audio duration
+            try:
+                audio_duration_seconds = get_video_duration(str(audio_path))
+                logger.info(f"Extracted audio duration: {audio_duration_seconds} seconds")
+            except Exception as e:
+                logger.warning(f"Failed to determine extracted audio duration: {e}")
 
             # 2) Optional: separate vocals for better ASR if enabled
             audio_for_asr = audio_path
@@ -135,9 +151,11 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
 
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(processing_executor, _run_transcription)
-
+    end_time = time.time()
+    logger.info(f"Transcription completed in {end_time - start_time} seconds.")
     return {
         "message": "Transcription completed",
+        "execution_time": end_time - start_time,
         **result
     }
 
@@ -152,3 +170,20 @@ if __name__ == "__main__":
     )
 
 
+"""
+curl -X POST http://localhost:8001/transcribe/path \
+  -H "Content-Type: application/json" \
+  -d '{
+    "video_path": "/home/talha/Videos/Mehmed Fetihler Sultanı 47.mp4",
+    "config": {
+      "video": {"input_language": "tr"},
+      "audio": {"separation": {"enabled": false}},
+      "asr": {"backend": "local_whisper"},
+      "subtitles": {"mode": "burn"},
+      "llm": {
+        "enhancer": {"enabled": false},
+        "translator": {"enabled": true, "target_language": "urdu"}
+      }
+    }
+  }'
+"""

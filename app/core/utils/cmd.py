@@ -1,6 +1,6 @@
 import subprocess
 import shlex
-from core.utils import logger
+from core.utils.logger import logger
 def _run_cmd( command: str) -> None:
     """Your existing command runner"""
     process = subprocess.run(

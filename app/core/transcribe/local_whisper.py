@@ -2,6 +2,7 @@ from faster_whisper import WhisperModel
 from pathlib import Path
 from typing import Dict, Any, List
 from models import ProcessingConfig
+from core.utils import logger
 
 
 
