@@ -52,6 +52,7 @@ export type UploadConfig = {
   llm?: {
     backend?: string;
     model?: string;
+    context?: string;
     enhancer: { enabled: boolean };
     translator: { enabled: boolean; target_language?: string };
   };
