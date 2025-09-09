@@ -55,6 +55,8 @@ class ProcessingConfig(BaseModel):
     llm: Optional[LLMConfig] = LLMConfig()
     subtitles: Optional[SubtitlesConfig] = SubtitlesConfig()
     api: Optional[APIConfig] = APIConfig()
+    # Media metadata passed from backend
+    media: Optional[dict] = None
 
 class ProcessVideoRequest(BaseModel):
     video_id: str

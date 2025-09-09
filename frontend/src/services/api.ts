@@ -86,4 +86,26 @@ export async function uploadVideo(
   return data;
 }
 
+export async function uploadAudio(
+  file: File,
+  title: string,
+  config: UploadConfig,
+  onProgress?: (percent: number) => void
+) {
+  const form = new FormData();
+  form.append('audio', file);
+  form.append('title', title);
+  form.append('config', JSON.stringify(config));
+  const { data } = await api.post('/api/video/upload', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (evt) => {
+      if (evt.total) {
+        const percent = Math.round((evt.loaded / evt.total) * 100);
+        onProgress?.(percent);
+      }
+    },
+  });
+  return data;
+}
+
 

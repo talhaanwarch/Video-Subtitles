@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { uploadVideo, type UploadConfig } from '@/services/api';
+import { uploadVideo, uploadAudio, type UploadConfig } from '@/services/api';
 import type { UploadedVideo } from '@/types/api';
 import { MAX_VIDEO_DURATION_MINUTES } from '@/lib/config';
 
 const schema = z.object({
   title: z.string().min(2, 'Title is required'),
-  video: z.any().refine((f) => f instanceof FileList && f.length > 0, 'Video file is required'),
+  video: z.any().optional(),
+  audio: z.any().optional(),
+  uploadType: z.enum(['video', 'audio']).default('video'),
   inputLanguage: z.string().optional(),
   separation: z.boolean().default(false),
   whisperModel: z.enum(['base', 'small', 'medium', 'large-v3']).default('large-v3'),
@@ -28,12 +30,20 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
   const [progress, setProgress] = useState(0);
 
   const translateEnabled = watch('translate');
+  const uploadType = watch('uploadType');
+
+
+
 
   const onSubmit = async (values: FormValues) => {
-    const file = (values.video as FileList)[0];
+    const file = (values.uploadType === 'video' ? (values.video as FileList)?.[0] : (values.audio as FileList)?.[0]);
+    if (!file) {
+      alert(values.uploadType === 'video' ? 'Video file is required' : 'Audio file is required');
+      return;
+    }
 
     // Validate video duration using HTML5 video metadata
-    const isTooLong = await new Promise<boolean>((resolve) => {
+    const isTooLong = values.uploadType === 'video' ? await new Promise<boolean>((resolve) => {
       const tempVideo = document.createElement('video');
       tempVideo.preload = 'metadata';
       tempVideo.onloadedmetadata = () => {
@@ -47,7 +57,7 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
         resolve(false);
       };
       tempVideo.src = URL.createObjectURL(file);
-    });
+    }) : false;
 
     if (isTooLong) {
       alert(`Video length exceeds the allowed limit of ${MAX_VIDEO_DURATION_MINUTES} minutes.`);
@@ -69,7 +79,10 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
       onUploadStart?.({ title: values.title });
       setUploading(true);
       setProgress(0);
-      const uploaded = await uploadVideo(file, values.title, config, (p) => {
+      const uploaded = values.uploadType === 'video' ? await uploadVideo(file, values.title, config, (p) => {
+        setProgress(p);
+        onUploadProgress?.(p);
+      }) : await uploadAudio(file, values.title, config, (p) => {
         setProgress(p);
         onUploadProgress?.(p);
       });
@@ -89,10 +102,27 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
         <input className="input" placeholder="My demo video" {...register('title')} />
         {errors.title && <p className="mt-1 text-sm text-red-600">{errors.title.message}</p>}
       </div>
-      <div>
-        <label className="label">Video File</label>
-        <input type="file" accept="video/*" className="input" {...register('video')} />
-        {errors.video && <p className="mt-1 text-sm text-red-600">{String(errors.video.message)}</p>}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <label className="label">Upload Type</label>
+          <select className="input" {...register('uploadType')}>
+            <option value="video">Video</option>
+            <option value="audio">Audio</option>
+          </select>
+        </div>
+        {uploadType === 'video' ? (
+          <div>
+            <label className="label">Video File</label>
+            <input type="file" accept="video/*" className="input" {...register('video')} />
+            {errors.video && <p className="mt-1 text-sm text-red-600">{String((errors as any).video?.message)}</p>}
+          </div>
+        ) : (
+          <div>
+            <label className="label">Audio File</label>
+            <input type="file" accept="audio/*" className="input" {...register('audio')} />
+            {errors.audio && <p className="mt-1 text-sm text-red-600">{String((errors as any).audio?.message)}</p>}
+          </div>
+        )}
       </div>
 
       <div>
