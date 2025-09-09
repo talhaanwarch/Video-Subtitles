@@ -94,7 +94,19 @@ def enhance_batched_with_llm(
     """Enhance long transcripts by delegating to the shared batched processor."""
     def _build_system_prompt(_summary: Optional[str]) -> str:
         # Summary is provided separately as a system message by the processor.
-        return SYSTEM_PROMPT
+        system_prompt = SYSTEM_PROMPT
+        
+        # Add user-provided context if available
+        user_context = getattr(config.llm, 'context', None)
+        if user_context and user_context.strip():
+            system_prompt += (
+                f"\n\nADDITIONAL CONTEXT PROVIDED BY USER:\n{user_context.strip()}\n"
+                "Use this context information to make more informed enhancements. "
+                "Consider speaker names, background information, technical terms, "
+                "or other relevant details provided when improving the transcript.\n"
+            )
+        
+        return system_prompt
 
     # Use unified llm defaults when values are not explicitly provided
     effective_batch = get_param_or_config(batch_token_limit, config.llm, "batch_token_limit", 1000)

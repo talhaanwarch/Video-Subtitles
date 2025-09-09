@@ -17,6 +17,7 @@ export interface ProcessingConfig {
   llm?: {
     backend?: 'groq' | 'openai' | 'openrouter';
     model?: string;
+    context?: string;  // User-provided context for summarization
     enhancer?: {
       enabled?: boolean;
     };

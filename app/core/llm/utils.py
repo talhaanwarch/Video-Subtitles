@@ -120,12 +120,24 @@ def generate_transcript_summary(
         
     client = OpenAI(base_url=base_url, api_key=api_key)
 
-    system = (
+    # Build system prompt with optional context
+    system_base = (
         "You will receive a transcript as JSON segments. Generate both a summary and title for the content. "
         "Focus on: key topics, terminology, proper nouns, speaker names, acronyms, numbers, and style preferences. "
         "Keep it factual. Do NOT invent details. Keep under the requested token budget. "
         "Transcript can be in any language. Respond in the same language as the transcript. "
-        "IMPORTANT: Return ONLY a valid JSON object with this exact structure: "
+    )
+    
+    # Add context if provided by user
+    user_context = getattr(config.llm, 'context', None)
+    if user_context and user_context.strip():
+        system_base += (
+            f"\n\nAdditional context provided by the user: {user_context.strip()}\n"
+            "Use this context to generate more accurate and relevant summaries and titles."
+        )
+    
+    system = system_base + (
+        "\n\nIMPORTANT: Return ONLY a valid JSON object with this exact structure: "
         '{"summary": "detailed transcript summary here", "title": "concise video title here"}'
     )
 
