@@ -39,7 +39,7 @@ router.post('/progress', async (req: Request, res: Response) => {
 // Artifact upload callback
 router.post('/upload-artifact', artifactUpload.single('file'), async (req: Request, res: Response) => {
     try {
-        const { video_id, artifact_type } = req.body;
+        const { video_id, artifact_type, execution_time_minutes } = req.body;
         const file = req.file;
 
         if (!file || !video_id || !artifact_type) {
@@ -57,11 +57,15 @@ router.post('/upload-artifact', artifactUpload.single('file'), async (req: Reque
         // Convert string to ArtifactType enum
         const artifactTypeEnum = artifact_type as ArtifactType;
 
+        // Parse execution time (optional)
+        const executionTime = execution_time_minutes ? parseFloat(execution_time_minutes) : null;
+
         // Upload artifact
         const artifact = await artifactService.uploadArtifact(
             file,
             video_id,
-            artifactTypeEnum
+            artifactTypeEnum,
+            executionTime
         );
 
         res.json({

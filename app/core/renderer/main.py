@@ -2,6 +2,7 @@ from pathlib import Path
 from core.renderer.soft import _add_subtitles_soft
 from core.renderer.burn import _add_subtitles_burn
 from models import ProcessingConfig
+from core.utils import logger
 async def create_final_video(video_output_format: str, video_path: Path, srt_path: Path, 
                                 work_dir: Path, config: ProcessingConfig = None) -> Path:
     """Create final video with subtitles using your existing function"""
@@ -47,7 +48,7 @@ async def create_final_video(video_output_format: str, video_path: Path, srt_pat
             font_size=font_size,
             target_language=target_language
         )
-    print(f"Final video size: {get_final_video_size_mb(final_video_path)} MB")
+    logger.info(f"Final video size: {get_final_video_size_mb(final_video_path)} MB")
     return final_video_path
 
 def get_final_video_size_mb(final_video_path: Path) -> float:

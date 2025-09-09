@@ -70,7 +70,7 @@ def summarize_transcript(
     )
 
     try:
-        print(f"Summarizing transcript started...")
+        logger.info("Summarizing transcript started…")
         start = time.time()
         completion = client.chat.completions.create(
             model=config.llm.model,
@@ -82,7 +82,7 @@ def summarize_transcript(
             max_tokens=max(128, int(max_summary_tokens)),
         )
         end = time.time()
-        print(f"Summarizing transcript completed in {end - start} seconds.")
+        logger.info(f"Summarizing transcript completed in {end - start:.2f} seconds.")
         if getattr(completion, "choices", None):
             summary = completion.choices[0].message.content or ""
             return summary
@@ -131,6 +131,7 @@ def _call_llm_on_batch(
         **request_kwargs,
         response_format={"type": "json_object"},
     )
+
 
     if not getattr(completion, "choices", None):
         raise RuntimeError("LLM completion returned no choices")
