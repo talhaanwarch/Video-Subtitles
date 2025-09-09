@@ -15,8 +15,8 @@ import { VideoStatus } from "@prisma/client";
 const router = Router();
 const storageService = new StorageService();
 
-// Upload video
-router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
+// Upload media (video or audio)
+router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", maxCount: 1 }, { name: "audio", maxCount: 1 }]), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     const { title, description, config }: UploadVideoRequest = req.body;
@@ -34,14 +34,21 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       throw error;
     }
 
-    if (!authReq.file) {
-      return res.status(400).json({ message: "Video file is required" });
+    // Resolve uploaded file (support either field name)
+    const files = (authReq as any).files as { [fieldname: string]: Express.Multer.File[] } | undefined;
+    const file: Express.Multer.File | undefined = files?.video?.[0] || files?.audio?.[0];
+    if (!file) {
+      return res.status(400).json({ message: "Media file is required (video or audio)" });
     }
+    const uploadedFile: Express.Multer.File = file;
 
     const videoId = randomUUID();
     
-    // Build S3 key (upload happens asynchronously)
-    const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
+    // Determine storage path based on MIME type
+    const isAudio = uploadedFile.mimetype.startsWith('audio/');
+    const filePath = isAudio
+      ? storageService.buildAudioPath(authReq.user.id, videoId, uploadedFile.originalname)
+      : storageService.buildVideoPath(authReq.user.id, videoId, uploadedFile.originalname);
 
     let duration = 0;
 
@@ -51,9 +58,9 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         id: videoId,
         title,
         description: description || null,
-        fileName: authReq.file.originalname,
-        fileSize: authReq.file.size,
-        mimeType: authReq.file.mimetype,
+        fileName: uploadedFile.originalname,
+        fileSize: uploadedFile.size,
+        mimeType: uploadedFile.mimetype,
         duration,
         s3Key: filePath, // Store S3 key only
         userId: authReq.user.id,
@@ -70,20 +77,20 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       }
     });
 
-    console.log(`[Upload] Video ${videoId} created; initial status: ${video.status}.`);
+    console.log(`[Upload] Media ${videoId} created; initial status: ${video.status}.`);
 
     // Perform upload and then start processing in background
     async function uploadAndProcess() {
       try {
         const uploadStart = Date.now();
-        const fileBytes = authReq.file!.size;
-        console.log(`[Upload] Starting S3 upload for video ${videoId} -> ${filePath} (${fileBytes} bytes)`);
-        await storageService.uploadFile(authReq.file!, filePath);
+        const fileBytes = uploadedFile.size;
+        console.log(`[Upload] Starting S3 upload for media ${videoId} -> ${filePath} (${fileBytes} bytes)`);
+        await storageService.uploadFile(uploadedFile, filePath);
         const uploadMs = Date.now() - uploadStart;
         const uploadSec = uploadMs / 1000;
         const mb = fileBytes / (1024 * 1024);
         const mbps = uploadSec > 0 ? (mb / uploadSec) : 0;
-        console.log(`[Upload] Completed S3 upload for video ${videoId} in ${uploadMs} ms (${uploadSec.toFixed(2)} s) at ${mbps.toFixed(2)} MB/s`);
+        console.log(`[Upload] Completed S3 upload for media ${videoId} in ${uploadMs} ms (${uploadSec.toFixed(2)} s) at ${mbps.toFixed(2)} MB/s`);
         await prisma.video.update({
           where: { id: videoId },
           data: {
@@ -92,7 +99,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
             updatedAt: new Date()
           }
         });
-        console.log(`[Upload] Marked video ${videoId} as UPLOADED`);
+        console.log(`[Upload] Marked media ${videoId} as UPLOADED`);
         await videoProcessor.startProcessing(videoId, finalConfig);
       } catch (error) {
         console.error('Upload or processing failed:', error);

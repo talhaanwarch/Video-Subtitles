@@ -48,7 +48,7 @@ export class VideoProcessor {
           video_url: signedUrl,
           config: config,
         },
-        { 
+        {
           timeout: 60000 // 60s timeout for the initial call
         }
       );

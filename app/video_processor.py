@@ -13,6 +13,7 @@ from core.transcribe import generate_subtitles
 from core.transcribe import convert_json_to_srt
 from core.renderer import create_final_video
 from core.utils.download_video import download_video
+from core.utils.download_file import download_file
 from core.utils.clean_files import cleanup_files
 from core.utils.progress_tracker import ProgressTracker, ProcessingStep
 from core.utils.video_info import get_video_duration
@@ -46,8 +47,18 @@ class VideoProcessor:
         logger.debug(f"AIConfig: {config}")
         logger.info(f"Subtitles mode: {config.subtitles.mode}")
         
+        # Determine input type based on URL extension
+        def _is_audio_source(url: str) -> bool:
+            try:
+                path = str(url).split('?')[0].lower()
+                return any(path.endswith(ext) for ext in ['.wav', '.mp3', '.m4a', '.flac', '.ogg', '.aac'])
+            except Exception:
+                return False
+
+        is_audio_input = _is_audio_source(request.video_url)
+
         # Initialize progress tracker
-        progress_tracker = ProgressTracker(config)
+        progress_tracker = ProgressTracker(config, is_audio_input)
         
         try:
             # Create working directory
@@ -56,41 +67,57 @@ class VideoProcessor:
             
             logger.info(f"Starting processing for video: {video_id}")
             
-            # Step 1: Download video
+            # Step 1: Download input (video or audio)
             #===============================================================
             progress = progress_tracker.get_step_progress(ProcessingStep.DOWNLOAD_VIDEO, 0)
-            await self.callback_service.update_progress(
-                video_id, "Downloading video", progress
-            )
-            
-            video_path = await self._download_video(request.video_url, work_dir)
-            
-            # Extract and update video duration
-            try:
-                duration = get_video_duration(video_path)
-                await self.callback_service.update_video_duration(video_id, duration)
-                logger.info(f"Updated video duration: {duration} seconds")
-            except Exception as e:
-                logger.warning(f"Failed to extract video duration: {e}")
-                # Continue processing even if duration extraction fails
+            if is_audio_input:
+                await self.callback_service.update_progress(
+                    video_id, "Downloading audio", progress
+                )
+                start = time.time()
+                url_path = str(request.video_url)
+                extension = os.path.splitext(url_path.split('?')[0])[1] or '.wav'
+                audio_path = work_dir / f"input_audio{extension}"
+                audio_path = await download_file(request.video_url, audio_path)
+                end = time.time()
+                execution_time = (end - start) / 60.0
+                await self.artifact_service.upload_artifact(
+                    audio_path, video_id, ArtifactType.AUDIO, execution_time
+                )
+                video_path = None
+            else:
+                await self.callback_service.update_progress(
+                    video_id, "Downloading video", progress
+                )
+                video_path = await self._download_video(request.video_url, work_dir)
+                
+                # Extract and update video duration
+                try:
+                    duration = get_video_duration(video_path)
+                    await self.callback_service.update_video_duration(video_id, duration)
+                    logger.info(f"Updated video duration: {duration} seconds")
+                except Exception as e:
+                    logger.warning(f"Failed to extract video duration: {e}")
+                    # Continue processing even if duration extraction fails
             
             progress = progress_tracker.complete_step(ProcessingStep.DOWNLOAD_VIDEO)
             
-            # Step 2: Extract audio
+            # Step 2: Extract audio (skip if audio was directly uploaded)
             #===============================================================
-            progress = progress_tracker.get_step_progress(ProcessingStep.EXTRACT_AUDIO, 0)
-            await self.callback_service.update_progress(
-                video_id, "Extracting audio", progress
-            )   
-            start = time.time()
-            audio_path = await self._extract_audio(video_path, work_dir)
-            end = time.time()
-            logger.info(f"Audio extraction completed in {end - start} seconds.")
-            execution_time = (end - start) / 60.0
-            await self.artifact_service.upload_artifact(
-                audio_path, video_id, ArtifactType.AUDIO, execution_time
-            )
-            progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
+            if not is_audio_input:
+                progress = progress_tracker.get_step_progress(ProcessingStep.EXTRACT_AUDIO, 0)
+                await self.callback_service.update_progress(
+                    video_id, "Extracting audio", progress
+                )   
+                start = time.time()
+                audio_path = await self._extract_audio(video_path, work_dir)
+                end = time.time()
+                logger.info(f"Audio extraction completed in {end - start} seconds.")
+                execution_time = (end - start) / 60.0
+                await self.artifact_service.upload_artifact(
+                    audio_path, video_id, ArtifactType.AUDIO, execution_time
+                )
+                progress = progress_tracker.complete_step(ProcessingStep.EXTRACT_AUDIO)
 
             # Step 3: Separate vocals
             #===============================================================
@@ -202,23 +229,24 @@ class VideoProcessor:
             
             
             #===============================================================
-            # Step 5: Create final video
-            progress = progress_tracker.get_step_progress(ProcessingStep.CREATE_FINAL_VIDEO, 0)
-            await self.callback_service.update_progress(
-                video_id, "Creating final video", progress
-            )
-            start = time.time()
-            final_video_path = await self._create_final_video(
-                config.subtitles.mode,
-                video_path, processed_srt_path, work_dir, config
-            )
-            end = time.time()
-            logger.info(f"Final video creation completed in {end - start} seconds.")
-            execution_time = (end - start) / 60.0
-            await self.artifact_service.upload_artifact(
-                final_video_path, video_id, ArtifactType.FINAL_VIDEO, execution_time
-            )
-            progress = progress_tracker.complete_step(ProcessingStep.CREATE_FINAL_VIDEO)
+            # Step 5: Create final video (skip for audio uploads)
+            if not is_audio_input:
+                progress = progress_tracker.get_step_progress(ProcessingStep.CREATE_FINAL_VIDEO, 0)
+                await self.callback_service.update_progress(
+                    video_id, "Creating final video", progress
+                )
+                start = time.time()
+                final_video_path = await self._create_final_video(
+                    config.subtitles.mode,
+                    video_path, processed_srt_path, work_dir, config
+                )
+                end = time.time()
+                logger.info(f"Final video creation completed in {end - start} seconds.")
+                execution_time = (end - start) / 60.0
+                await self.artifact_service.upload_artifact(
+                    final_video_path, video_id, ArtifactType.FINAL_VIDEO, execution_time
+                )
+                progress = progress_tracker.complete_step(ProcessingStep.CREATE_FINAL_VIDEO)
             
             #===============================================================
             # Step 6: Complete

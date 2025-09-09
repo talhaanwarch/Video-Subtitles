@@ -55,10 +55,13 @@ class ProcessingConfig(BaseModel):
     llm: Optional[LLMConfig] = LLMConfig()
     subtitles: Optional[SubtitlesConfig] = SubtitlesConfig()
     api: Optional[APIConfig] = APIConfig()
+    # If true, the input is an audio file uploaded by the user (not a video)
+    is_audio_upload: Optional[bool] = False
 
 class ProcessVideoRequest(BaseModel):
     video_id: str
     video_url: str
+    audio_url: Optional[str] = None
     config: ProcessingConfig
 
 
