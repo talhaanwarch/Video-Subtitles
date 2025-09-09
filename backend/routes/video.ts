@@ -1,10 +1,11 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { AuthRequest } from "../types/auth.js";
+import type { MulterFilesMap } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
-import { artifactUpload } from "../middleware/upload.js";
-import { UploadVideoRequest, VideoResponse, ProcessingConfig,  } from "../types/video.js";
+import { artifactUpload, getMaxBytesForMime } from "../middleware/upload.js";
+import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal  } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
@@ -14,7 +15,7 @@ import { VideoStatus } from "@prisma/client";
 
 const router = Router();
 const storageService = new StorageService();
-
+  
 // Upload media (video or audio)
 router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", maxCount: 1 }, { name: "audio", maxCount: 1 }]), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
@@ -34,9 +35,13 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
       throw error;
     }
 
-    // Resolve uploaded file (support either field name)
-    const files = (authReq as any).files as { [fieldname: string]: Express.Multer.File[] } | undefined;
-    const file: Express.Multer.File | undefined = files?.video?.[0] || files?.audio?.[0];
+    // Resolve uploaded file (support either field name) with proper typing
+    const filesRaw = authReq.files;
+    let filesMap: MulterFilesMap | undefined = undefined;
+    if (filesRaw && !Array.isArray(filesRaw)) {
+      filesMap = filesRaw as MulterFilesMap;
+    }
+    const file: Express.Multer.File | undefined = filesMap?.video?.[0] || filesMap?.audio?.[0];
     if (!file) {
       return res.status(400).json({ message: "Media file is required (video or audio)" });
     }
@@ -49,6 +54,12 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
     const filePath = isAudio
       ? storageService.buildAudioPath(authReq.user.id, videoId, uploadedFile.originalname)
       : storageService.buildVideoPath(authReq.user.id, videoId, uploadedFile.originalname);
+
+    // Enforce size limits using centralized helper
+    const maxBytes = getMaxBytesForMime(uploadedFile.mimetype);
+    if (uploadedFile.size > maxBytes) {
+      return res.status(400).json({ message: `File too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` });
+    }
 
     let duration = 0;
 
@@ -100,7 +111,15 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
           }
         });
         console.log(`[Upload] Marked media ${videoId} as UPLOADED`);
-        await videoProcessor.startProcessing(videoId, finalConfig);
+        // Start processing, passing MIME type context by embedding in config
+        const cfgWithMime: ProcessingConfigInternal = {
+          ...finalConfig,
+          media: {
+            mime_type: uploadedFile.mimetype,
+            is_audio_upload: isAudio
+          }
+        } as ProcessingConfigInternal;
+        await videoProcessor.startProcessing(videoId, cfgWithMime);
       } catch (error) {
         console.error('Upload or processing failed:', error);
         try {
@@ -198,7 +217,7 @@ router.get("/status/:videoId", authMiddleware, async (req: Request, res: Respons
       progress: video.progress,
       currentStep: video.currentStep,
       errorMessage: video.errorMessage,
-      artifacts: artifacts.map((artifact: any) => ({
+      artifacts: artifacts.map((artifact) => ({
         id: artifact.id,
         type: artifact.type,
         fileSize: artifact.fileSize,
@@ -274,7 +293,7 @@ router.get("/artifacts", authMiddleware, async (req: Request, res: Response) => 
     const totalPages = Math.ceil(totalCount / limit);
 
     res.json({
-      videos: videos.map((video: any) => ({
+      videos: videos.map((video) => ({
         id: video.id,
         title: video.title,
         artifacts: video.artifacts.map((artifact: any) => ({

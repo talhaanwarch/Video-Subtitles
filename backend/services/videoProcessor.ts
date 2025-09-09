@@ -1,7 +1,7 @@
 import axios from 'axios';
 import prisma from '../lib/prisma.js';
 import { env } from '../config/env.js';
-import { ProcessingConfig } from '../types/video.js';
+import { ProcessingConfigInternal } from '../types/video.js';
 import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
 
@@ -12,7 +12,7 @@ export class VideoProcessor {
     this.storageService = new StorageService();
   }
   
-  async startProcessing(videoId: string, config: ProcessingConfig): Promise<void> {
+  async startProcessing(videoId: string, config: ProcessingConfigInternal): Promise<void> {
     try {
       // Get video details
       const video = await prisma.video.findUnique({
@@ -35,7 +35,7 @@ export class VideoProcessor {
       });
 
       console.log(`Starting processing for video: ${videoId}`);
-      console.log(`Config: ${config}`);
+      console.log(`Config: ${JSON.stringify(config)}`);
 
       // Generate signed URL for Python API access
       const signedUrl = await this.storageService.getSignedUrl(video.s3Key);

@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { videoProcessor } from '../services/videoProcessor.js';
 import { artifactService } from '../services/artifactService.js';
-import { artifactUpload } from '../middleware/upload.js';
+import { artifactUpload, getMaxBytesForArtifactType } from '../middleware/upload.js';
 import { ArtifactType } from '../types/prisma.js';
 
 const router = Router();
@@ -59,6 +59,14 @@ router.post('/upload-artifact', artifactUpload.single('file'), async (req: Reque
 
         // Parse execution time (optional)
         const executionTime = execution_time_minutes ? parseFloat(execution_time_minutes) : null;
+
+        // Enforce centralized per-artifact size limits
+        const maxBytes = getMaxBytesForArtifactType(artifact_type, file.mimetype);
+        if (file.size > maxBytes) {
+            return res.status(400).json({ 
+                error: `Artifact too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` 
+            });
+        }
 
         // Upload artifact
         const artifact = await artifactService.uploadArtifact(

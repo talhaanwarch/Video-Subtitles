@@ -20,6 +20,7 @@ from core.utils.video_info import get_video_duration
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
 from core.llm.utils import generate_and_save_summary, save_ai_content_to_backend
+from core.utils.check_audio_source import is_audio_source,ext_from_mime
 
 class VideoProcessor:
     
@@ -46,16 +47,10 @@ class VideoProcessor:
         config = request.config
         logger.debug(f"AIConfig: {config}")
         logger.info(f"Subtitles mode: {config.subtitles.mode}")
-        
-        # Determine input type based on URL extension
-        def _is_audio_source(url: str) -> bool:
-            try:
-                path = str(url).split('?')[0].lower()
-                return any(path.endswith(ext) for ext in ['.wav', '.mp3', '.m4a', '.flac', '.ogg', '.aac'])
-            except Exception:
-                return False
 
-        is_audio_input = _is_audio_source(request.video_url)
+        
+
+        is_audio_input, mime_type, extension = is_audio_source(request.video_url, config)
 
         # Initialize progress tracker
         progress_tracker = ProgressTracker(config, is_audio_input)
@@ -75,8 +70,6 @@ class VideoProcessor:
                     video_id, "Downloading audio", progress
                 )
                 start = time.time()
-                url_path = str(request.video_url)
-                extension = os.path.splitext(url_path.split('?')[0])[1] or '.wav'
                 audio_path = work_dir / f"input_audio{extension}"
                 audio_path = await download_file(request.video_url, audio_path)
                 end = time.time()
