@@ -3,8 +3,12 @@ import os
 import json
 import time
 import re
+from openai import OpenAI
+import requests
+from core.utils import logger
 from pathlib import Path
 from models import ProcessingConfig
+from core.transcribe.utils import read_json
 
 
 def resolve_llm_credentials(config: ProcessingConfig) -> Tuple[Optional[str], Optional[str]]:
@@ -110,8 +114,7 @@ def generate_transcript_summary(
     Returns:
         Tuple of (summary, title) - both None if generation fails
     """
-    from openai import OpenAI
-    from core.utils import logger
+    
 
     api_key, base_url = resolve_llm_credentials(config)
     if not api_key:
@@ -130,6 +133,7 @@ def generate_transcript_summary(
     
     # Add context if provided by user
     user_context = getattr(config.llm, 'context', None)
+    logger.info(f"User context: {user_context}")
     if user_context and user_context.strip():
         system_base += (
             f"\n\nAdditional context provided by the user: {user_context.strip()}\n"
@@ -180,9 +184,7 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str, su
     Returns:
         True if successful, False otherwise
     """
-    import requests
-    import os
-    from core.utils import logger
+
     
     try:
         # Get backend URL from environment or use default
@@ -224,7 +226,6 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
     Returns:
         Tuple of (summary_content, title, summary_path) - all None if failed
     """
-    from core.transcribe.utils import read_json
 
     try:
         # Read segments from JSON file

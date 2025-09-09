@@ -12,6 +12,7 @@ const schema = z.object({
   audio: z.any().optional(),
   uploadType: z.enum(['video', 'audio']).default('video'),
   inputLanguage: z.string().optional(),
+  context: z.string().optional(),
   separation: z.boolean().default(false),
   whisperModel: z.enum(['base', 'small', 'medium', 'large-v3']).default('large-v3'),
   llmEnhance: z.boolean().default(false),
@@ -70,6 +71,7 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
       llm: {
         backend: 'openrouter',
         model: 'google/gemini-2.0-flash-001',
+        context: values.context || undefined,
         enhancer: { enabled: values.llmEnhance },
         translator: { enabled: values.translate, target_language: values.targetLanguage || undefined },
       },
@@ -128,6 +130,15 @@ export default function UploadForm({ onUploaded, onUploadProgress, onUploadStart
       <div>
         <label className="label">Video language (optional)</label>
         <input className="input" placeholder="en, urdu, spanish..." {...register('inputLanguage')} />
+      </div>
+
+      <div>
+        <label className="label">Context (optional)</label>
+        <textarea 
+          className="input min-h-[80px] resize-y" 
+          placeholder="Provide additional context like speaker names, background information, technical terminology, or other relevant details to improve subtitle accuracy..."
+          {...register('context')}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

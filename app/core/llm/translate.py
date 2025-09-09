@@ -18,26 +18,14 @@ def get_param_or_config(args_value, config_obj, config_attr, default_value, para
         return param_type(args_value)
     return param_type(getattr(config_obj, config_attr, default_value))
 
-def get_translation_system_prompt(target_lang: str, user_context: Optional[str] = None) -> str:
-    """Generate system prompt for translation with optional user context"""
-    base_prompt = (
+def get_translation_system_prompt(target_lang: str) -> str:
+    """Generate system prompt for translation"""
+    return (
         f"You will receive a JSON array of subtitle segments with fields: start, end, text. "
         f"Translate the text content to {target_lang} while preserving the exact timing boundaries. "
         f"Keep the same number of segments and maintain natural flow for subtitles. "
         f"Return a JSON object with a single key 'segments' mapping to the translated array. "
         f"Do not include any prose, explanation, or markdown—return JSON only.\n\n"
-    )
-    
-    # Add user context if provided
-    if user_context and user_context.strip():
-        base_prompt += (
-            f"ADDITIONAL CONTEXT PROVIDED BY USER:\n{user_context.strip()}\n"
-            f"Use this context information to make more accurate translations. "
-            f"Consider speaker names, background information, technical terms, "
-            f"or other relevant details provided when translating.\n\n"
-        )
-    
-    base_prompt += (
         f"Example input:\n"
         f"[\n"
         f"  {{\"start\": 0.0, \"end\": 1.2, \"text\": \"Hello everybody, welcome to the show.\"}},\n"
@@ -51,8 +39,6 @@ def get_translation_system_prompt(target_lang: str, user_context: Optional[str] 
         f"  ]\n"
         f"}}"
     )
-    
-    return base_prompt
 
 
 
@@ -71,8 +57,7 @@ def translate_batched_with_llm(
     """Translate segments using shared batched processor with global summary."""
 
     def _build_system_prompt(_summary: str) -> str:
-        user_context = getattr(config.llm, 'context', None)
-        return get_translation_system_prompt(target_lang, user_context)
+        return get_translation_system_prompt(target_lang)
 
     effective_batch = get_param_or_config(batch_token_limit, config.llm, "batch_token_limit", 1000)
     effective_workers = get_param_or_config(workers, config.llm, "workers", 4)
