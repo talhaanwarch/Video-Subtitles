@@ -207,7 +207,6 @@ def process_batched_with_llm(
             context_summary=global_summary,
         )
         return (start_idx, end_idx, processed)
-
     if max(1, int(effective_workers)) > 1 and len(batches) > 1:
         with ThreadPoolExecutor(max_workers=max(1, int(effective_workers))) as ex:
             futures = [ex.submit(_run_batch, s, e, b) for (s, e, b) in batches]
