@@ -20,7 +20,7 @@ from core.utils.video_info import get_video_duration
 from core.llm.enhance import enhance_subtitles_from_json
 from core.llm.translate import translate_subtitles_from_json
 from core.llm.utils import generate_and_save_summary, save_ai_content_to_backend
-from core.utils.check_audio_source import is_audio_source,ext_from_mime
+from core.utils.check_audio_source import audio_source_info
 
 class VideoProcessor:
     
@@ -50,10 +50,10 @@ class VideoProcessor:
 
         
 
-        is_audio_input, mime_type, extension = is_audio_source(request.video_url, config)
+        is_audio_upload, mime_type, extension = audio_source_info(request.video_url, config)
 
         # Initialize progress tracker
-        progress_tracker = ProgressTracker(config, is_audio_input)
+        progress_tracker = ProgressTracker(config, is_audio_upload)
         
         try:
             # Create working directory
@@ -65,7 +65,7 @@ class VideoProcessor:
             # Step 1: Download input (video or audio)
             #===============================================================
             progress = progress_tracker.get_step_progress(ProcessingStep.DOWNLOAD_VIDEO, 0)
-            if is_audio_input:
+            if is_audio_upload:
                 await self.callback_service.update_progress(
                     video_id, "Downloading audio", progress
                 )
@@ -97,7 +97,7 @@ class VideoProcessor:
             
             # Step 2: Extract audio (skip if audio was directly uploaded)
             #===============================================================
-            if not is_audio_input:
+            if not is_audio_upload:
                 progress = progress_tracker.get_step_progress(ProcessingStep.EXTRACT_AUDIO, 0)
                 await self.callback_service.update_progress(
                     video_id, "Extracting audio", progress
@@ -223,7 +223,7 @@ class VideoProcessor:
             
             #===============================================================
             # Step 5: Create final video (skip for audio uploads)
-            if not is_audio_input:
+            if not is_audio_upload:
                 progress = progress_tracker.get_step_progress(ProcessingStep.CREATE_FINAL_VIDEO, 0)
                 await self.callback_service.update_progress(
                     video_id, "Creating final video", progress

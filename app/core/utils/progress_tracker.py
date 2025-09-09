@@ -25,9 +25,9 @@ class ProgressTracker:
         ProcessingStep.CREATE_FINAL_VIDEO: 25,
     }
     
-    def __init__(self, config, is_audio_input: bool = False):
+    def __init__(self, config, is_audio_upload: bool = False):
         self.config = config
-        self.is_audio_input = is_audio_input
+        self.is_audio_upload = is_audio_upload
         self.enabled_steps = self._determine_enabled_steps()
         self.total_weight = sum(self.STEP_WEIGHTS[step] for step in self.enabled_steps)
         self.completed_weight = 0
@@ -39,7 +39,7 @@ class ProgressTracker:
         steps = [ProcessingStep.DOWNLOAD_VIDEO]
 
         # If input is an audio upload, skip video->audio extraction
-        if not self.is_audio_input:
+        if not self.is_audio_upload:
             steps.append(ProcessingStep.EXTRACT_AUDIO)
         
         if self.config.audio.separation.enabled:
@@ -58,7 +58,7 @@ class ProgressTracker:
             steps.append(ProcessingStep.TRANSLATE_SUBTITLES)
             
         # If input is audio upload, there is no final video to create
-        if not self.is_audio_input:
+        if not self.is_audio_upload:
             steps.append(ProcessingStep.CREATE_FINAL_VIDEO)
         
         return steps

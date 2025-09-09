@@ -1,7 +1,9 @@
 from models import ProcessingConfig
 import os
 # Determine input type using config.media and fallback to URL extension
-def is_audio_source(url: str, config: ProcessingConfig) -> bool:
+from typing import Tuple, Optional
+
+def audio_source_info(url: str, config: ProcessingConfig) -> Tuple[bool, Optional[str], Optional[str]]:
     mime_type = None
     if getattr(config, 'media', None):
         try:
@@ -12,7 +14,12 @@ def is_audio_source(url: str, config: ProcessingConfig) -> bool:
         return True, mime_type, ext_from_mime(mime_type, url)
     try:
         path = str(url).split('?')[0].lower()
-        return any(path.endswith(ext) for ext in ['.wav', '.mp3', '.m4a', '.flac', '.ogg', '.aac', '.opus', '.wma'])
+        if any(path.endswith(ext) for ext in ['.wav', '.mp3', '.m4a', '.flac', '.ogg', '.aac', '.opus', '.wma']):
+            # Try to infer extension from path
+            ext = os.path.splitext(path)[1] or None
+            return True, None, ext
+        else:
+            return False, None, None
     except Exception:
         return False, None, None
 
