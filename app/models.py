@@ -63,6 +63,11 @@ class ProcessVideoRequest(BaseModel):
 
 
 
+class TranscribeVideoPathRequest(BaseModel):
+    video_path: str
+    config: Optional[ProcessingConfig] = None
+
+
 class ArtifactType(str, Enum):
     AUDIO = "AUDIO"
     VOCALS = "VOCALS"
