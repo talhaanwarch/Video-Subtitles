@@ -80,50 +80,29 @@ LANGUAGE_FONT_MAPPING: Dict[str, List[str]] = {
     "thai": ["Tahoma", "Arial Unicode MS", "Noto Sans Thai"],
     "turkish": ["Arial", "Helvetica", "Times New Roman"],
     "vietnamese": ["Arial", "Times New Roman", "Tahoma"],
+    # Additional languages from unified config
+    "azerbaijani": ["Arial", "Times New Roman", "Arial Unicode MS"],
+    "bosnian": ["Arial", "Helvetica", "Times New Roman"],
+    "georgian": ["Arial", "Times New Roman", "Arial Unicode MS"],
+    "kannada": ["Tunga", "Noto Sans Kannada", "Arial Unicode MS"],
+    "marathi": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
+    "nepali": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
+    "tamil": ["Latha", "Noto Sans Tamil", "Arial Unicode MS"],
+    "tagalog": ["Arial", "Helvetica", "Times New Roman"],
+    "maori": ["Arial", "Helvetica", "Times New Roman"],
 }
 
-# Common language codes and their standardized names
-LANGUAGE_ALIASES = {
-    "en": "english",
-    "es": "spanish", 
-    "fr": "french",
-    "de": "german",
-    "it": "italian",
-    "pt": "portuguese",
-    "ru": "russian",
-    "ar": "arabic",
-    "ur": "urdu",
-    "hi": "hindi",
-    "zh": "chinese_simplified",
-    "zh-cn": "chinese_simplified",
-    "zh-tw": "chinese_traditional",
-    "ja": "japanese",
-    "ko": "korean",
-    "th": "thai",
-    "tr": "turkish",
-    "vi": "vietnamese",
-    "he": "hebrew",
-    "fa": "persian",
-    "uk": "ukrainian",
-    "pl": "polish",
-    "nl": "dutch",
-    "sv": "swedish",
-    "da": "danish",
-    "no": "norwegian",
-    "fi": "finnish",
-    "cs": "czech",
-    "hu": "hungarian",
-    "ro": "romanian",
-    "bg": "bulgarian",
-    "hr": "croatian",
-    "sr": "serbian",
-    "sk": "slovak",
-    "sl": "slovenian",
-    "et": "estonian",
-    "lv": "latvian",
-    "lt": "lithuanian",
-    "el": "greek",
-}
+# Import unified language configuration
+from ...utils.lang import SUPPORTED_LANGUAGES, get_language_by_code
+
+# Generate language aliases from unified config
+LANGUAGE_ALIASES = {}
+for lang in SUPPORTED_LANGUAGES:
+    LANGUAGE_ALIASES[lang.code] = lang.name.lower()
+    # Add common variants
+    if lang.code == "zh":
+        LANGUAGE_ALIASES["zh-cn"] = "chinese"
+        LANGUAGE_ALIASES["zh-tw"] = "chinese_traditional"
 
 # Universal fallback fonts that work across most systems
 UNIVERSAL_FALLBACK_FONTS = [

@@ -1,22 +1,112 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Upload, Settings, Play } from 'lucide-react';
+import { Upload, Settings, Play, AlertCircle } from 'lucide-react';
 import api from '@/lib/api';
+
+// File validation constants
+const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/avi', 'video/mov', 'video/mkv', 'video/webm'];
+const ALLOWED_AUDIO_TYPES = ['audio/mp3', 'audio/wav', 'audio/m4a', 'audio/flac', 'audio/aac'];
+const ALLOWED_TYPES = [...ALLOWED_VIDEO_TYPES, ...ALLOWED_AUDIO_TYPES];
+
+// Custom file validation
+const fileValidation = z.any().refine((files) => files && files.length > 0, 'Media file is required')
+  .refine((files) => {
+    const file = files[0];
+    return file && file.size <= MAX_FILE_SIZE;
+  }, `File size must be less than ${MAX_FILE_SIZE / (1024 * 1024)}MB`)
+  .refine((files) => {
+    const file = files[0];
+    return file && ALLOWED_TYPES.includes(file.type);
+  }, `File type not supported. Allowed: ${ALLOWED_TYPES.join(', ')}`);
+
+// Full language options from backend configuration - all 50+ languages
+const ALL_LANGUAGE_OPTIONS = [
+  { value: 'af', label: 'Afrikaans' },
+  { value: 'ar', label: 'Arabic (العربية)' },
+  { value: 'az', label: 'Azerbaijani (Azərbaycan dili)' },
+  { value: 'be', label: 'Belarusian (Беларуская)' },
+  { value: 'bg', label: 'Bulgarian (Български)' },
+  { value: 'bs', label: 'Bosnian (Bosanski)' },
+  { value: 'ca', label: 'Catalan (Català)' },
+  { value: 'cs', label: 'Czech (Čeština)' },
+  { value: 'cy', label: 'Welsh (Cymraeg)' },
+  { value: 'da', label: 'Danish (Dansk)' },
+  { value: 'de', label: 'German (Deutsch)' },
+  { value: 'el', label: 'Greek (Ελληνικά)' },
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Spanish (Español)' },
+  { value: 'et', label: 'Estonian (Eesti)' },
+  { value: 'fa', label: 'Persian (فارسی)' },
+  { value: 'fi', label: 'Finnish (Suomi)' },
+  { value: 'fr', label: 'French (Français)' },
+  { value: 'gl', label: 'Galician (Galego)' },
+  { value: 'he', label: 'Hebrew (עברית)' },
+  { value: 'hi', label: 'Hindi (हिन्दी)' },
+  { value: 'hr', label: 'Croatian (Hrvatski)' },
+  { value: 'hu', label: 'Hungarian (Magyar)' },
+  { value: 'hy', label: 'Armenian (Հայերեն)' },
+  { value: 'id', label: 'Indonesian (Bahasa Indonesia)' },
+  { value: 'is', label: 'Icelandic (Íslenska)' },
+  { value: 'it', label: 'Italian (Italiano)' },
+  { value: 'ja', label: 'Japanese (日本語)' },
+  { value: 'ka', label: 'Georgian (ქართული)' },
+  { value: 'kk', label: 'Kazakh (Қазақша)' },
+  { value: 'kn', label: 'Kannada (ಕನ್ನಡ)' },
+  { value: 'ko', label: 'Korean (한국어)' },
+  { value: 'lt', label: 'Lithuanian (Lietuvių)' },
+  { value: 'lv', label: 'Latvian (Latviešu)' },
+  { value: 'mk', label: 'Macedonian (Македонски)' },
+  { value: 'mr', label: 'Marathi (मराठी)' },
+  { value: 'ms', label: 'Malay (Bahasa Melayu)' },
+  { value: 'ne', label: 'Nepali (नेपाली)' },
+  { value: 'nl', label: 'Dutch (Nederlands)' },
+  { value: 'no', label: 'Norwegian (Norsk)' },
+  { value: 'pl', label: 'Polish (Polski)' },
+  { value: 'pt', label: 'Portuguese (Português)' },
+  { value: 'ro', label: 'Romanian (Română)' },
+  { value: 'ru', label: 'Russian (Русский)' },
+  { value: 'sk', label: 'Slovak (Slovenčina)' },
+  { value: 'sl', label: 'Slovenian (Slovenščina)' },
+  { value: 'sr', label: 'Serbian (Српски)' },
+  { value: 'sv', label: 'Swedish (Svenska)' },
+  { value: 'sw', label: 'Swahili (Kiswahili)' },
+  { value: 'ta', label: 'Tamil (தமிழ்)' },
+  { value: 'th', label: 'Thai (ไทย)' },
+  { value: 'tl', label: 'Tagalog (Filipino)' },
+  { value: 'tr', label: 'Turkish (Türkçe)' },
+  { value: 'uk', label: 'Ukrainian (Українська)' },
+  { value: 'ur', label: 'Urdu (اردو)' },
+  { value: 'vi', label: 'Vietnamese (Tiếng Việt)' },
+  { value: 'zh', label: 'Chinese (中文)' },
+];
 
 const uploadSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   description: z.string().optional(),
-  video: z.any().refine((file) => file && file.length > 0, 'Video file is required'),
+  media: fileValidation,
+  // Language options
+  inputLanguage: z.string().min(1, 'Input language is required'),
+  // Context
+  context: z.string().optional(),
   // Configuration options
   vocalSeparation: z.boolean(),
   whisperModel: z.enum(['base', 'small', 'medium', 'large-v3']),
   llmEnhancement: z.boolean(),
   translation: z.boolean(),
   targetLanguage: z.string().optional(),
+}).superRefine((data, ctx) => {
+  if (data.translation && !data.targetLanguage) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: 'Target language is required when translation is enabled',
+      path: ['targetLanguage'],
+    });
+  }
 });
 
 type UploadForm = z.infer<typeof uploadSchema>;
@@ -25,6 +115,7 @@ const VideoUploadForm = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const queryClient = useQueryClient();
 
   const {
@@ -37,6 +128,7 @@ const VideoUploadForm = () => {
   } = useForm<UploadForm>({
     resolver: zodResolver(uploadSchema),
     defaultValues: {
+      inputLanguage: 'auto',
       vocalSeparation: false,
       whisperModel: 'large-v3',
       llmEnhancement: false,
@@ -67,6 +159,7 @@ const VideoUploadForm = () => {
       reset();
       setUploadProgress(0);
       setIsUploading(false);
+      setSelectedFile(null);
     },
     onError: (error: any) => {
       console.error('Upload error:', error);
@@ -80,7 +173,7 @@ const VideoUploadForm = () => {
     setUploadProgress(0);
 
     const formData = new FormData();
-    formData.append('video', data.video[0]);
+    formData.append('video', data.media[0]);
     formData.append('title', data.title);
     if (data.description) {
       formData.append('description', data.description);
@@ -89,7 +182,7 @@ const VideoUploadForm = () => {
     // Build configuration object
     const config = {
       video: {
-        input_language: 'en',
+        input_language: data.inputLanguage === 'auto' ? null : data.inputLanguage,
       },
       audio: {
         separation: {
@@ -103,12 +196,13 @@ const VideoUploadForm = () => {
       llm: {
         backend: 'openrouter',
         model: 'google/gemini-2.0-flash-001',
+        context: data.context || undefined,
         enhancer: {
           enabled: data.llmEnhancement,
         },
         translator: {
           enabled: data.translation,
-          target_language: data.targetLanguage || 'ur',
+          target_language: data.translation ? (data.targetLanguage || 'en') : undefined,
         },
       },
       subtitles: {
@@ -161,19 +255,110 @@ const VideoUploadForm = () => {
             />
           </div>
 
+          {/* Input Language Selection */}
           <div>
-            <label htmlFor="video" className="block text-sm font-medium mb-2">
-              Video File *
+            <label htmlFor="inputLanguage" className="block text-sm font-medium mb-2">
+              Input Language
+            </label>
+            <select
+              id="inputLanguage"
+              {...register('inputLanguage')}
+              className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
+            >
+              <option value="auto">Auto-detect</option>
+              {ALL_LANGUAGE_OPTIONS.map((lang) => (
+                <option key={lang.value} value={lang.value}>
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+            {errors.inputLanguage && (
+              <p className="text-destructive text-sm mt-1">{errors.inputLanguage.message}</p>
+            )}
+          </div>
+
+
+          {/* Context Field with Tooltip */}
+          <div>
+            <div className="flex items-center space-x-2 mb-2">
+              <label htmlFor="context" className="block text-sm font-medium">
+                Additional Context (Optional)
+              </label>
+              <div className="relative group">
+                <button
+                  type="button"
+                  className="text-muted-foreground hover:text-foreground text-sm"
+                  title="Optional: Add background information, key topics, or instructions to refine the summarization (e.g., 'Focus on technical details' or 'This video is about climate change in urban areas'). This helps the AI generate more accurate and tailored summaries."
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="context"
+              {...register('context')}
+              rows={4}
+              className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
+              placeholder="Provide any background or specific instructions for the summarization (optional)."
+            />
+          </div>
+
+          <div>
+            <label htmlFor="media" className="block text-sm font-medium mb-2">
+              Media File (Video/Audio) *
             </label>
             <input
-              id="video"
+              id="media"
               type="file"
-              accept="video/*"
-              {...register('video')}
+              accept="video/*,audio/*"
+              {...register('media')}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                setSelectedFile(file || null);
+                // Trigger the register onChange
+                register('media').onChange(e);
+              }}
               className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-primary file:text-primary-foreground hover:file:bg-primary/90"
             />
-            {errors.video && (
-              <p className="text-destructive text-sm mt-1">{String(errors.video?.message || '')}</p>
+            {errors.media && (
+              <p className="text-destructive text-sm mt-1">{String(errors.media?.message || '')}</p>
+            )}
+
+            {/* File Preview */}
+            {selectedFile && (
+              <div className="mt-3 p-3 bg-muted/50 rounded-md border">
+                <div className="flex items-center space-x-3">
+                  <div className="flex-shrink-0">
+                    {selectedFile.type.startsWith('video/') ? (
+                      <div className="w-10 h-10 bg-blue-100 rounded-md flex items-center justify-center">
+                        <Play className="h-5 w-5 text-blue-600" />
+                      </div>
+                    ) : (
+                      <div className="w-10 h-10 bg-green-100 rounded-md flex items-center justify-center">
+                        <svg className="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                        </svg>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">
+                      {selectedFile.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type}
+                    </p>
+                  </div>
+                  {selectedFile.size > MAX_FILE_SIZE && (
+                    <div className="flex items-center text-destructive">
+                      <AlertCircle className="h-4 w-4 mr-1" />
+                      <span className="text-xs">Too large</span>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </div>
@@ -251,26 +436,25 @@ const VideoUploadForm = () => {
             {translationEnabled && (
               <div>
                 <label htmlFor="targetLanguage" className="block text-sm font-medium mb-2">
-                  Target Language
+                  Target Language *
                 </label>
                 <select
                   id="targetLanguage"
                   {...register('targetLanguage')}
                   className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
                 >
-                  <option value="ur">Urdu</option>
-                  <option value="es">Spanish</option>
-                  <option value="fr">French</option>
-                  <option value="de">German</option>
-                  <option value="it">Italian</option>
-                  <option value="pt">Portuguese</option>
-                  <option value="ru">Russian</option>
-                  <option value="ja">Japanese</option>
-                  <option value="ko">Korean</option>
-                  <option value="zh">Chinese</option>
+                  {ALL_LANGUAGE_OPTIONS.map((lang) => (
+                    <option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </option>
+                  ))}
                 </select>
+                {errors.targetLanguage && (
+                  <p className="text-destructive text-sm mt-1">{errors.targetLanguage.message}</p>
+                )}
               </div>
             )}
+            
           </div>
         )}
 

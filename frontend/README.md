@@ -6,11 +6,13 @@ A modern, responsive React frontend application for the Video Subtitles AI-power
 
 - **Modern UI**: Built with React 18, TypeScript, and Tailwind CSS
 - **Authentication**: Secure user registration and login
-- **Video Upload**: Drag-and-drop video upload with advanced configuration options
-- **Real-time Processing**: Live progress tracking for video processing
+- **Media Upload**: Drag-and-drop upload supporting both video and audio files with validation
+- **Language Selection**: Choose input language for transcription and output language for translation
+- **Context-Aware Processing**: Add custom context to guide AI summarization
+- **Real-time Processing**: Live progress tracking for media processing
 - **Analytics Dashboard**: Comprehensive analytics and processing history
 - **Responsive Design**: Works seamlessly on desktop, tablet, and mobile devices
-- **Accessibility**: ARIA labels and keyboard navigation support
+- **Accessibility**: ARIA labels, keyboard navigation, and tooltips for better UX
 
 ## 🛠️ Technology Stack
 
@@ -124,8 +126,12 @@ frontend/
 - Protected routes with automatic redirects
 - Persistent login state
 
-### Video Processing
-- **Upload Form**: Supports video file uploads with metadata
+### Media Processing
+- **Upload Form**: Supports both video and audio file uploads with metadata
+- **File Validation**: Client-side validation for file type, size (max 100MB), and format
+- **File Preview**: Visual preview with file type icons and size information
+- **Language Selection**: Choose from 50+ supported languages for input and output
+- **Context Input**: Optional context field with tooltip for guided summarization
 - **Configuration Options**:
   - Vocal separation toggle
   - Whisper model selection (Base, Small, Medium, Large-v3)
