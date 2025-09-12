@@ -10,7 +10,7 @@ import api from '@/lib/api';
 // File validation constants
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/avi', 'video/mov', 'video/mkv', 'video/webm'];
-const ALLOWED_AUDIO_TYPES = ['audio/mp3', 'audio/wav', 'audio/m4a', 'audio/flac', 'audio/aac'];
+const ALLOWED_AUDIO_TYPES = ['audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/m4a', 'audio/flac', 'audio/aac'];
 const ALLOWED_TYPES = [...ALLOWED_VIDEO_TYPES, ...ALLOWED_AUDIO_TYPES];
 
 // Custom file validation
@@ -21,7 +21,16 @@ const fileValidation = z.any().refine((files) => files && files.length > 0, 'Med
   }, `File size must be less than ${MAX_FILE_SIZE / (1024 * 1024)}MB`)
   .refine((files) => {
     const file = files[0];
-    return file && ALLOWED_TYPES.includes(file.type);
+    const isValid = file && ALLOWED_TYPES.includes(file.type);
+    if (!isValid && file) {
+      console.error('File upload validation failed:', {
+        filename: file.name,
+        type: file.type,
+        size: file.size,
+        allowed: ALLOWED_TYPES
+      });
+    }
+    return isValid;
   }, `File type not supported. Allowed: ${ALLOWED_TYPES.join(', ')}`);
 
 // Full language options from backend configuration - all 50+ languages
