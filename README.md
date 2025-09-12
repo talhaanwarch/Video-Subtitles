@@ -6,12 +6,14 @@ A scalable, full-stack video subtitle generation system that automatically creat
 
 ### Core Features
 - **Automatic Subtitle Generation**: AI-powered speech-to-text using Whisper models
+- **Audio & Video Support**: Process both video files (MP4, AVI, MOV, MKV, WebM) and audio files (MP3, WAV, M4A, FLAC, AAC)
 - **Vocal Separation**: Separate vocals from background music for better transcription accuracy
 - **LLM Enhancement**: Improve subtitle quality using AI models (OpenAI, Gemini, etc.)
-- **Multi-language Translation**: Translate subtitles to different languages
+- **Multi-language Translation**: Translate subtitles to 50+ supported languages
 - **Flexible Video Output**: Soft subtitles (embedded) or burned-in subtitles
 - **Real-time Progress Tracking**: Monitor processing status in real-time
 - **Multiple AI Backends**: Support for local Whisper, OpenAI, and other models
+- **Context-Aware Summarization**: Provide additional context for more accurate AI processing
 
 ### Advanced Features
 - **User Authentication**: Secure user management with Supabase Auth
@@ -85,6 +87,38 @@ A scalable, full-stack video subtitle generation system that automatically creat
 - Supabase account
 - AWS S3 account
 - GPU support recommended for faster processing
+
+## 📁 Supported File Formats
+
+### Video Files
+- MP4 (.mp4)
+- AVI (.avi)
+- MOV (.mov)
+- MKV (.mkv)
+- WebM (.webm)
+
+### Audio Files
+- MP3 (.mp3)
+- WAV (.wav)
+- M4A (.m4a)
+- FLAC (.flac)
+- AAC (.aac)
+
+**Maximum file size**: 100MB
+
+## 🌍 Supported Languages
+
+The system supports 50+ languages for both input (transcription) and output (translation):
+
+### Major Languages
+- English, Spanish, French, German, Italian, Portuguese
+- Russian, Arabic, Urdu, Hindi, Chinese, Japanese, Korean
+- Turkish, Vietnamese, Hebrew, Persian, Ukrainian
+
+### Full Language List
+Afrikaans, Arabic, Armenian, Azerbaijani, Belarusian, Bosnian, Bulgarian, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, Galician, German, Greek, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Kazakh, Korean, Latvian, Lithuanian, Macedonian, Malay, Marathi, Maori, Nepali, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swahili, Swedish, Tagalog, Tamil, Thai, Turkish, Ukrainian, Urdu, Vietnamese, Welsh
+
+All languages use ISO 639-1 codes internally for API communication.
 
 ## 🚀 Quick Start
 

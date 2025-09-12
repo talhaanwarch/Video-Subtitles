@@ -1,48 +1,74 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { getMe, logout as apiLogout } from '@/services/api';
 
-export type AuthUser = {
+interface User {
   id: string;
-  name: string;
   email: string;
-  createdAt?: string;
-};
+  name: string;
+  createdAt: string;
+}
 
-type AuthState = {
-  user: AuthUser | null;
-  token: string | null;
-  setAuth: (token: string, user?: AuthUser | null) => void;
-  hydrateUser: () => Promise<void>;
-  logout: () => Promise<void>;
-};
+interface AuthState {
+  user: User | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (user: User, accessToken: string, refreshToken: string) => void;
+  logout: () => void;
+  setUser: (user: User) => void;
+  setLoading: (loading: boolean) => void;
+}
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       user: null,
-      token: null,
-      setAuth: (token, user) => set({ token, user: user ?? get().user }),
-      hydrateUser: async () => {
-        const token = get().token;
-        if (!token) return;
-        try {
-          const me = await getMe();
-          set({ user: me.user });
-        } catch {
-          set({ user: null, token: null });
-        }
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isLoading: true,
+
+      login: (user: User, accessToken: string, refreshToken: string) => {
+        localStorage.setItem('accessToken', accessToken);
+        localStorage.setItem('refreshToken', refreshToken);
+        set({
+          user,
+          accessToken,
+          refreshToken,
+          isAuthenticated: true,
+          isLoading: false,
+        });
       },
-      logout: async () => {
-        try { await apiLogout(); } catch {}
-        set({ user: null, token: null });
+
+      logout: () => {
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        set({
+          user: null,
+          accessToken: null,
+          refreshToken: null,
+          isAuthenticated: false,
+          isLoading: false,
+        });
+      },
+
+      setUser: (user: User) => {
+        set({ user, isAuthenticated: true, isLoading: false });
+      },
+
+      setLoading: (loading: boolean) => {
+        set({ isLoading: loading });
       },
     }),
     {
-      name: 'vs-auth',
-      partialize: (state) => ({ token: state.token, user: state.user }),
+      name: 'auth-storage',
+      partialize: (state) => ({
+        user: state.user,
+        accessToken: state.accessToken,
+        refreshToken: state.refreshToken,
+        isAuthenticated: state.isAuthenticated,
+      }),
     }
   )
 );
-
-
