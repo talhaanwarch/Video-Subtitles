@@ -319,7 +319,7 @@ const VideoUploadForm = () => {
         {/* Success Message */}
         {uploadMutation.isSuccess && (
           <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-md">
-            Video uploaded successfully! Processing will begin shortly.
+            Video uploaded successfully! Processing will begin shortly and can be monitored in the Processing History section.
           </div>
         )}
       </form>
