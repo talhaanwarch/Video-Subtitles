@@ -2,9 +2,9 @@ import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Upload, Settings, Play, AlertCircle } from 'lucide-react';
+import { Upload, Settings, Play, AlertCircle, Crown } from 'lucide-react';
 import api from '@/lib/api';
 
 // File validation constants
@@ -12,6 +12,19 @@ const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/avi', 'video/mov', 'video/mkv', 'video/webm'];
 const ALLOWED_AUDIO_TYPES = ['audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/m4a', 'audio/flac', 'audio/aac'];
 const ALLOWED_TYPES = [...ALLOWED_VIDEO_TYPES, ...ALLOWED_AUDIO_TYPES];
+
+interface QuotaData {
+  tier: string;
+  limits: {
+    maxVideosPerMonth: number;
+    maxDurationPerVideo: number;
+    customModel: boolean;
+  };
+  usage: {
+    monthlyVideosUsed: number;
+    remainingVideos: number;
+  };
+}
 
 // Custom file validation
 const fileValidation = z.any().refine((files) => files && files.length > 0, 'Media file is required')
@@ -125,7 +138,19 @@ const VideoUploadForm = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileDuration, setFileDuration] = useState<number | null>(null);
+  const [durationError, setDurationError] = useState<string | null>(null);
   const queryClient = useQueryClient();
+
+  // Fetch user quota
+  const { data: quotaData } = useQuery({
+    queryKey: ['user-quota'],
+    queryFn: async () => {
+      const response = await api.get('/api/auth/quota');
+      return response.data as QuotaData;
+    },
+    refetchInterval: 60000, // Refetch every minute
+  });
 
   const {
     register,
@@ -146,6 +171,45 @@ const VideoUploadForm = () => {
   });
 
   const translationEnabled = watch('translation');
+
+  // Check file duration for quota limits
+  const checkFileDuration = (file: File) => {
+    if (!file.type.startsWith('video/') && !file.type.startsWith('audio/')) {
+      return; // Skip for non-media files
+    }
+
+    const mediaElement = file.type.startsWith('video/') ? document.createElement('video') : document.createElement('audio');
+    mediaElement.preload = 'metadata';
+
+    mediaElement.onloadedmetadata = () => {
+      const duration = mediaElement.duration;
+      setFileDuration(duration);
+
+      // Check against quota limits
+      if (quotaData && duration > quotaData.limits.maxDurationPerVideo) {
+        const maxMinutes = Math.floor(quotaData.limits.maxDurationPerVideo / 60);
+        const fileMinutes = Math.floor(duration / 60);
+        setDurationError(`Video duration (${fileMinutes} min) exceeds ${quotaData.tier} tier limit (${maxMinutes} min). Upgrade your plan to continue.`);
+      } else {
+        setDurationError(null);
+      }
+    };
+
+    mediaElement.onerror = () => {
+      console.warn('Could not load media metadata for duration check');
+      setFileDuration(null);
+      setDurationError(null);
+    };
+
+    // Load the file
+    const url = URL.createObjectURL(file);
+    mediaElement.src = url;
+
+    // Clean up the object URL after loading
+    mediaElement.onloadeddata = () => {
+      URL.revokeObjectURL(url);
+    };
+  };
 
   const uploadMutation = useMutation({
     mutationFn: async (formData: FormData) => {
@@ -326,6 +390,13 @@ const VideoUploadForm = () => {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 setSelectedFile(file || null);
+                setFileDuration(null);
+                setDurationError(null);
+
+                if (file) {
+                  checkFileDuration(file);
+                }
+
                 // Trigger the register onChange
                 register('media').onChange(e);
               }}
@@ -358,15 +429,40 @@ const VideoUploadForm = () => {
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type}
+                      {fileDuration && ` • ${Math.floor(fileDuration / 60)}:${(fileDuration % 60).toFixed(0).padStart(2, '0')} min`}
                     </p>
                   </div>
-                  {selectedFile.size > MAX_FILE_SIZE && (
-                    <div className="flex items-center text-destructive">
-                      <AlertCircle className="h-4 w-4 mr-1" />
-                      <span className="text-xs">Too large</span>
-                    </div>
-                  )}
+                  <div className="flex flex-col items-end space-y-1">
+                    {selectedFile.size > MAX_FILE_SIZE && (
+                      <div className="flex items-center text-destructive">
+                        <AlertCircle className="h-4 w-4 mr-1" />
+                        <span className="text-xs">Too large</span>
+                      </div>
+                    )}
+                    {durationError && (
+                      <div className="flex items-center text-destructive">
+                        <AlertCircle className="h-4 w-4 mr-1" />
+                        <span className="text-xs">Duration limit</span>
+                      </div>
+                    )}
+                    {quotaData && quotaData.usage.remainingVideos === 0 && (
+                      <div className="flex items-center text-destructive">
+                        <Crown className="h-4 w-4 mr-1" />
+                        <span className="text-xs">Monthly limit</span>
+                      </div>
+                    )}
+                  </div>
                 </div>
+                {durationError && (
+                  <div className="mt-2 p-2 bg-destructive/10 border border-destructive/20 rounded text-xs text-destructive">
+                    {durationError}
+                  </div>
+                )}
+                {quotaData && quotaData.usage.remainingVideos === 0 && (
+                  <div className="mt-2 p-2 bg-destructive/10 border border-destructive/20 rounded text-xs text-destructive">
+                    Monthly video limit reached ({quotaData.limits.maxVideosPerMonth}). Upgrade your plan to continue.
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -486,7 +582,12 @@ const VideoUploadForm = () => {
         <Button
           type="submit"
           className="w-full"
-          disabled={isUploading || uploadMutation.isPending}
+          disabled={
+            isUploading ||
+            uploadMutation.isPending ||
+            !!durationError ||
+            (quotaData && quotaData.usage.remainingVideos === 0)
+          }
         >
           {isUploading || uploadMutation.isPending ? (
             <>

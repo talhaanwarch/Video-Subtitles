@@ -12,10 +12,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 ### Added
+- **Tier-Based Quota System**: Implemented configurable user tiers (Free, Standard, Premium, Enterprise) with usage limits on video count and duration
+  - Database: Added UserTier enum, Quota model for tier definitions, UserQuota model for tracking monthly usage
+  - Backend: QuotaService class with validation methods, GET /api/auth/quota endpoint, upload enforcement with monthly resets via cron
+  - Frontend: Pricing display on landing page, quota usage dashboard, client-side validation for file size/duration using HTML5 media elements
+  - Python Core: Duration quota checking in video processor with API integration
+  - Features: Free tier (25 videos/month, 15min/video), client-side prevention, server-side enforcement, real-time UI feedback
+
 ### Changed
 ### Deprecated
 ### Removed
 ### Fixed
+- Fixed quota seeding issue by adding Prisma seed configuration to package.json, ensuring tier definitions are properly inserted on database setup
 ### Security
 
 ## [1.0.0] - 2025-09-13

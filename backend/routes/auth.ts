@@ -3,6 +3,7 @@ import { authMiddleware } from "../middleware/auth.js";
 import { LoginRequest, RegisterRequest, AuthResponse, AuthRequest } from "../types/auth.js";
 import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
+import { QuotaService } from "../services/quotaService.js";
 
 const router = Router();
 
@@ -53,11 +54,21 @@ router.post("/register", async (req: Request, res: Response) => {
     // SQLite: Throws immediately on duplicate, PostgreSQL: Allows explicit duplicate handling
     let newUser;
     try {
-        newUser = await prisma.user.create({data:{
-            id: data.user.id,
-            email: data.user.email!,
-            name: data.user?.user_metadata.name,
-        }});
+        newUser = await prisma.user.create({
+            data:{
+                id: data.user.id,
+                email: data.user.email!,
+                name: data.user?.user_metadata.name,
+                userQuota: {
+                    create: {
+                        tier: 'FREE', // Default to FREE tier
+                    }
+                }
+            },
+            include: {
+                userQuota: true,
+            }
+        });
     } catch (error) {
         console.error('Database error creating user:', error);
         // If database user creation fails but Supabase succeeded,
@@ -68,6 +79,7 @@ router.post("/register", async (req: Request, res: Response) => {
     // Handle response based on whether session was created (email confirmation)
     if (data.session) {
         // Email confirmation disabled - user can login immediately
+        console.log('Registration successful - no email confirmation required');
         const response:AuthResponse = {
             user: newUser,
             accessToken: data.session.access_token,
@@ -76,7 +88,8 @@ router.post("/register", async (req: Request, res: Response) => {
         return res.status(201).json({ response });
     } else {
         // Email confirmation enabled - user must verify email first
-        return res.status(201).json({ 
+        console.log('Registration successful - email confirmation required');
+        return res.status(201).json({
             message: "User created successfully. Please check your email to verify your account.",
             user: {
                 id: newUser.id,
@@ -150,6 +163,33 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
         createdAt: user.createdAt,
       }
     });
+  });
+
+router.get('/quota', authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { user } = req as AuthRequest;
+      const quotaInfo = await QuotaService.getUserQuota(user.id);
+
+      if (!quotaInfo) {
+        return res.status(404).json({ error: 'User quota not found' });
+      }
+
+      res.json({
+        tier: quotaInfo.tier,
+        limits: {
+          maxVideosPerMonth: quotaInfo.maxVideosPerMonth,
+          maxDurationPerVideo: quotaInfo.maxDurationPerVideo,
+          customModel: quotaInfo.customModel,
+        },
+        usage: {
+          monthlyVideosUsed: quotaInfo.monthlyVideosUsed,
+          remainingVideos: quotaInfo.remainingVideos,
+        }
+      });
+    } catch (error) {
+      console.error('Error fetching user quota:', error);
+      res.status(500).json({ error: 'Failed to fetch quota information' });
+    }
   });
 
 export default router;
