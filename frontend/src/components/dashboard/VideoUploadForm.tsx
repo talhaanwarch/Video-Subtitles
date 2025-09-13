@@ -104,7 +104,7 @@ const uploadSchema = z.object({
   context: z.string().optional(),
   // Configuration options
   vocalSeparation: z.boolean(),
-  whisperModel: z.enum(['base', 'small', 'medium', 'large-v3']),
+  asrBackend: z.enum(['local_whisper', 'groq_whisper', 'assemblyai']),
   llmEnhancement: z.boolean(),
   translation: z.boolean(),
   targetLanguage: z.string().optional(),
@@ -139,7 +139,7 @@ const VideoUploadForm = () => {
     defaultValues: {
       inputLanguage: 'auto',
       vocalSeparation: false,
-      whisperModel: 'large-v3',
+      asrBackend: 'local_whisper',
       llmEnhancement: false,
       translation: false,
     },
@@ -199,8 +199,8 @@ const VideoUploadForm = () => {
         },
       },
       asr: {
-        backend: 'local_whisper',
-        whisper_model: data.whisperModel,
+        backend: data.asrBackend,
+        ...(data.asrBackend === 'local_whisper' ? { whisper_model: 'large-v3' } : {}),
       },
       llm: {
         backend: 'openrouter',
@@ -403,18 +403,17 @@ const VideoUploadForm = () => {
             </div>
 
             <div>
-              <label htmlFor="whisperModel" className="block text-sm font-medium mb-2">
-                Whisper Model
+              <label htmlFor="asrBackend" className="block text-sm font-medium mb-2">
+                ASR Backend
               </label>
               <select
-                id="whisperModel"
-                {...register('whisperModel')}
+                id="asrBackend"
+                {...register('asrBackend')}
                 className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
               >
-                <option value="base">Base (Fastest)</option>
-                <option value="small">Small</option>
-                <option value="medium">Medium</option>
-                <option value="large-v3">Large v3 (Best Quality)</option>
+                <option value="local_whisper">Local Whisper (Default)</option>
+                <option value="groq_whisper">Groq Whisper (Cloud)</option>
+                <option value="assemblyai">AssemblyAI (Cloud)</option>
               </select>
             </div>
 
