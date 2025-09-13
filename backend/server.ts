@@ -8,6 +8,7 @@ import videoRoutes from './routes/video.js';
 import callbackRoutes from './routes/callback.js';
 import analyticsRoutes from './routes/analytics.js';
 import { QuotaService } from './services/quotaService.js';
+import { initializeQuotaScheduler } from './schedulers/quotaScheduler.js';
 
 const app = express();
 
@@ -68,6 +69,9 @@ cron.schedule('0 0 1 * *', async () => {
         console.error('Failed to reset monthly quotas:', error);
     }
 });
+
+// Initialize schedulers
+initializeQuotaScheduler();
 
 app.listen(env.PORT, () => {
     console.log(`🚀 Node.js server running on port ${env.PORT}`);
