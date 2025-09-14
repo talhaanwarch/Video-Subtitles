@@ -174,18 +174,23 @@ router.get('/quota', authMiddleware, async (req: Request, res: Response) => {
         return res.status(404).json({ error: 'User quota not found' });
       }
 
-      res.json({
+      const response = {
         tier: quotaInfo.tier,
         limits: {
           maxVideosPerMonth: quotaInfo.maxVideosPerMonth,
           maxDurationPerVideo: quotaInfo.maxDurationPerVideo,
+          maxAudiosPerMonth: quotaInfo.maxAudiosPerMonth,
+          maxDurationPerAudio: quotaInfo.maxDurationPerAudio,
           customModel: quotaInfo.customModel,
         },
         usage: {
           monthlyVideosUsed: quotaInfo.monthlyVideosUsed,
+          monthlyAudiosUsed: quotaInfo.monthlyAudiosUsed,
           remainingVideos: quotaInfo.remainingVideos,
+          remainingAudios: quotaInfo.remainingAudios,
         }
-      });
+      };
+      res.json(response);
     } catch (error) {
       console.error('Error fetching user quota:', error);
       res.status(500).json({ error: 'Failed to fetch quota information' });

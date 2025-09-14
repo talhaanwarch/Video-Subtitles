@@ -11,24 +11,32 @@ async function main() {
       tier: UserTier.FREE,
       maxVideosPerMonth: 25,
       maxDurationPerVideo: 15 * 60, // 15 minutes in seconds
+      maxAudiosPerMonth: 50,
+      maxDurationPerAudio: 20 * 60, // 20 minutes in seconds
       customModel: false,
     },
     {
       tier: UserTier.STANDARD,
       maxVideosPerMonth: 50,
-      maxDurationPerVideo: 40 * 60, // 40 minutes in seconds
+      maxDurationPerVideo: 30 * 60, // 30 minutes in seconds
+      maxAudiosPerMonth: 100,
+      maxDurationPerAudio: 30 * 60, // 30 minutes in seconds
       customModel: false,
     },
     {
       tier: UserTier.PREMIUM,
-      maxVideosPerMonth: 60,
+      maxVideosPerMonth: 100,
       maxDurationPerVideo: 60 * 60, // 60 minutes in seconds
+      maxAudiosPerMonth: 250,
+      maxDurationPerAudio: 60 * 60, // 60 minutes in seconds
       customModel: false,
     },
     {
       tier: UserTier.ENTERPRISE,
-      maxVideosPerMonth: 999999, // Unlimited (practically)
-      maxDurationPerVideo: 150 * 60, // 2.5 hours in seconds
+      maxVideosPerMonth: 500,
+      maxDurationPerVideo: 150 * 60, // 150 minutes in seconds
+      maxAudiosPerMonth: 500,
+      maxDurationPerAudio: 150 * 60, // 150 minutes in seconds
       customModel: true,
     },
   ]

@@ -122,8 +122,8 @@ const LandingPage = () => {
               <h3 className="text-2xl font-bold mb-2">Free</h3>
               <div className="text-sm text-muted-foreground mb-4">Perfect for getting started</div>
               <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 15 minutes per video</li>
-                <li>25 videos per month</li>
+                <li>Up to 15 min per video, 20 min per audio</li>
+                <li>25 videos, 50 audios per month</li>
                 <li>Basic AI transcription</li>
                 <li>Standard export formats</li>
               </ul>
@@ -137,8 +137,8 @@ const LandingPage = () => {
               <h3 className="text-2xl font-bold mb-2">Standard</h3>
               <div className="text-sm text-muted-foreground mb-4">For regular creators</div>
               <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 40 minutes per video</li>
-                <li>50 videos per month</li>
+                <li>Up to 30 min per video, 30 min per audio</li>
+                <li>50 videos, 100 audios per month</li>
                 <li>Advanced AI features</li>
                 <li>Priority processing</li>
               </ul>
@@ -152,8 +152,8 @@ const LandingPage = () => {
               <h3 className="text-2xl font-bold mb-2">Premium</h3>
               <div className="text-sm text-muted-foreground mb-4">For professional use</div>
               <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 60 minutes per video</li>
-                <li>60 videos per month</li>
+                <li>Up to 60 min per video, 60 min per audio</li>
+                <li>100 videos, 250 audios per month</li>
                 <li>All AI features</li>
                 <li>Custom branding</li>
               </ul>
@@ -167,8 +167,8 @@ const LandingPage = () => {
               <h3 className="text-2xl font-bold mb-2">Enterprise</h3>
               <div className="text-sm text-muted-foreground mb-4">For large organizations</div>
               <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 2.5 hours per video</li>
-                <li>Unlimited videos</li>
+                <li>Up to 150 min per video, 150 min per audio</li>
+                <li>500 videos, 500 audios per month</li>
                 <li>Custom AI models</li>
                 <li>Dedicated support</li>
               </ul>
