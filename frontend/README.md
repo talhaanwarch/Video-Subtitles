@@ -214,7 +214,7 @@ For end-to-end testing, refer to the `tests/` directory in the project root, inc
 
 1. Build the application:
 ```bash
-npm run build
+npm run dev
 ```
 
 2. The `dist` folder contains the production-ready files

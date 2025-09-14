@@ -36,12 +36,26 @@ const RegisterPage = () => {
     setError('');
 
     try {
+      console.log('Sending registration request:', data);
       const response = await api.post('/api/auth/register', data);
-      const { user, accessToken, refreshToken } = response.data.response;
+      console.log('Registration response:', response.data);
 
-      login(user, accessToken, refreshToken);
-      navigate('/dashboard');
+      // Check if response has session (no email confirmation) or just user (email confirmation required)
+      if (response.data.response) {
+        // No email confirmation - has session
+        const { user, accessToken, refreshToken } = response.data.response;
+        console.log('No email confirmation - logging in user');
+        login(user, accessToken, refreshToken);
+        navigate('/dashboard');
+      } else {
+        // Email confirmation required
+        console.log('Email confirmation required - showing success message');
+        setError(''); // Clear any error
+        // Could show a success message or redirect to login
+        navigate('/auth/login?message=check-email');
+      }
     } catch (err: any) {
+      console.error('Registration error:', err);
       setError(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
       setIsLoading(false);
