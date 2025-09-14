@@ -4,7 +4,6 @@ import { env } from '../config/env.js';
 import { ProcessingConfigInternal } from '../types/video.js';
 import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
-import { QuotaService } from './quotaService.js';
 
 export class VideoProcessor {
   private storageService: StorageService;
@@ -91,16 +90,6 @@ export class VideoProcessor {
 
   async markCompleted(videoId: string): Promise<void> {
     try {
-      // Fetch video to get userId for quota update
-      const video = await prisma.video.findUnique({
-        where: { id: videoId },
-        select: { userId: true }
-      });
-
-      if (!video) {
-        throw new Error('Video not found');
-      }
-
       await prisma.video.update({
         where: { id: videoId },
         data: {
@@ -110,10 +99,7 @@ export class VideoProcessor {
         }
       });
 
-      // Increment quota only on successful completion
-      await QuotaService.incrementMonthlyVideos(video.userId);
-
-      console.log(`Marked video ${videoId} as completed and quota incremented for user ${video.userId}`);
+      console.log(`Marked video ${videoId} as completed`);
 
     } catch (error) {
       console.error(`Failed to mark video ${videoId} as completed:`, error);
