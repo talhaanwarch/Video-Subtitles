@@ -154,6 +154,15 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
         
       } catch (error) {
         console.error('Processing failed:', error);
+        
+        // Refund quota since it was deducted before upload/processing
+        const refundResult = await QuotaService.refundVideoQuota(authReq.user.id);
+        if (refundResult.success) {
+          console.log(`[Quota] Refunded video quota for failed upload/processing of video ${videoId} for user ${authReq.user.id}`);
+        } else {
+          console.warn(`[Quota] Refund failed for video ${videoId}: ${refundResult.reason}`);
+        }
+        
         try {
           await prisma.video.update({
             where: { id: videoId },
