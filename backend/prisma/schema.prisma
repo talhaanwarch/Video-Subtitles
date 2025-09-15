@@ -120,6 +120,8 @@ model Quota {
   tier                  UserTier @unique
   maxVideosPerMonth     Int      @map("max_videos_per_month")
   maxDurationPerVideo   Int      @map("max_duration_per_video") // in seconds
+  maxAudiosPerMonth     Int      @default(0) @map("max_audios_per_month")
+  maxDurationPerAudio   Int      @default(0) @map("max_duration_per_audio") // in seconds
   customModel           Boolean  @default(false) @map("custom_model")
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
@@ -132,6 +134,7 @@ model UserQuota {
   userId            String   @unique @map("user_id")
   tier              UserTier @default(FREE)
   monthlyVideosUsed Int      @default(0) @map("monthly_videos_used")
+  monthlyAudiosUsed Int      @default(0) @map("monthly_audios_used")
   lastReset         DateTime @default(now()) @map("last_reset")
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")

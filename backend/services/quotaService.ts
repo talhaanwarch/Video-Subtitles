@@ -5,9 +5,13 @@ export interface UserQuotaInfo {
   tier: UserTier;
   maxVideosPerMonth: number;
   maxDurationPerVideo: number;
+  maxAudiosPerMonth: number;
+  maxDurationPerAudio: number;
   customModel: boolean;
   monthlyVideosUsed: number;
+  monthlyAudiosUsed: number;
   remainingVideos: number;
+  remainingAudios: number;
 }
 
 export class QuotaService {
@@ -35,14 +39,19 @@ export class QuotaService {
     }
 
     const remainingVideos = Math.max(0, quota.maxVideosPerMonth - userQuota.monthlyVideosUsed);
+    const remainingAudios = Math.max(0, quota.maxAudiosPerMonth - userQuota.monthlyAudiosUsed);
 
     return {
       tier: userQuota.tier,
       maxVideosPerMonth: quota.maxVideosPerMonth,
       maxDurationPerVideo: quota.maxDurationPerVideo,
+      maxAudiosPerMonth: quota.maxAudiosPerMonth,
+      maxDurationPerAudio: quota.maxDurationPerAudio,
       customModel: quota.customModel,
       monthlyVideosUsed: userQuota.monthlyVideosUsed,
+      monthlyAudiosUsed: userQuota.monthlyAudiosUsed,
       remainingVideos,
+      remainingAudios,
     };
   }
 
@@ -51,10 +60,13 @@ export class QuotaService {
 
 
   /**
-   * Atomically check and increment quota to prevent race conditions
+   * Atomically check and increment quota for video or audio to prevent race conditions
    * Returns true if quota was successfully incremented, false if limit exceeded
    */
-  static async tryIncrementQuota(userId: string): Promise<{ success: boolean; reason?: string }> {
+  static async tryIncrementQuota(
+    userId: string,
+    type: 'video' | 'audio'
+  ): Promise<{ success: boolean; reason?: string }> {
     try {
       // Get user quota info and limits in one query
       const userQuota = await prisma.userQuota.findUnique({
@@ -76,16 +88,21 @@ export class QuotaService {
         return { success: false, reason: `Quota definition not found for tier: ${userQuota.tier}` };
       }
 
+      const isVideo = type === 'video';
+      const currentUsage = isVideo ? userQuota.monthlyVideosUsed : userQuota.monthlyAudiosUsed;
+      const maxLimit = isVideo ? quota.maxVideosPerMonth : quota.maxAudiosPerMonth;
+      const usageField = isVideo ? 'monthlyVideosUsed' : 'monthlyAudiosUsed';
+
       // Atomic update with condition - only increment if under limit
       const result = await prisma.userQuota.updateMany({
         where: {
           userId,
-          monthlyVideosUsed: {
-            lt: quota.maxVideosPerMonth // Only update if current usage is less than limit
+          [usageField]: {
+            lt: maxLimit
           }
         },
         data: {
-          monthlyVideosUsed: {
+          [usageField]: {
             increment: 1,
           },
         },
@@ -95,45 +112,54 @@ export class QuotaService {
         // Update failed - user has reached quota limit
         return {
           success: false,
-          reason: `Monthly video limit reached (${quota.maxVideosPerMonth}). Upgrade your plan to continue.`
+          reason: `Monthly ${type} limit reached (${maxLimit}). Upgrade your plan to continue.`
         };
       }
 
-      console.log(`[Quota] Incremented video count for user ${userId}`);
+      console.log(`[Quota] Incremented ${type} count for user ${userId}`);
       return { success: true };
 
     } catch (error) {
-      console.error('Error in tryIncrementQuota:', error);
+      console.error(`Error in tryIncrementQuota (${type}):`, error);
       return { success: false, reason: 'Database error occurred' };
     }
   }
 
   /**
-   * Validate if video duration is within user's tier limit
+   * Validate if duration is within user's tier limit for video or audio
    * Returns { valid: boolean; reason?: string } for user-friendly errors
    */
-  static async validateDuration(userId: string, durationSeconds: number): Promise<{ valid: boolean; reason?: string }> {
+  static async validateDuration(
+    userId: string,
+    durationSeconds: number,
+    type: 'video' | 'audio'
+  ): Promise<{ valid: boolean; reason?: string }> {
     try {
       const quotaInfo = await this.getUserQuota(userId);
       if (!quotaInfo) {
         return { valid: false, reason: 'User quota not found' };
       }
 
-      if (durationSeconds > quotaInfo.maxDurationPerVideo) {
-        const maxMinutes = Math.floor(quotaInfo.maxDurationPerVideo / 60);
+      const isVideo = type === 'video';
+      const maxDuration = isVideo ? quotaInfo.maxDurationPerVideo : quotaInfo.maxDurationPerAudio;
+
+      if (durationSeconds > maxDuration) {
+        const maxMinutes = Math.floor(maxDuration / 60);
         const durationMinutes = Math.floor(durationSeconds / 60);
         return {
           valid: false,
-          reason: `Video duration (${durationMinutes} min) exceeds ${quotaInfo.tier} tier limit (${maxMinutes} min). Upgrade your plan to continue.`
+          reason: `${type.charAt(0).toUpperCase() + type.slice(1)} duration (${durationMinutes} min) exceeds ${quotaInfo.tier} tier limit (${maxMinutes} min). Upgrade your plan to continue.`
         };
       }
 
       return { valid: true };
     } catch (error) {
-      console.error('Error in validateDuration:', error);
+      console.error(`Error in validateDuration (${type}):`, error);
       return { valid: false, reason: 'Database error occurred during duration validation' };
     }
   }
+
+
 
   /**
    * Atomically refunds a video quota slot for a user
@@ -196,12 +222,67 @@ export class QuotaService {
   }
 
   /**
+   * Atomically refunds an audio quota slot for a user
+   *
+   * **Purpose**: When an audio upload consumes a monthly quota slot during the initial upload phase
+   * (via `tryIncrementAudioQuota()`), but later fails duration validation in the Python processing pipeline,
+   * this method refunds the quota slot to ensure fairness. The user shouldn't lose a monthly allocation
+   * for an audio that ultimately violates tier limits.
+   *
+   * **Atomic Safety**: Uses Prisma `updateMany` with a conditional `where` clause (`monthlyAudiosUsed >= 1`)
+   * to prevent race conditions and underflow. If multiple concurrent refunds occur, only one will succeed,
+   * and others will safely return `success: false` without affecting the counter.
+   *
+   * **Usage Context**: Called from the duration validation route (`PATCH /api/video/:id/duration`) when
+   * `duration > maxDurationPerAudio`. The refund happens immediately after marking the video as FAILED,
+   * restoring the user's available audio slots.
+   *
+   * **Returns**:
+   * - `{ success: true }`: Quota successfully decremented (slot refunded)
+   * - `{ success: false, reason: string }`: No refund needed (already at 0) or DB error
+   *
+   * @param userId - The user's ID (from video.userId)
+   * @returns Promise<{ success: boolean; reason?: string }>
+   */
+  static async refundAudioQuota(userId: string): Promise<{ success: boolean; reason?: string }> {
+    try {
+      const result = await prisma.userQuota.updateMany({
+        where: {
+          userId,
+          monthlyAudiosUsed: {
+            gte: 1  // Only decrement if count > 0 (race condition safe)
+          }
+        },
+        data: {
+          monthlyAudiosUsed: {
+            decrement: 1,
+          },
+        },
+      });
+
+      if (result.count === 0) {
+        return {
+          success: false,
+          reason: 'No audio quota to refund (already at minimum or concurrent operation)'
+        };
+      }
+
+      console.log(`[Quota] Refunded audio count for user ${userId}`);
+      return { success: true };
+    } catch (error) {
+      console.error('Error in refundAudioQuota:', error);
+      return { success: false, reason: 'Database error occurred during audio quota refund' };
+    }
+  }
+
+  /**
    * Reset monthly usage counters (to be called by cron job)
    */
   static async resetMonthlyUsage(): Promise<void> {
     await prisma.userQuota.updateMany({
       data: {
         monthlyVideosUsed: 0,
+        monthlyAudiosUsed: 0,
         lastReset: new Date(),
       },
     });
@@ -222,6 +303,8 @@ export class QuotaService {
     return {
       maxVideosPerMonth: quota.maxVideosPerMonth,
       maxDurationPerVideo: quota.maxDurationPerVideo,
+      maxAudiosPerMonth: quota.maxAudiosPerMonth,
+      maxDurationPerAudio: quota.maxDurationPerAudio,
       customModel: quota.customModel,
     };
   }

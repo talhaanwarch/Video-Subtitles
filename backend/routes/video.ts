@@ -99,26 +99,36 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
     console.log(`[Upload] Media ${videoId} created; initial status: ${video.status}.`);
 
     // Perform upload and then start processing in background
+    const isAudioUpload = isAudio;
     async function uploadAndProcess() {
       try {
         // Step 1: Check and increment quota BEFORE uploading to S3
-        const quotaResult = await QuotaService.tryIncrementQuota(authReq.user.id);
+        const quotaResult = await QuotaService.tryIncrementQuota(
+          authReq.user.id,
+          isAudioUpload ? 'audio' : 'video'
+        );
+
         if (!quotaResult.success) {
           // Quota limit reached - mark video as failed without uploading
+          const quotaType = isAudioUpload ? 'audio' : 'video';
           await prisma.video.update({
             where: { id: videoId },
             data: {
               status: VideoStatus.FAILED,
               errorMessage: quotaResult.reason || 'Quota limit exceeded',
-              currentStep: 'Monthly video quota exceeded',
+              currentStep: `Monthly ${quotaType} quota exceeded`,
               updatedAt: new Date()
             }
           });
-          console.log(`[Quota] Blocked upload for user ${authReq.user.id}, video ${videoId}: ${quotaResult.reason}`);
+          console.log(`[Quota] Blocked upload for user ${authReq.user.id}, ${quotaType} ${videoId}: ${quotaResult.reason}`);
           throw new Error(quotaResult.reason || 'Quota limit exceeded');
         }
-        const remainingVideos = quotaInfo ? quotaInfo.maxVideosPerMonth - quotaInfo.monthlyVideosUsed : 'unknown';
-        console.log(`[Quota] Successfully incremented video quota for user ${authReq.user.id}, video ${videoId} (remaining: ${remainingVideos})`);
+
+        const remainingQuota = isAudioUpload
+          ? (quotaInfo ? quotaInfo.maxAudiosPerMonth - quotaInfo.monthlyAudiosUsed : 'unknown')
+          : (quotaInfo ? quotaInfo.maxVideosPerMonth - quotaInfo.monthlyVideosUsed : 'unknown');
+        const quotaType = isAudioUpload ? 'audio' : 'video';
+        console.log(`[Quota] Successfully incremented ${quotaType} quota for user ${authReq.user.id}, ${quotaType} ${videoId} (remaining: ${remainingQuota})`);
     
         // Step 2: Upload to S3 (quota already consumed)
         const uploadStart = Date.now();
@@ -154,13 +164,17 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
         
       } catch (error) {
         console.error('Processing failed:', error);
-        
+
         // Refund quota since it was deducted before upload/processing
-        const refundResult = await QuotaService.refundVideoQuota(authReq.user.id);
+        const refundResult = isAudioUpload
+          ? await QuotaService.refundAudioQuota(authReq.user.id)
+          : await QuotaService.refundVideoQuota(authReq.user.id);
+
+        const quotaType = isAudioUpload ? 'audio' : 'video';
         if (refundResult.success) {
-          console.log(`[Quota] Refunded video quota for failed upload/processing of video ${videoId} for user ${authReq.user.id}`);
+          console.log(`[Quota] Refunded ${quotaType} quota for failed upload/processing of ${quotaType} ${videoId} for user ${authReq.user.id}`);
         } else {
-          console.warn(`[Quota] Refund failed for video ${videoId}: ${refundResult.reason}`);
+          console.warn(`[Quota] Refund failed for ${quotaType} ${videoId}: ${refundResult.reason}`);
         }
         
         try {
@@ -230,15 +244,27 @@ router.patch('/:id/duration', async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Video not found" });
     }
 
+    // Determine if this is an audio upload based on MIME type
+    const isAudioUpload = video.mimeType.startsWith('audio/');
+
     // Validate duration quota using service (modular, handles errors)
-    const durationValidation = await QuotaService.validateDuration(video.userId, duration);
+    const durationValidation = await QuotaService.validateDuration(
+      video.userId,
+      duration,
+      isAudioUpload ? 'audio' : 'video'
+    );
+
     if (!durationValidation.valid) {
       // Refund the count quota (consumed early during upload)
-      const refundResult = await QuotaService.refundVideoQuota(video.userId);
+      const refundResult = isAudioUpload
+        ? await QuotaService.refundAudioQuota(video.userId)
+        : await QuotaService.refundVideoQuota(video.userId);
+
+      const mediaType = isAudioUpload ? 'audio' : 'video';
       if (refundResult.success) {
-        console.log(`[Quota] Duration exceeded for video ${id}, refunded quota slot for user ${video.userId}`);
+        console.log(`[Quota] Duration exceeded for ${mediaType} ${id}, refunded quota slot for user ${video.userId}`);
       } else {
-        console.warn(`[Quota] Duration exceeded for video ${id}, refund failed: ${refundResult.reason}`);
+        console.warn(`[Quota] Duration exceeded for ${mediaType} ${id}, refund failed: ${refundResult.reason}`);
       }
 
       // Mark video as failed with user-friendly quota message

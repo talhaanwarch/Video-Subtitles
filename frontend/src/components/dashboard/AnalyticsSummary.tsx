@@ -19,11 +19,15 @@ interface QuotaData {
   limits: {
     maxVideosPerMonth: number;
     maxDurationPerVideo: number;
+    maxAudiosPerMonth: number;
+    maxDurationPerAudio: number;
     customModel: boolean;
   };
   usage: {
     monthlyVideosUsed: number;
+    monthlyAudiosUsed: number;
     remainingVideos: number;
+    remainingAudios: number;
   };
 }
 
@@ -83,7 +87,7 @@ const AnalyticsSummary = () => {
           <div className="flex items-center space-x-3 mb-4">
             <BarChart3 className="h-8 w-8 text-primary" />
             <div>
-              <p className="text-sm text-muted-foreground">Total Videos</p>
+              <p className="text-sm text-muted-foreground">Total Media Files</p>
               <p className="text-2xl font-bold">{data?.totalCompletedTasks || 0}</p>
             </div>
           </div>
@@ -127,7 +131,7 @@ const AnalyticsSummary = () => {
             <Crown className="h-5 w-5 mr-2 text-primary" />
             Your Plan: {quotaData.tier}
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
             <div className="bg-card border rounded-lg p-6">
               <div className="flex items-center space-x-3 mb-4">
                 <BarChart3 className="h-8 w-8 text-primary" />
@@ -160,7 +164,39 @@ const AnalyticsSummary = () => {
 
             <div className="bg-card border rounded-lg p-6">
               <div className="flex items-center space-x-3 mb-4">
-                {quotaData.usage.remainingVideos === 0 ? (
+                <BarChart3 className="h-8 w-8 text-blue-500" />
+                <div>
+                  <p className="text-sm text-muted-foreground">Monthly Audios</p>
+                  <p className="text-2xl font-bold">
+                    {quotaData.usage.monthlyAudiosUsed} / {quotaData.limits.maxAudiosPerMonth === 999999 ? '∞' : quotaData.limits.maxAudiosPerMonth}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {quotaData.usage.remainingAudios} remaining this month
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-card border rounded-lg p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                <Clock className="h-8 w-8 text-blue-500" />
+                <div>
+                  <p className="text-sm text-muted-foreground">Max Audio Duration</p>
+                  <p className="text-2xl font-bold">
+                    {Math.floor(quotaData.limits.maxDurationPerAudio / 60)} min
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Per audio limit
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <div className="bg-card border rounded-lg p-6">
+              <div className="flex items-center space-x-3 mb-4">
+                {quotaData.usage.remainingVideos === 0 || quotaData.usage.remainingAudios === 0 ? (
                   <AlertTriangle className="h-8 w-8 text-destructive" />
                 ) : (
                   <Crown className="h-8 w-8 text-primary" />
@@ -171,7 +207,7 @@ const AnalyticsSummary = () => {
                     {quotaData.limits.customModel ? 'Custom Models' : 'Standard Models'}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {quotaData.usage.remainingVideos === 0 ? 'Upgrade needed' : 'Active plan'}
+                    {(quotaData.usage.remainingVideos === 0 || quotaData.usage.remainingAudios === 0) ? 'Upgrade needed' : 'Active plan'}
                   </p>
                 </div>
               </div>

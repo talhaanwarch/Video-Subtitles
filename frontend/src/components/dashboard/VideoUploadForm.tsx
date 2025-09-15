@@ -301,7 +301,7 @@ const VideoUploadForm = () => {
         <div className="space-y-4">
           <div>
             <label htmlFor="title" className="block text-sm font-medium mb-2">
-              Video Title *
+              Media File Title *
             </label>
             <input
               id="title"
