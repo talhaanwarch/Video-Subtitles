@@ -60,10 +60,13 @@ export class QuotaService {
 
 
   /**
-   * Atomically check and increment quota to prevent race conditions
+   * Atomically check and increment quota for video or audio to prevent race conditions
    * Returns true if quota was successfully incremented, false if limit exceeded
    */
-  static async tryIncrementQuota(userId: string): Promise<{ success: boolean; reason?: string }> {
+  static async tryIncrementQuota(
+    userId: string,
+    type: 'video' | 'audio'
+  ): Promise<{ success: boolean; reason?: string }> {
     try {
       // Get user quota info and limits in one query
       const userQuota = await prisma.userQuota.findUnique({
@@ -85,16 +88,21 @@ export class QuotaService {
         return { success: false, reason: `Quota definition not found for tier: ${userQuota.tier}` };
       }
 
+      const isVideo = type === 'video';
+      const currentUsage = isVideo ? userQuota.monthlyVideosUsed : userQuota.monthlyAudiosUsed;
+      const maxLimit = isVideo ? quota.maxVideosPerMonth : quota.maxAudiosPerMonth;
+      const usageField = isVideo ? 'monthlyVideosUsed' : 'monthlyAudiosUsed';
+
       // Atomic update with condition - only increment if under limit
       const result = await prisma.userQuota.updateMany({
         where: {
           userId,
-          monthlyVideosUsed: {
-            lt: quota.maxVideosPerMonth // Only update if current usage is less than limit
+          [usageField]: {
+            lt: maxLimit
           }
         },
         data: {
-          monthlyVideosUsed: {
+          [usageField]: {
             increment: 1,
           },
         },
@@ -104,130 +112,54 @@ export class QuotaService {
         // Update failed - user has reached quota limit
         return {
           success: false,
-          reason: `Monthly video limit reached (${quota.maxVideosPerMonth}). Upgrade your plan to continue.`
+          reason: `Monthly ${type} limit reached (${maxLimit}). Upgrade your plan to continue.`
         };
       }
 
-      console.log(`[Quota] Incremented video count for user ${userId}`);
+      console.log(`[Quota] Incremented ${type} count for user ${userId}`);
       return { success: true };
 
     } catch (error) {
-      console.error('Error in tryIncrementQuota:', error);
+      console.error(`Error in tryIncrementQuota (${type}):`, error);
       return { success: false, reason: 'Database error occurred' };
     }
   }
 
   /**
-   * Validate if video duration is within user's tier limit
+   * Validate if duration is within user's tier limit for video or audio
    * Returns { valid: boolean; reason?: string } for user-friendly errors
    */
-  static async validateDuration(userId: string, durationSeconds: number): Promise<{ valid: boolean; reason?: string }> {
+  static async validateDuration(
+    userId: string,
+    durationSeconds: number,
+    type: 'video' | 'audio'
+  ): Promise<{ valid: boolean; reason?: string }> {
     try {
       const quotaInfo = await this.getUserQuota(userId);
       if (!quotaInfo) {
         return { valid: false, reason: 'User quota not found' };
       }
 
-      if (durationSeconds > quotaInfo.maxDurationPerVideo) {
-        const maxMinutes = Math.floor(quotaInfo.maxDurationPerVideo / 60);
+      const isVideo = type === 'video';
+      const maxDuration = isVideo ? quotaInfo.maxDurationPerVideo : quotaInfo.maxDurationPerAudio;
+
+      if (durationSeconds > maxDuration) {
+        const maxMinutes = Math.floor(maxDuration / 60);
         const durationMinutes = Math.floor(durationSeconds / 60);
         return {
           valid: false,
-          reason: `Video duration (${durationMinutes} min) exceeds ${quotaInfo.tier} tier limit (${maxMinutes} min). Upgrade your plan to continue.`
+          reason: `${type.charAt(0).toUpperCase() + type.slice(1)} duration (${durationMinutes} min) exceeds ${quotaInfo.tier} tier limit (${maxMinutes} min). Upgrade your plan to continue.`
         };
       }
 
       return { valid: true };
     } catch (error) {
-      console.error('Error in validateDuration:', error);
+      console.error(`Error in validateDuration (${type}):`, error);
       return { valid: false, reason: 'Database error occurred during duration validation' };
     }
   }
 
-  /**
-   * Atomically check and increment audio quota to prevent race conditions
-   * Returns true if quota was successfully incremented, false if limit exceeded
-   */
-  static async tryIncrementAudioQuota(userId: string): Promise<{ success: boolean; reason?: string }> {
-    try {
-      // Get user quota info and limits in one query
-      const userQuota = await prisma.userQuota.findUnique({
-        where: { userId },
-        include: {
-          user: true,
-        },
-      });
 
-      if (!userQuota) {
-        return { success: false, reason: 'User quota not found' };
-      }
-
-      const quota = await prisma.quota.findUnique({
-        where: { tier: userQuota.tier },
-      });
-
-      if (!quota) {
-        return { success: false, reason: `Quota definition not found for tier: ${userQuota.tier}` };
-      }
-
-      // Atomic update with condition - only increment if under limit
-      const result = await prisma.userQuota.updateMany({
-        where: {
-          userId,
-          monthlyAudiosUsed: {
-            lt: quota.maxAudiosPerMonth // Only update if current usage is less than limit
-          }
-        },
-        data: {
-          monthlyAudiosUsed: {
-            increment: 1,
-          },
-        },
-      });
-
-      if (result.count === 0) {
-        // Update failed - user has reached quota limit
-        return {
-          success: false,
-          reason: `Monthly audio limit reached (${quota.maxAudiosPerMonth}). Upgrade your plan to continue.`
-        };
-      }
-
-      console.log(`[Quota] Incremented audio count for user ${userId}`);
-      return { success: true };
-
-    } catch (error) {
-      console.error('Error in tryIncrementAudioQuota:', error);
-      return { success: false, reason: 'Database error occurred' };
-    }
-  }
-
-  /**
-   * Validate if audio duration is within user's tier limit
-   * Returns { valid: boolean; reason?: string } for user-friendly errors
-   */
-  static async validateAudioDuration(userId: string, durationSeconds: number): Promise<{ valid: boolean; reason?: string }> {
-    try {
-      const quotaInfo = await this.getUserQuota(userId);
-      if (!quotaInfo) {
-        return { valid: false, reason: 'User quota not found' };
-      }
-
-      if (durationSeconds > quotaInfo.maxDurationPerAudio) {
-        const maxMinutes = Math.floor(quotaInfo.maxDurationPerAudio / 60);
-        const durationMinutes = Math.floor(durationSeconds / 60);
-        return {
-          valid: false,
-          reason: `Audio duration (${durationMinutes} min) exceeds ${quotaInfo.tier} tier limit (${maxMinutes} min). Upgrade your plan to continue.`
-        };
-      }
-
-      return { valid: true };
-    } catch (error) {
-      console.error('Error in validateAudioDuration:', error);
-      return { valid: false, reason: 'Database error occurred during audio duration validation' };
-    }
-  }
 
   /**
    * Atomically refunds a video quota slot for a user

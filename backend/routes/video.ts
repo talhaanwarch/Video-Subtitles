@@ -103,9 +103,10 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
     async function uploadAndProcess() {
       try {
         // Step 1: Check and increment quota BEFORE uploading to S3
-        const quotaResult = isAudioUpload
-          ? await QuotaService.tryIncrementAudioQuota(authReq.user.id)
-          : await QuotaService.tryIncrementQuota(authReq.user.id);
+        const quotaResult = await QuotaService.tryIncrementQuota(
+          authReq.user.id,
+          isAudioUpload ? 'audio' : 'video'
+        );
 
         if (!quotaResult.success) {
           // Quota limit reached - mark video as failed without uploading
@@ -247,9 +248,11 @@ router.patch('/:id/duration', async (req: Request, res: Response) => {
     const isAudioUpload = video.mimeType.startsWith('audio/');
 
     // Validate duration quota using service (modular, handles errors)
-    const durationValidation = isAudioUpload
-      ? await QuotaService.validateAudioDuration(video.userId, duration)
-      : await QuotaService.validateDuration(video.userId, duration);
+    const durationValidation = await QuotaService.validateDuration(
+      video.userId,
+      duration,
+      isAudioUpload ? 'audio' : 'video'
+    );
 
     if (!durationValidation.valid) {
       // Refund the count quota (consumed early during upload)
