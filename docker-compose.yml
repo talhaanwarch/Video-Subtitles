@@ -1,0 +1,59 @@
+services:
+  # Python AI Core Service
+  python-app:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: video-subtitles-python
+    env_file:
+      - ./app/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/app
+      - /tmp/subtitle_processing
+    depends_on:
+      backend:
+        condition: service_started
+    networks:
+      - video-subtitles-network
+    restart: unless-stopped
+
+  # Node.js Backend Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: video-subtitles-backend
+    env_file:
+      - ./backend/.env
+    ports:
+      - "4000:4000"
+    volumes:
+      - ./backend:/app
+    networks:
+      - video-subtitles-network
+    restart: unless-stopped
+    command: sh -c "npx prisma migrate deploy && npm run dev"
+
+  # React Frontend Service
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: video-subtitles-frontend
+    env_file:
+      - ./frontend/.env
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+    depends_on:
+      - backend
+    networks:
+      - video-subtitles-network
+    restart: unless-stopped
+
+networks:
+  video-subtitles-network:
+    driver: bridge
