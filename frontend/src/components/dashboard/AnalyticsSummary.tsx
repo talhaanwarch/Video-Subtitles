@@ -44,7 +44,7 @@ const AnalyticsSummary = () => {
   const { data: quotaData } = useQuery({
     queryKey: ['user-quota'],
     queryFn: async () => {
-      const response = await api.get('/api/auth/quota');
+      const response = await api.get('/api/quota/usage-limits');
       return response.data as QuotaData;
     },
     refetchInterval: 60000, // Refetch every minute
