@@ -7,7 +7,6 @@ import authRoutes from './routes/auth.js';
 import videoRoutes from './routes/video.js';
 import callbackRoutes from './routes/callback.js';
 import analyticsRoutes from './routes/analytics.js';
-import quotaRoutes from './routes/quota.js';
 import { QuotaService } from './services/quotaService.js';
 import { initializeQuotaScheduler } from './schedulers/quotaScheduler.js';
 
@@ -40,7 +39,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/video', videoRoutes);
 app.use('/api/callback', callbackRoutes);
 app.use('/api/analytics', analyticsRoutes);
-app.use('/api/quota', quotaRoutes);
+
 // 404 handler
 app.use((req: Request, res: Response) => {
     res.status(404).json({
