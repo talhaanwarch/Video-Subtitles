@@ -46,12 +46,8 @@ const VideoItem: React.FC<Props> = ({ video, onMonitorProgress }) => {
       const response = await api.get(`/api/video/artifact/${artifactId}/url`);
       const { url } = response.data;
 
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${video.title.replace(/[^a-z0-9]/gi, '_')}-subtitles.${artifactType.toLowerCase()}`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      // Open download URL in a new window/tab
+      window.open(url, '_blank');
 
       // Reset selection after download
       setSelectedArtifactId(null);

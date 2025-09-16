@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,6 +23,32 @@ interface QuotaData {
   usage: {
     monthlyVideosUsed: number;
     remainingVideos: number;
+  };
+}
+
+interface TierFeatures {
+  tier: string;
+  features: {
+    audio?: {
+      separation?: {
+        enabled: boolean;
+      };
+    };
+    asr?: {
+      backends: string[];
+      whisper_models: string[];
+    };
+    llm?: {
+      backends: string[];
+      models: string[];
+      enhancer: {
+        enabled: boolean;
+      };
+      translator: {
+        enabled: boolean;
+        target_languages?: string[];
+      };
+    };
   };
 }
 
@@ -146,8 +172,18 @@ const VideoUploadForm = () => {
   const { data: quotaData } = useQuery({
     queryKey: ['user-quota'],
     queryFn: async () => {
-      const response = await api.get('/api/auth/quota');
+      const response = await api.get('/api/quota/usage-limits');
       return response.data as QuotaData;
+    },
+    refetchInterval: 60000, // Refetch every minute
+  });
+
+  // Fetch user tier features
+  const { data: tierFeatures } = useQuery({
+    queryKey: ['user-tier-features'],
+    queryFn: async () => {
+      const response = await api.get('/api/quota/tier-features');
+      return response.data as TierFeatures;
     },
     refetchInterval: 60000, // Refetch every minute
   });
@@ -164,13 +200,65 @@ const VideoUploadForm = () => {
     defaultValues: {
       inputLanguage: 'auto',
       vocalSeparation: false,
-      asrBackend: 'local_whisper',
+      asrBackend: 'groq_whisper', // Safe default that works for FREE tier
       llmEnhancement: false,
       translation: false,
     },
   });
 
   const translationEnabled = watch('translation');
+
+  // Helper functions for tier-based feature checking
+  const isFeatureEnabled = (featurePath: string): boolean => {
+    if (!tierFeatures?.features) return false;
+
+    const pathParts = featurePath.split('.');
+    let current: any = tierFeatures.features;
+
+    for (const part of pathParts) {
+      if (current && typeof current === 'object' && part in current) {
+        current = current[part];
+      } else {
+        return false;
+      }
+    }
+
+    return Boolean(current);
+  };
+
+  const getAllowedOptions = (optionType: string): string[] => {
+    if (!tierFeatures?.features) return [];
+
+    switch (optionType) {
+      case 'asr.backends':
+        return tierFeatures.features.asr?.backends || [];
+      case 'llm.backends':
+        return tierFeatures.features.llm?.backends || [];
+      case 'llm.models':
+        return tierFeatures.features.llm?.models || [];
+      case 'translation.languages':
+        return tierFeatures.features.llm?.translator?.target_languages || [];
+      default:
+        return [];
+    }
+  };
+
+  const getBackendLabel = (backend: string): string => {
+    const labels: Record<string, string> = {
+      local_whisper: 'Local Whisper (Default)',
+      groq_whisper: 'Groq Whisper (Cloud)',
+      assemblyai: 'AssemblyAI (Cloud)',
+      groq: 'Groq',
+      openai: 'OpenAI',
+      openrouter: 'OpenRouter'
+    };
+    return labels[backend] || backend;
+  };
+
+  // Auto-select single ASR backend when tier features are loaded
+  const availableAsrBackends = getAllowedOptions('asr.backends');
+  const singleAsrBackend = availableAsrBackends.length === 1 ? availableAsrBackends[0] as 'local_whisper' | 'groq_whisper' | 'assemblyai' : null;
+
 
   // Check file duration for quota limits
   const checkFileDuration = (file: File) => {
@@ -491,37 +579,67 @@ const VideoUploadForm = () => {
                 id="vocalSeparation"
                 type="checkbox"
                 {...register('vocalSeparation')}
-                className="rounded border-input"
+                disabled={!isFeatureEnabled('audio.separation.enabled')}
+                className="rounded border-input disabled:opacity-50"
               />
-              <label htmlFor="vocalSeparation" className="text-sm font-medium">
+              <label htmlFor="vocalSeparation" className={`text-sm font-medium ${!isFeatureEnabled('audio.separation.enabled') ? 'text-muted-foreground' : ''}`}>
                 Enable Vocal Separation
+                {!isFeatureEnabled('audio.separation.enabled') && (
+                  <span className="text-xs text-muted-foreground ml-2">(Premium feature)</span>
+                )}
               </label>
             </div>
 
-            <div>
-              <label htmlFor="asrBackend" className="block text-sm font-medium mb-2">
-                ASR Backend
-              </label>
-              <select
-                id="asrBackend"
-                {...register('asrBackend')}
-                className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-              >
-                <option value="local_whisper">Local Whisper (Default)</option>
-                <option value="groq_whisper">Groq Whisper (Cloud)</option>
-                <option value="assemblyai">AssemblyAI (Cloud)</option>
-              </select>
-            </div>
+            {availableAsrBackends.length > 1 && (
+              <div>
+                <label htmlFor="asrBackend" className="block text-sm font-medium mb-2">
+                  ASR Backend
+                </label>
+                <select
+                  id="asrBackend"
+                  {...register('asrBackend')}
+                  className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
+                >
+                  {availableAsrBackends.map(backend => (
+                    <option key={backend} value={backend}>
+                      {getBackendLabel(backend)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {availableAsrBackends.length === 1 && (
+              <div>
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-medium">
+                    ASR Backend
+                  </label>
+                  <span className="text-xs text-muted-foreground">
+                    {getBackendLabel(singleAsrBackend!)} (Auto-selected)
+                  </span>
+                </div>
+                <input
+                  type="hidden"
+                  {...register('asrBackend')}
+                  value={singleAsrBackend!}
+                />
+              </div>
+            )}
 
             <div className="flex items-center space-x-3">
               <input
                 id="llmEnhancement"
                 type="checkbox"
                 {...register('llmEnhancement')}
-                className="rounded border-input"
+                disabled={!isFeatureEnabled('llm.enhancer.enabled')}
+                className="rounded border-input disabled:opacity-50"
               />
-              <label htmlFor="llmEnhancement" className="text-sm font-medium">
+              <label htmlFor="llmEnhancement" className={`text-sm font-medium ${!isFeatureEnabled('llm.enhancer.enabled') ? 'text-muted-foreground' : ''}`}>
                 Enable LLM Enhancement
+                {!isFeatureEnabled('llm.enhancer.enabled') && (
+                  <span className="text-xs text-muted-foreground ml-2">(Premium feature)</span>
+                )}
               </label>
             </div>
 
@@ -530,10 +648,14 @@ const VideoUploadForm = () => {
                 id="translation"
                 type="checkbox"
                 {...register('translation')}
-                className="rounded border-input"
+                disabled={!isFeatureEnabled('llm.translator.enabled')}
+                className="rounded border-input disabled:opacity-50"
               />
-              <label htmlFor="translation" className="text-sm font-medium">
+              <label htmlFor="translation" className={`text-sm font-medium ${!isFeatureEnabled('llm.translator.enabled') ? 'text-muted-foreground' : ''}`}>
                 Enable Translation
+                {!isFeatureEnabled('llm.translator.enabled') && (
+                  <span className="text-xs text-muted-foreground ml-2">(Premium feature)</span>
+                )}
               </label>
             </div>
 

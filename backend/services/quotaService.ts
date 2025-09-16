@@ -14,6 +14,33 @@ export interface UserQuotaInfo {
   remainingAudios: number;
 }
 
+export interface UserTierFeatures {
+  tier: UserTier;
+  features: {
+    audio?: {
+      separation?: {
+        enabled: boolean;
+      };
+    };
+    asr?: {
+      backends: string[];
+      whisper_models: string[];
+    };
+    llm?: {
+      backends: string[];
+      models: string[];
+      enhancer: {
+        enabled: boolean;
+      };
+      translator: {
+        enabled: boolean;
+        target_languages?: string[];
+      };
+    };
+    // Extend for other features as needed
+  };
+}
+
 export class QuotaService {
   /**
    * Get user's current quota information
@@ -307,5 +334,81 @@ export class QuotaService {
       maxDurationPerAudio: quota.maxDurationPerAudio,
       customModel: quota.customModel,
     };
+  }
+
+  /**
+   * Get user's tier features configuration
+   */
+  static async getUserTierFeatures(userId: string): Promise<UserTierFeatures | null> {
+    const userQuota = await prisma.userQuota.findUnique({
+      where: { userId },
+    });
+
+    if (!userQuota) {
+      return null;
+    }
+
+    const quota = await prisma.quota.findUnique({
+      where: { tier: userQuota.tier },
+    });
+
+    if (!quota) {
+      throw new Error(`Quota definition not found for tier: ${userQuota.tier}`);
+    }
+
+    // Extract the nested features object from tierFeatures
+    const tierFeaturesData = (quota.tierFeatures as any) || {};
+    const features = tierFeaturesData.features || {};
+
+    return {
+      tier: userQuota.tier,
+      features,
+    };
+  }
+
+  /**
+   * Validate if a specific feature is allowed for the user's tier
+   */
+  static async validateFeatureAccess(
+    userId: string,
+    featurePath: string,
+    value: any
+  ): Promise<{ valid: boolean; reason?: string }> {
+    try {
+      const tierFeatures = await this.getUserTierFeatures(userId);
+      if (!tierFeatures) {
+        return { valid: false, reason: 'User tier features not found' };
+      }
+
+      const features = tierFeatures.features;
+
+      // Parse feature path (e.g., "audio.separation.enabled")
+      const pathParts = featurePath.split('.');
+      let current: any = features;
+
+      for (const part of pathParts) {
+        if (current && typeof current === 'object' && part in current) {
+          current = current[part];
+        } else {
+          return { valid: false, reason: `Feature '${featurePath}' not available for your tier` };
+        }
+      }
+
+      // Check if the value is allowed
+      if (Array.isArray(current)) {
+        if (!current.includes(value)) {
+          return { valid: false, reason: `'${value}' is not available for your tier` };
+        }
+      } else if (typeof current === 'boolean') {
+        if (current !== value) {
+          return { valid: false, reason: `Feature '${featurePath}' is not enabled for your tier` };
+        }
+      }
+
+      return { valid: true };
+    } catch (error) {
+      console.error('Error in validateFeatureAccess:', error);
+      return { valid: false, reason: 'Error validating feature access' };
+    }
   }
 }

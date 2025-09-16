@@ -45,8 +45,7 @@ class VideoProcessor:
         """Main processing pipeline"""
         video_id = request.video_id
         config = request.config
-        logger.debug(f"AIConfig: {config}")
-        logger.info(f"Subtitles mode: {config.subtitles.mode}")
+        # logger.info(f"AIConfig: {dict(config)}")
 
         
 

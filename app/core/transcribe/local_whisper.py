@@ -1,8 +1,12 @@
-from faster_whisper import WhisperModel
 from pathlib import Path
 from typing import Dict, Any, List
 from models import ProcessingConfig
+from core.utils import logger
 
+try:
+    from faster_whisper import WhisperModel
+except Exception as e:
+    logger.error(f"Failed to import faster-whisper: {e}")
 
 
 def transcribe_with_local_whisper( audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:

@@ -18,7 +18,7 @@ def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig) -> D
     with open(audio_path, "rb") as f:
         # Attempt to use verbose_json to get segments when supported
         transcript = client.audio.transcriptions.create(
-            model=config.asr.groq_model or "whisper-large-v3",
+            model=config.asr.groq_model or "whisper-large-v3-turbo",
             file=f,
             response_format="verbose_json",
             temperature=0.1,
