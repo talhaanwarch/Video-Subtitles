@@ -37,7 +37,7 @@ The tier-based quota system has been fully implemented with atomic operations to
 - [x] Minimal waste: Only S3 download occurs before validation
 
 #### Endpoints
-- [x] GET `/api/quota/usage-limits`: Returns tier, limits, usage for frontend dashboard
+- [x] GET `/api/auth/quota`: Returns tier, limits, usage for frontend dashboard
 - [x] Status polling: `/api/video/status/:id` shows quota errors via errorMessage
 - [x] Future: POST `/api/user/upgrade-tier` (payment integration)
 
@@ -50,7 +50,7 @@ The tier-based quota system has been fully implemented with atomic operations to
 
 ### ✅ Frontend Implementation (React)
 - [x] **Client-side validation** (`VideoUploadForm.tsx`): HTML5 video/audio element loads metadata, checks duration < quota limit
-- [x] **Quota display** (`AnalyticsSummary.tsx`): Fetches `/api/quota/usage-limits`, shows remaining videos, max duration, tier
+- [x] **Quota display** (`AnalyticsSummary.tsx`): Fetches `/api/auth/quota`, shows remaining videos, max duration, tier
 - [x] **Pricing page** (`LandingPage.tsx`): Free tier active, others "Coming Soon" with limits
 - [x] **Upload blocking**: Disable submit if duration error or remainingVideos === 0
 - [x] **Error display**: Status polling shows quota failure messages with upgrade prompt

@@ -9,7 +9,7 @@ import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigIn
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
-import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from "../utils/configValidation.js";
+import { sanitizeConfig, ConfigValidationError } from "../utils/configValidation.js";
 import { VideoStatus } from "@prisma/client";
 import { QuotaService } from "../services/quotaService.js";
 
@@ -29,16 +29,6 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
     let finalConfig: ProcessingConfig;
     try {
       finalConfig = sanitizeConfig(config || {});
-    } catch (error) {
-      if (error instanceof ConfigValidationError) {
-        return res.status(400).json({ message: error.message });
-      }
-      throw error;
-    }
-
-    // Validate config against user's tier restrictions
-    try {
-      await validateConfigAgainstTier(finalConfig, authReq.user.id);
     } catch (error) {
       if (error instanceof ConfigValidationError) {
         return res.status(400).json({ message: error.message });

@@ -3,6 +3,7 @@ import { authMiddleware } from "../middleware/auth.js";
 import { LoginRequest, RegisterRequest, AuthResponse, AuthRequest } from "../types/auth.js";
 import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
+import { QuotaService } from "../services/quotaService.js";
 
 const router = Router();
 
@@ -164,5 +165,36 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
     });
   });
 
+router.get('/quota', authMiddleware, async (req: Request, res: Response) => {
+    try {
+      const { user } = req as AuthRequest;
+      const quotaInfo = await QuotaService.getUserQuota(user.id);
+
+      if (!quotaInfo) {
+        return res.status(404).json({ error: 'User quota not found' });
+      }
+
+      const response = {
+        tier: quotaInfo.tier,
+        limits: {
+          maxVideosPerMonth: quotaInfo.maxVideosPerMonth,
+          maxDurationPerVideo: quotaInfo.maxDurationPerVideo,
+          maxAudiosPerMonth: quotaInfo.maxAudiosPerMonth,
+          maxDurationPerAudio: quotaInfo.maxDurationPerAudio,
+          customModel: quotaInfo.customModel,
+        },
+        usage: {
+          monthlyVideosUsed: quotaInfo.monthlyVideosUsed,
+          monthlyAudiosUsed: quotaInfo.monthlyAudiosUsed,
+          remainingVideos: quotaInfo.remainingVideos,
+          remainingAudios: quotaInfo.remainingAudios,
+        }
+      };
+      res.json(response);
+    } catch (error) {
+      console.error('Error fetching user quota:', error);
+      res.status(500).json({ error: 'Failed to fetch quota information' });
+    }
+  });
 
 export default router;
