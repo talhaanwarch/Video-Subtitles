@@ -17,6 +17,7 @@ export interface ProcessingConfig {
   llm?: {
     backend?: 'groq' | 'openai' | 'openrouter';
     model?: string;
+    context?: string;  // User-provided context for summarization
     enhancer?: {
       enabled?: boolean;
     };
@@ -38,6 +39,14 @@ export interface ProcessingConfig {
     openrouter_api_key?: string;
   };
   [key: string]: any;
+}
+
+// Internal-only config passed from backend to Python, augmented with server-derived metadata
+export interface ProcessingConfigInternal extends ProcessingConfig {
+  media?: {
+    mime_type?: string;
+    is_audio_upload?: boolean;
+  };
 }
 
 

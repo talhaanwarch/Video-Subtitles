@@ -1,22 +1,24 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { randomUUID } from "crypto";
 import { AuthRequest } from "../types/auth.js";
+import type { MulterFilesMap } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
-import { artifactUpload } from "../middleware/upload.js";
-import { UploadVideoRequest, VideoResponse, ProcessingConfig,  } from "../types/video.js";
+import { artifactUpload, getMaxBytesForMime } from "../middleware/upload.js";
+import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal  } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
-import { sanitizeConfig, ConfigValidationError } from "../utils/configValidation.js";
+import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from "../utils/configValidation.js";
 import { VideoStatus } from "@prisma/client";
+import { QuotaService } from "../services/quotaService.js";
 
 
 const router = Router();
 const storageService = new StorageService();
-
-// Upload video
-router.post("/upload", authMiddleware, artifactUpload.single("video"), async (req: Request, res: Response, next: NextFunction) => {
+  
+// Upload media (video or audio)
+router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", maxCount: 1 }, { name: "audio", maxCount: 1 }]), async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     const { title, description, config }: UploadVideoRequest = req.body;
@@ -34,14 +36,47 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       throw error;
     }
 
-    if (!authReq.file) {
-      return res.status(400).json({ message: "Video file is required" });
+    // Validate config against user's tier restrictions
+    try {
+      await validateConfigAgainstTier(finalConfig, authReq.user.id);
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
     }
+
+    // Resolve uploaded file (support either field name) with proper typing
+    const filesRaw = authReq.files;
+    let filesMap: MulterFilesMap | undefined = undefined;
+    if (filesRaw && !Array.isArray(filesRaw)) {
+      filesMap = filesRaw as MulterFilesMap;
+    }
+    const file: Express.Multer.File | undefined = filesMap?.video?.[0] || filesMap?.audio?.[0];
+    if (!file) {
+      return res.status(400).json({ message: "Media file is required (video or audio)" });
+    }
+    const uploadedFile: Express.Multer.File = file;
 
     const videoId = randomUUID();
     
-    // Build S3 key (upload happens asynchronously)
-    const filePath = storageService.buildVideoPath(authReq.user.id, videoId, authReq.file.originalname);
+    // Determine storage path based on MIME type
+    const isAudio = uploadedFile.mimetype.startsWith('audio/');
+    const filePath = isAudio
+      ? storageService.buildAudioPath(authReq.user.id, videoId, uploadedFile.originalname)
+      : storageService.buildVideoPath(authReq.user.id, videoId, uploadedFile.originalname);
+
+    // Enforce size limits using centralized helper
+    const maxBytes = getMaxBytesForMime(uploadedFile.mimetype);
+    if (uploadedFile.size > maxBytes) {
+      return res.status(400).json({ message: `File too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` });
+    }
+
+    // Get user tier for auditing (quota will be checked atomically later)
+    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
+    if (!quotaInfo) {
+      return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
 
     let duration = 0;
 
@@ -51,14 +86,15 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
         id: videoId,
         title,
         description: description || null,
-        fileName: authReq.file.originalname,
-        fileSize: authReq.file.size,
-        mimeType: authReq.file.mimetype,
+        fileName: uploadedFile.originalname,
+        fileSize: uploadedFile.size,
+        mimeType: uploadedFile.mimetype,
         duration,
         s3Key: filePath, // Store S3 key only
         userId: authReq.user.id,
         status: VideoStatus.UPLOADING,
         processingConfig: finalConfig,
+        tierAtUpload: quotaInfo.tier, // For auditing
       },
       include: {
         user: {
@@ -70,20 +106,52 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       }
     });
 
-    console.log(`[Upload] Video ${videoId} created; initial status: ${video.status}.`);
+    console.log(`[Upload] Media ${videoId} created; initial status: ${video.status}.`);
 
     // Perform upload and then start processing in background
+    const isAudioUpload = isAudio;
     async function uploadAndProcess() {
       try {
+        // Step 1: Check and increment quota BEFORE uploading to S3
+        const quotaResult = await QuotaService.tryIncrementQuota(
+          authReq.user.id,
+          isAudioUpload ? 'audio' : 'video'
+        );
+
+        if (!quotaResult.success) {
+          // Quota limit reached - mark video as failed without uploading
+          const quotaType = isAudioUpload ? 'audio' : 'video';
+          await prisma.video.update({
+            where: { id: videoId },
+            data: {
+              status: VideoStatus.FAILED,
+              errorMessage: quotaResult.reason || 'Quota limit exceeded',
+              currentStep: `Monthly ${quotaType} quota exceeded`,
+              updatedAt: new Date()
+            }
+          });
+          console.log(`[Quota] Blocked upload for user ${authReq.user.id}, ${quotaType} ${videoId}: ${quotaResult.reason}`);
+          throw new Error(quotaResult.reason || 'Quota limit exceeded');
+        }
+
+        const remainingQuota = isAudioUpload
+          ? (quotaInfo ? quotaInfo.maxAudiosPerMonth - quotaInfo.monthlyAudiosUsed : 'unknown')
+          : (quotaInfo ? quotaInfo.maxVideosPerMonth - quotaInfo.monthlyVideosUsed : 'unknown');
+        const quotaType = isAudioUpload ? 'audio' : 'video';
+        console.log(`[Quota] Successfully incremented ${quotaType} quota for user ${authReq.user.id}, ${quotaType} ${videoId} (remaining: ${remainingQuota})`);
+    
+        // Step 2: Upload to S3 (quota already consumed)
         const uploadStart = Date.now();
-        const fileBytes = authReq.file!.size;
-        console.log(`[Upload] Starting S3 upload for video ${videoId} -> ${filePath} (${fileBytes} bytes)`);
-        await storageService.uploadFile(authReq.file!, filePath);
+        const fileBytes = uploadedFile.size;
+        console.log(`[Upload] Starting S3 upload for media ${videoId} -> ${filePath} (${fileBytes} bytes)`);
+        await storageService.uploadFile(uploadedFile, filePath);
         const uploadMs = Date.now() - uploadStart;
         const uploadSec = uploadMs / 1000;
         const mb = fileBytes / (1024 * 1024);
         const mbps = uploadSec > 0 ? (mb / uploadSec) : 0;
-        console.log(`[Upload] Completed S3 upload for video ${videoId} in ${uploadMs} ms (${uploadSec.toFixed(2)} s) at ${mbps.toFixed(2)} MB/s`);
+        console.log(`[Upload] Completed S3 upload for media ${videoId} in ${uploadMs} ms (${uploadSec.toFixed(2)} s) at ${mbps.toFixed(2)} MB/s`);
+
+        // Step 3: Mark as uploaded
         await prisma.video.update({
           where: { id: videoId },
           data: {
@@ -92,22 +160,45 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
             updatedAt: new Date()
           }
         });
-        console.log(`[Upload] Marked video ${videoId} as UPLOADED`);
-        await videoProcessor.startProcessing(videoId, finalConfig);
+        console.log(`[Upload] Marked media ${videoId} as UPLOADED`);
+        
+        // Step 4: Start processing
+        const cfgWithMime: ProcessingConfigInternal = {
+          ...finalConfig,
+          media: {
+            mime_type: uploadedFile.mimetype,
+            is_audio_upload: isAudio
+          }
+        } as ProcessingConfigInternal;
+        await videoProcessor.startProcessing(videoId, cfgWithMime);
+        
       } catch (error) {
-        console.error('Upload or processing failed:', error);
+        console.error('Processing failed:', error);
+
+        // Refund quota since it was deducted before upload/processing
+        const refundResult = isAudioUpload
+          ? await QuotaService.refundAudioQuota(authReq.user.id)
+          : await QuotaService.refundVideoQuota(authReq.user.id);
+
+        const quotaType = isAudioUpload ? 'audio' : 'video';
+        if (refundResult.success) {
+          console.log(`[Quota] Refunded ${quotaType} quota for failed upload/processing of ${quotaType} ${videoId} for user ${authReq.user.id}`);
+        } else {
+          console.warn(`[Quota] Refund failed for ${quotaType} ${videoId}: ${refundResult.reason}`);
+        }
+        
         try {
           await prisma.video.update({
             where: { id: videoId },
             data: {
               status: VideoStatus.FAILED,
-              errorMessage: error instanceof Error ? error.message : 'Unknown upload error',
-              currentStep: 'Upload failed',
+              errorMessage: error instanceof Error ? error.message : 'Unknown error',
+              currentStep: 'Upload or processing failed',
               updatedAt: new Date()
             }
           });
         } catch (updateError) {
-          console.error('Failed to update video status after upload error:', updateError);
+          console.error('Failed to update video status after error:', updateError);
         }
       }
     }
@@ -129,7 +220,7 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
       progress: video.progress,
       currentStep: video.currentStep,
       createdAt: video.createdAt,
-      user: video.user,
+      user: (video as any).user,
     };
 
     res.status(201).json(response);
@@ -139,25 +230,82 @@ router.post("/upload", authMiddleware, artifactUpload.single("video"), async (re
 });
 
 // Update video duration (called by Python processor)
+// Validates against user quota and refunds count if duration exceeds limit
 router.patch('/:id/duration', async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { duration } = req.body;
-    
+
     if (!id) {
       return res.status(400).json({ message: "Video ID is required" });
     }
-    
+
     if (typeof duration !== 'number' || duration < 0) {
       return res.status(400).json({ message: "Invalid duration value" });
     }
-    
-    const video = await prisma.video.update({
+
+    // Get video with user info for quota check
+    const video = await prisma.video.findUnique({
       where: { id },
-      data: { duration, updatedAt: new Date() }
+      include: { user: true }
     });
-    
-    res.json({ duration: video.duration });
+
+    if (!video) {
+      return res.status(404).json({ message: "Video not found" });
+    }
+
+    // Determine if this is an audio upload based on MIME type
+    const isAudioUpload = video.mimeType.startsWith('audio/');
+
+    // Validate duration quota using service (modular, handles errors)
+    const durationValidation = await QuotaService.validateDuration(
+      video.userId,
+      duration,
+      isAudioUpload ? 'audio' : 'video'
+    );
+
+    if (!durationValidation.valid) {
+      // Refund the count quota (consumed early during upload)
+      const refundResult = isAudioUpload
+        ? await QuotaService.refundAudioQuota(video.userId)
+        : await QuotaService.refundVideoQuota(video.userId);
+
+      const mediaType = isAudioUpload ? 'audio' : 'video';
+      if (refundResult.success) {
+        console.log(`[Quota] Duration exceeded for ${mediaType} ${id}, refunded quota slot for user ${video.userId}`);
+      } else {
+        console.warn(`[Quota] Duration exceeded for ${mediaType} ${id}, refund failed: ${refundResult.reason}`);
+      }
+
+      // Mark video as failed with user-friendly quota message
+      await prisma.video.update({
+        where: { id },
+        data: {
+          status: VideoStatus.FAILED,
+          errorMessage: durationValidation.reason || null,
+          currentStep: 'Duration quota exceeded',
+          duration, // Still save for analytics
+          updatedAt: new Date()
+        }
+      });
+
+      console.log(`[Quota] Video ${id} failed: duration ${duration}s exceeds limit for user ${video.userId}`);
+      return res.status(400).json({ message: durationValidation.reason });
+    }
+
+    // Duration valid - update video record
+    const updatedVideo = await prisma.video.update({
+      where: { id },
+      data: {
+        duration,
+        currentStep: 'Duration validated, starting transcription',
+        updatedAt: new Date()
+      }
+    });
+
+    console.log(`[Duration] Validated and updated video ${id}: ${duration} seconds (user: ${video.userId})`);
+    res.json({ duration: updatedVideo.duration });
+
   } catch (error) {
     console.error('Duration update error:', error);
     res.status(500).json({ error: 'Failed to update video duration' });
@@ -191,7 +339,7 @@ router.get("/status/:videoId", authMiddleware, async (req: Request, res: Respons
       progress: video.progress,
       currentStep: video.currentStep,
       errorMessage: video.errorMessage,
-      artifacts: artifacts.map((artifact: any) => ({
+      artifacts: artifacts.map((artifact) => ({
         id: artifact.id,
         type: artifact.type,
         fileSize: artifact.fileSize,
@@ -267,7 +415,7 @@ router.get("/artifacts", authMiddleware, async (req: Request, res: Response) => 
     const totalPages = Math.ceil(totalCount / limit);
 
     res.json({
-      videos: videos.map((video: any) => ({
+      videos: videos.map((video) => ({
         id: video.id,
         title: video.title,
         artifacts: video.artifacts.map((artifact: any) => ({

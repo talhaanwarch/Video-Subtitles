@@ -37,6 +37,14 @@ export class StorageService {
     }
 
     /**
+     * Build path for audio uploads
+     */
+    buildAudioPath(userId: string, videoId: string, originalFilename: string): string {
+        const fileExtension = originalFilename.split(".").pop();
+        return `audios/${userId}/${videoId}.${fileExtension}`;
+    }
+
+    /**
      * Build path for artifact uploads
      */
     buildArtifactPath(userId: string, videoId: string, artifactType: ArtifactType): string {

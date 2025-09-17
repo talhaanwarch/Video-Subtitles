@@ -13,10 +13,11 @@ model User {
   name      String?
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
-  
+
   // Relations
-  videos    Video[]
-  
+  videos     Video[]
+  userQuota  UserQuota?
+
   @@map("users")
 }
 
@@ -29,23 +30,24 @@ model Video {
   fileSize        Int         @map("file_size")
   mimeType        String      @map("mime_type")
   duration        Int         @default(0)
-  
+
   // S3 storage - no more Supabase fields
   s3Key           String      @map("s3_key")
-  
+
   status          VideoStatus @default(UPLOADING)
   progress        Int         @default(0)
   currentStep     String?     @map("current_step")
   errorMessage    String?     @map("error_message")
   processingConfig Json?      @map("processing_config")
+  tierAtUpload    UserTier?   @map("tier_at_upload") // For auditing
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
-  
+
   // Relations
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   artifacts       Artifact[]
   aiContent       VideoAiContent?
-  
+
   @@map("videos")
 }
 
@@ -96,12 +98,50 @@ enum ArtifactType {
 
   SUBTITLES_SRT
   SUBTITLES_JSON
-  
+
   SUBTITLES_SRT_ENHANCED
   SUBTITLES_JSON_ENHANCED
   SUBTITLES_SRT_TRANSLATED
   SUBTITLES_JSON_TRANSLATED
-  
+
   FINAL_VIDEO
   SUBTITLES_SUMMARY
+}
+
+enum UserTier {
+  FREE
+  STANDARD
+  PREMIUM
+  ENTERPRISE
+}
+
+model Quota {
+  id                    String   @id @default(uuid())
+  tier                  UserTier @unique
+  maxVideosPerMonth     Int      @map("max_videos_per_month")
+  maxDurationPerVideo   Int      @map("max_duration_per_video") // in seconds
+  maxAudiosPerMonth     Int      @default(0) @map("max_audios_per_month")
+  maxDurationPerAudio   Int      @default(0) @map("max_duration_per_audio") // in seconds
+  customModel           Boolean  @default(false) @map("custom_model")
+  tierFeatures          Json?    @map("tier_features") // JSON field for feature allowances
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("quotas")
+}
+
+model UserQuota {
+  id                String   @id @default(uuid())
+  userId            String   @unique @map("user_id")
+  tier              UserTier @default(FREE)
+  monthlyVideosUsed Int      @default(0) @map("monthly_videos_used")
+  monthlyAudiosUsed Int      @default(0) @map("monthly_audios_used")
+  lastReset         DateTime @default(now()) @map("last_reset")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_quotas")
 }

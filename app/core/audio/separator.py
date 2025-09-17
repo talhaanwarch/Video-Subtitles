@@ -14,9 +14,11 @@ import subprocess
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 
-
-
-from audio_separator.separator import Separator
+from core.utils import logger
+try:
+    from audio_separator.separator import Separator
+except Exception as e:
+    logger.error(f"Failed to import audio-separator: {e}")
 
 from core.utils import logger
 from core.utils import check_gpu_availability

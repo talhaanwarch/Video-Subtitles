@@ -20,7 +20,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         throw new Error("Invalid or expired token");
     }
 
-   // create user in dabatabse
+   // create user in database
    let dbUser = await prisma.user.findUnique({where:{id:supabaseUser.id}});
 
    if (!dbUser){
@@ -29,6 +29,16 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         email: supabaseUser.email || '',
         name: supabaseUser?.user_metadata?.name,
     }})
+
+    // Create UserQuota record for new user with FREE tier
+    await prisma.userQuota.create({
+      data: {
+        userId: dbUser.id,
+        tier: 'FREE',
+        monthlyVideosUsed: 0,
+        monthlyAudiosUsed: 0,
+      }
+    })
    }
 
    (req as AuthRequest).user = dbUser;

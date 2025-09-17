@@ -1,17 +1,26 @@
-# Video Subtitles - AI-Powered Subtitle Generation System
+# Video Subtitles - AI-Powered Subtitle Generation System [![CI](https://github.com/badges/ci.svg)](https://github.com/user/repo/actions) [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/user/repo/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-A scalable, full-stack video subtitle generation system that automatically creates, enhances, and translates subtitles using advanced AI/ML technologies. The system processes videos through multiple stages including audio extraction, vocal separation, speech-to-text conversion, LLM enhancement, translation, and final video generation with embedded subtitles.
+A scalable, full-stack video subtitle generation system that automatically creates, enhances, and translates subtitles using advanced AI/ML technologies. This monorepo includes:
+
+- **[Python AI Core](app/README.md)**: Handles media processing pipeline (transcription, enhancement, rendering).
+- **[Node.js Backend](backend/README.md)**: API server for auth, uploads, orchestration.
+- **[React Frontend](frontend/README.md)**: User interface for uploads, dashboard, analytics.
+- **Shared Docs & Tests**: Root-level utilities and E2E validation.
+
+The system processes videos through multiple stages including audio extraction, vocal separation, speech-to-text conversion, LLM enhancement, translation, and final video generation with embedded subtitles.
 
 ## ✨ Features
 
 ### Core Features
 - **Automatic Subtitle Generation**: AI-powered speech-to-text using Whisper models
+- **Audio & Video Support**: Process both video files (MP4, AVI, MOV, MKV, WebM) and audio files (MP3, WAV, M4A, FLAC, AAC)
 - **Vocal Separation**: Separate vocals from background music for better transcription accuracy
 - **LLM Enhancement**: Improve subtitle quality using AI models (OpenAI, Gemini, etc.)
-- **Multi-language Translation**: Translate subtitles to different languages
+- **Multi-language Translation**: Translate subtitles to 50+ supported languages
 - **Flexible Video Output**: Soft subtitles (embedded) or burned-in subtitles
 - **Real-time Progress Tracking**: Monitor processing status in real-time
 - **Multiple AI Backends**: Support for local Whisper, OpenAI, and other models
+- **Context-Aware Summarization**: Provide additional context for more accurate AI processing
 
 ### Advanced Features
 - **User Authentication**: Secure user management with Supabase Auth
@@ -26,59 +35,51 @@ A scalable, full-stack video subtitle generation system that automatically creat
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
 │   Frontend      │    │  Node.js        │    │  Python AI      │
-│   (Future)      │◄──►│  TypeScript     │◄──►│  FastAPI Core   │
+│   (React)       │◄──►│  TypeScript     │◄──►│  FastAPI Core   │
 └─────────────────┘    │  Backend        │    └─────────────────┘
-                       │                 │              │
-                       │  - Auth         │              │
-                       │  - File Upload  │              │
-                       │  - Progress API │              │
-                       │  - Database     │              │
-                       └─────────┬───────┘              │
-                                 │                      │
-                       ┌─────────▼───────┐              │
-                       │   Supabase      │              │
-                       │  - Auth         │              │
-                       │  - PostgreSQL   │              │
-                       └─────────────────┘              │
-                                                        │
-                       ┌─────────────────┐              │
-                       │   AWS S3        │              │
-                       │  - File Storage │              │
-                       │  - Signed URLs  │              │
-                       └─────────────────┘              │
-                                                        │
-                       ┌─────────────────────────────────▼─┐
-                       │    AI Processing Pipeline         │
-                       │  1. Download & Extract Audio      │
-                       │  2. Vocal Separation (Optional)   │
-                       │  3. Generate Subtitles (Whisper)  │
-                       │  4. Enhance with LLM (Optional)   │
-                       │  5. Translate (Optional)          │
-                       │  6. Create Final Video            │
-                       │  7. Upload Artifacts & Cleanup    │
-                       └───────────────────────────────────┘
+                        │                 │              │
+                        │  - Auth         │              │
+                        │  - File Upload  │              │
+                        │  - Progress API │              │
+                        │  - Database     │              │
+                        └─────────┬───────┘              │
+                                  │                      │
+                        ┌─────────▼───────┐              │
+                        │   Supabase      │              │
+                        │  - Auth         │              │
+                        │  - PostgreSQL   │              │
+                        └─────────────────┘              │
+                                                         │
+                        ┌─────────────────┐              │
+                        │   AWS S3        │              │
+                        │  - File Storage │              │
+                        │  - Signed URLs  │              │
+                        └─────────────────┘              │
+                                                         │
+                        ┌─────────────────────────────────▼─┐
+                        │    AI Processing Pipeline         │
+                        │  1. Download & Extract Audio      │
+                        │  2. Vocal Separation (Optional)   │
+                        │  3. Generate Subtitles (Whisper)  │
+                        │  4. Enhance with LLM (Optional)   │
+                        │  5. Translate (Optional)          │
+                        │  6. Create Final Video            │
+                        │  7. Upload Artifacts & Cleanup    │
+                        └───────────────────────────────────┘
 ```
 
-## 🛠️ Technology Stack
+## 🛠️ Technologies Used
 
-### Backend (Node.js/TypeScript)
-- **Framework**: Express.js with TypeScript
-- **Database**: PostgreSQL with Prisma ORM
-- **Authentication**: Supabase Auth
-- **Storage**: AWS S3 with signed URLs
-- **File Processing**: Multer for uploads
-- **Validation**: Zod for request validation
-
-### AI Core (Python/FastAPI)
-- **Framework**: FastAPI
-- **Speech-to-Text**: Faster-Whisper, OpenAI Whisper
-- **Audio Processing**: FFmpeg, PyAV
-- **Vocal Separation**: audio-separator
-- **LLM Integration**: OpenAI, Anthropic, Gemini APIs
-- **Video Processing**: FFmpeg integration
+| Component       | Technologies                                                                 |
+|-----------------|------------------------------------------------------------------------------|
+| **Frontend**    | React 18, TypeScript, Vite, Tailwind CSS, shadcn/ui, Zustand, React Query    |
+| **Backend**     | Node.js 18, Express.js, TypeScript, Prisma ORM, Supabase Auth, AWS S3 SDK    |
+| **AI Core**     | Python 3.9+, FastAPI, Uvicorn, Faster-Whisper, OpenAI API, FFmpeg, audio-separator |
+| **Database**    | PostgreSQL (Supabase)                                                        |
+| **Storage**     | AWS S3 (with signed URLs)                                                    |
+| **Dev Tools**   | ESLint, Prettier, Jest, pytest, Postman, Docker (optional)                   |
 
 ## 📋 Prerequisites
-
 - Node.js 18+
 - Python 3.9+
 - FFmpeg installed
@@ -86,80 +87,345 @@ A scalable, full-stack video subtitle generation system that automatically creat
 - AWS S3 account
 - GPU support recommended for faster processing
 
+## 📁 Supported File Formats
+
+### Video Files
+- MP4 (.mp4)
+- AVI (.avi)
+- MOV (.mov)
+- MKV (.mkv)
+- WebM (.webm)
+
+### Audio Files
+- MP3 (.mp3)
+- WAV (.wav)
+- M4A (.m4a)
+- FLAC (.flac)
+- AAC (.aac)
+
+**Maximum file size**: 100MB
+
+## 🌍 Supported Languages
+
+The system supports 50+ languages for both input (transcription) and output (translation):
+
+### Major Languages
+- English, Spanish, French, German, Italian, Portuguese
+- Russian, Arabic, Urdu, Hindi, Chinese, Japanese, Korean
+- Turkish, Vietnamese, Hebrew, Persian, Ukrainian
+
+### Full Language List
+Afrikaans, Arabic, Armenian, Azerbaijani, Belarusian, Bosnian, Bulgarian, Catalan, Chinese, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, Galician, German, Greek, Hebrew, Hindi, Hungarian, Icelandic, Indonesian, Italian, Japanese, Kannada, Kazakh, Korean, Latvian, Lithuanian, Macedonian, Malay, Marathi, Maori, Nepali, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swahili, Swedish, Tagalog, Tamil, Thai, Turkish, Ukrainian, Urdu, Vietnamese, Welsh
+
+All languages use ISO 639-1 codes internally for API communication.
+
 ## 🚀 Quick Start
 
-### 1. Clone the Repository
-```bash
-git clone <repository-url>
-cd Video-Subtitles
-```
+### Full Stack Setup Script (Recommended)
+Create a `start-stack.sh` script in root for one-command setup (assumes Docker installed for Python/Node):
 
-### 2. Setup Node.js Backend
 ```bash
+#!/bin/bash
+# start-stack.sh - Full stack bootstrap
+
+echo "Starting Video Subtitles Full Stack..."
+
+# Start Supabase (local) if needed: docker run -d --name supabase ...
+# Or use cloud Supabase
+
+# Backend
 cd backend
 npm install
+npx prisma db push
+npm run dev &
+BACKEND_PID=$!
 
-# Configure environment variables
-cp .env.example .env
-# Edit .env with your Supabase and AWS S3 credentials
-
-# Setup database
-npm run db:generate
-npm run db:push
-
-# Start backend server
-npm run dev
-```
-
-### 3. Setup Python AI Core
-```bash
-cd app
+# Python Core
+cd ../app
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
+source venv/bin/activate
 pip install -r requirements.txt
+python main.py &
+PYTHON_PID=$!
 
-# Configure environment variables
-cp .env.example .env
-# Edit .env with your API keys
+# Frontend
+cd ../frontend
+npm install
+npm run dev &
+FRONTEND_PID=$!
 
-# Start AI core
-python main.py
+echo "Stack running:"
+echo "- Backend: http://localhost:4000 (PID: $BACKEND_PID)"
+echo "- Python Core: http://localhost:8000 (PID: $PYTHON_PID)"
+echo "- Frontend: http://localhost:5173 (PID: $FRONTEND_PID)"
+
+# Wait for Ctrl+C
+wait
 ```
 
-### 4. Verify Setup
-- Node.js backend: http://localhost:4000/health
-- Python AI core: http://localhost:8000/health
+Make executable: `chmod +x start-stack.sh`, run `./start-stack.sh`.
+
+For Docker Compose (advanced): See `docker-compose.yml` (create if needed) with services for backend, app, postgres.
+
+### Manual Step-by-Step
+1. **Clone the Repository**:
+   ```bash
+   git clone <repository-url>
+   cd Video-Subtitles
+   ```
+
+2. **Setup Node.js Backend** [See Backend README](backend/README.md):
+   ```bash
+   cd backend
+   npm install
+   
+   # Configure environment variables
+   cp .env.example .env
+   # Edit .env with your Supabase and AWS S3 credentials
+   
+   # Setup database
+   npm run db:generate
+   npm run db:push
+   
+   # Start backend server
+   npm run dev
+   ```
+   Backend: `http://localhost:4000`
+
+3. **Setup Python AI Core** [See Python AI Core README](app/README.md):
+   ```bash
+   cd app
+   python -m venv venv
+   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   
+   # Install dependencies
+   pip install -r requirements.txt
+   
+   # Configure environment variables
+   cp .env.example .env
+   # Edit .env with your API keys
+   
+   # Start AI core
+   python main.py
+   ```
+   Core: `http://localhost:8000`
+
+4. **Setup Frontend** [See Frontend README](frontend/README.md):
+   ```bash
+   cd frontend
+   npm install
+   # .env: VITE_API_URL=http://localhost:4000
+   npm run dev
+   ```
+   Frontend: `http://localhost:5173`
+
+5. **Verify Setup**:
+   - Backend: `curl http://localhost:4000/health`
+   - Python Core: `curl http://localhost:8000/health`
+   - Frontend: Open browser to `http://localhost:5173`, register/login, upload video.
+
+## 🛠️ Development Workflow
+
+Components interact as follows:
+
+1. **User Interaction**: Frontend (React) handles UI; calls backend APIs for auth/upload.
+2. **Auth Flow**: Frontend → Backend (/auth/login) → Supabase Auth → JWT token stored in localStorage.
+3. **Upload & Process**:
+   - Frontend → Backend (/video/upload, multipart file + config) → S3 upload → Backend → Python Core (/process/video with S3 URL + config).
+4. **Processing Pipeline**: Python Core downloads from S3, processes (audio extract → transcribe → enhance → render), callbacks to Backend (/callback/progress, /callback/upload-artifact) → DB update.
+5. **Status & Artifacts**: Frontend polls Backend (/video/status/:id) → Returns progress + signed S3 URLs for downloads.
+6. **Analytics**: Backend queries DB (/analytics/summary) → Aggregates user data.
+
+Data Flow: User Input (Frontend) → API Requests (Backend) → Processing (Python + S3/DB) → Results (Signed URLs to Frontend).
+
+For dev: Run all services concurrently; use Postman for API testing, pytest for E2E.
+
+## 🏃 Running the Full Stack
+
+### Local Development
+- **Ports**:
+  - Backend API: 4000
+  - Python AI Core: 8000
+  - Frontend: 5173 (Vite dev server)
+  - Supabase (local Docker): 5432 (DB), 8001 (API) – or use cloud.
+- **Commands**: As in Quick Start. Use terminals or the script.
+- **Hot Reload**: Enabled in dev for all (nodemon, uvicorn reload, Vite).
+- **Database**: Supabase cloud (recommended) or local Docker: `docker run -d -p 5432:5432 supabase/postgres`.
+- **Testing End-to-End**: Upload video via frontend/dashboard; monitor console logs for processing.
+
+### Production
+- Deploy Backend to Heroku/Render (with DB add-on).
+- Python Core to AWS EC2/GPU instance or Railway.
+- Frontend to Vercel/Netlify.
+- Use env vars for URLs (e.g., VITE_API_URL=prod-api.com).
+- Monitoring: Add logging (Winston), health checks.
 
 ## 📁 Project Structure
 
+Full monorepo structure:
+
 ```
 Video-Subtitles/
-├── backend/                    # Node.js TypeScript backend
-│   ├── config/                # Configuration files
-│   ├── lib/                   # Database and utilities
-│   ├── middleware/            # Auth and upload middleware
-│   ├── routes/                # API endpoints
-│   ├── services/              # Business logic
-│   ├── types/                 # TypeScript definitions
-│   ├── prisma/               # Database schema
-│   └── server.ts             # Main server file
-├── app/                       # Python AI core
-│   ├── core/                 # Core processing modules
-│   │   ├── audio/           # Audio extraction and separation
-│   │   ├── subtitles/       # Subtitle generation
-│   │   ├── llm/            # LLM enhancement and translation
-│   │   └── renderer/       # Video rendering
-│   ├── main.py             # FastAPI application
-│   ├── models.py           # Pydantic models
-│   ├── video_processor.py  # Main processing pipeline
-│   ├── callback.py         # Progress callbacks
-│   └── artifacts.py        # Artifact management
-└── docs/                      # Documentation
+├── README.md                    # This file
+├── LICENSE
+├── .gitignore
+├── CHANGELOG.md                # Release notes
+├── FEATURES.md                 # High-level features
+├── Subtitles.postman_collection.json  # API testing
+├── docs/                       # Additional docs
+│   ├── asr-integration-specs.md
+│   ├── context-feature-example.md
+│   ├── fastapi-blocking-issues.md
+│   ├── font-installation-guide.md
+│   ├── frontend.md
+│   ├── phase1_instructions.md
+│   ├── phase1_tutorial.md
+│   ├── s3doc.md
+│   └── video-duration-ai-metadata-task.md
+├── app/                        # Python AI Core [See app/README.md]
+│   ├── .env.example
+│   ├── artifacts.py
+│   ├── callback.py
+│   ├── main.py
+│   ├── models.py
+│   ├── requirements.txt
+│   ├── video_processor.py
+│   └── core/
+│       ├── __init__.py
+│       ├── audio/
+│       │   ├── extract.py
+│       │   └── separator.py
+│       ├── llm/
+│       │   ├── __init__.py
+│       │   ├── base.py
+│       │   ├── enhance.py
+│       │   ├── translate.py
+│       │   └── utils.py
+│       ├── renderer/
+│       │   ├── __init__.py
+│       │   ├── burn.py
+│       │   ├── main.py
+│       │   ├── soft.py
+│       │   └── utils.py
+│       │   └── fonts/
+│       │       ├── __init__.py
+│       │       ├── config.py
+│       │       └── validator.py
+│       ├── transcribe/
+│       │   ├── __init__.py
+│       │   ├── assemblyai.py
+│       │   ├── groq_whisper.py
+│       │   ├── local_whisper.py
+│       │   ├── main.py
+│       │   └── utils.py
+│       └── utils/
+│           ├── __init__.py
+│           ├── check_audio_source.py
+│           ├── check_gpu_availability.py
+│           ├── clean_files.py
+│           ├── cmd.py
+│           ├── download_file.py
+│           ├── download_video.py
+│           ├── lang.py
+│           ├── logger.py
+│           ├── progress_tracker.py
+│           └── video_info.py
+├── backend/                    # Node.js Backend [See backend/README.md]
+│   ├── .env.example
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── server.ts
+│   ├── tsconfig.json
+│   ├── config/
+│   │   ├── env.ts
+│   │   └── supabase.ts
+│   ├── lib/
+│   │   └── prisma.ts
+│   ├── middleware/
+│   │   ├── auth.ts
+│   │   └── upload.ts
+│   ├── prisma/
+│   │   └── schema.prisma
+│   ├── routes/
+│   │   ├── analytics.ts
+│   │   ├── auth.ts
+│   │   ├── callback.ts
+│   │   └── video.ts
+│   ├── services/
+│   │   ├── artifactService.ts
+│   │   ├── s3Service.ts
+│   │   ├── storage.ts
+│   │   └── videoProcessor.ts
+│   ├── types/
+│   │   ├── auth.ts
+│   │   ├── prisma.ts
+│   │   └── video.ts
+│   └── utils/
+│       └── configValidation.ts
+├── frontend/                   # React Frontend [See frontend/README.md]
+│   ├── .gitignore
+│   ├── eslint.config.js
+│   ├── index.html
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── postcss.config.js
+│   ├── README.md
+│   ├── tailwind.config.js
+│   ├── tsconfig.app.json
+│   ├── tsconfig.json
+│   ├── tsconfig.node.json
+│   ├── vite.config.ts
+│   ├── public/
+│   │   └── vite.svg
+│   └── src/
+│       ├── App.css
+│       ├── App.tsx
+│       ├── index.css
+│       ├── main.tsx
+│       ├── vite-env.d.ts
+│       ├── assets/
+│       │   └── react.svg
+│       ├── components/
+│       │   ├── ProtectedRoute.tsx
+│       │   └── dashboard/
+│       │       ├── AnalyticsSummary.tsx
+│       │       ├── ProcessingHistory.tsx
+│       │       ├── VideoItem.tsx
+│       │       └── VideoUploadForm.tsx
+│       │   └── ui/
+│       │       └── button.tsx
+│       ├── lib/
+│       │   ├── api.ts
+│       │   ├── queryClient.ts
+│       │   └── utils.ts
+│       ├── pages/
+│       │   ├── DashboardPage.tsx
+│       │   ├── LandingPage.tsx
+│       │   ├── LoginPage.tsx
+│       │   └── RegisterPage.tsx
+│       └── store/
+│           └── auth.ts
+├── tests/                      # E2E and integration tests
+│   ├── __init__.py
+│   ├── .env.example
+│   ├── config.py
+│   ├── minimal_test.md
+│   ├── README.md
+│   ├── requirements.txt
+│   └── test_e2e_workflow.py
+├── mock/                       # Mock server for frontend testing
+│   ├── API_SPECIFICATION.md
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── README.md
+│   └── server.js
+├── .claude/                    # AI assistant files (gitignored)
+└── .github/                    # CI/CD workflows
 ```
 
 ## 🔌 API Endpoints
+
+See [Backend README](backend/README.md) for comprehensive documentation, including cURL examples, schemas, and Postman collection.
 
 ### Authentication
 - `POST /api/auth/register` - Register new user
@@ -170,7 +436,7 @@ Video-Subtitles/
 ### Video Processing
 - `POST /api/video/upload` - Upload video for processing (multipart: `video`, `title`, `config`)
 - `PATCH /api/video/:id/duration` - Update video duration (internal callback used by AI core)
-- `GET /api/video/status/:videoId` - Check processing status
+- `GET /api/video/status/:videoId` - Check processing status (includes artifacts list)
 - `GET /api/video/list` - List user's videos
 - `GET /api/video/artifacts?page=1&limit=10` - Paginated videos with artifacts
 - `GET /api/video/:id/url` - Get signed URL for video access
@@ -270,6 +536,11 @@ TEMP_DIR=/tmp/subtitle_processing
 PYTHON_ENV=development
 ```
 
+### Frontend (.env)
+```env
+VITE_API_URL=http://localhost:4000
+```
+
 ## 📈 Processing Pipeline
 
 1. **Video Upload**: User uploads video through REST API
@@ -285,10 +556,16 @@ PYTHON_ENV=development
 ## 🤝 Contributing
 
 1. Fork the repository
-2. Create a feature branch
+2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
 3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
+4. Add tests if applicable (`npm test` for backend/frontend, `pytest` for Python)
+5. Ensure the code follows style guidelines (ESLint, black)
+6. Submit a pull request
+
+See component READMEs for specific guidelines:
+- [Backend Contributing](backend/README.md#contributing)
+- [Python Core Contributing](app/README.md#contributing)
+- [Frontend Contributing](frontend/README.md#contributing)
 
 ## 📄 License
 
@@ -308,7 +585,7 @@ For support and questions:
 - Create an issue in the repository
 - Check the documentation in the `docs/` folder
 - Review the API collection in Postman
+- Join discussions in GitHub Discussions
 
 ---
-
 *Built with ❤️ using Node.js, Python, and modern AI technologies*

@@ -53,11 +53,21 @@ router.post("/register", async (req: Request, res: Response) => {
     // SQLite: Throws immediately on duplicate, PostgreSQL: Allows explicit duplicate handling
     let newUser;
     try {
-        newUser = await prisma.user.create({data:{
-            id: data.user.id,
-            email: data.user.email!,
-            name: data.user?.user_metadata.name,
-        }});
+        newUser = await prisma.user.create({
+            data:{
+                id: data.user.id,
+                email: data.user.email!,
+                name: data.user?.user_metadata.name,
+                userQuota: {
+                    create: {
+                        tier: 'FREE', // Default to FREE tier
+                    }
+                }
+            },
+            include: {
+                userQuota: true,
+            }
+        });
     } catch (error) {
         console.error('Database error creating user:', error);
         // If database user creation fails but Supabase succeeded,
@@ -68,6 +78,7 @@ router.post("/register", async (req: Request, res: Response) => {
     // Handle response based on whether session was created (email confirmation)
     if (data.session) {
         // Email confirmation disabled - user can login immediately
+        console.log('Registration successful - no email confirmation required');
         const response:AuthResponse = {
             user: newUser,
             accessToken: data.session.access_token,
@@ -76,7 +87,8 @@ router.post("/register", async (req: Request, res: Response) => {
         return res.status(201).json({ response });
     } else {
         // Email confirmation enabled - user must verify email first
-        return res.status(201).json({ 
+        console.log('Registration successful - email confirmation required');
+        return res.status(201).json({
             message: "User created successfully. Please check your email to verify your account.",
             user: {
                 id: newUser.id,
@@ -151,5 +163,6 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
       }
     });
   });
+
 
 export default router;

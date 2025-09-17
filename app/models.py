@@ -19,7 +19,7 @@ class ASRBackend(str, Enum):
 class ASRConfig(BaseModel):
     backend: Optional[ASRBackend] = ASRBackend.LOCAL_WHISPER
     whisper_model: Optional[str] = 'large-v3'
-    groq_model: Optional[str] = 'whisper-large-v3'
+    groq_model: Optional[str] = 'whisper-large-v3-turbo'
 
 class EnhancerConfig(BaseModel):
     enabled: Optional[bool] = False
@@ -34,6 +34,7 @@ class LLMConfig(BaseModel):
     model: Optional[str] = 'google/gemini-2.0-flash-001'
     enhancer: Optional[EnhancerConfig] = EnhancerConfig()
     translator: Optional[TranslatorConfig] = TranslatorConfig()
+    context: Optional[str] = None  # User-provided context for summarization only (not used in enhancement/translation)
 
 class SubtitlesConfig(BaseModel):
     enabled: Optional[bool] = True
@@ -55,6 +56,8 @@ class ProcessingConfig(BaseModel):
     llm: Optional[LLMConfig] = LLMConfig()
     subtitles: Optional[SubtitlesConfig] = SubtitlesConfig()
     api: Optional[APIConfig] = APIConfig()
+    # Media metadata passed from backend
+    media: Optional[dict] = None
 
 class ProcessVideoRequest(BaseModel):
     video_id: str
