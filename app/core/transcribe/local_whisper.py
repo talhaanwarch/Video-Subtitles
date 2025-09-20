@@ -12,10 +12,9 @@ except Exception as e:
 def transcribe_with_local_whisper( audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
     """Your existing transcription function"""
     model_name = config.asr.whisper_model or "large-v3"
-    language = config.video.input_language 
-    print(f"Transcribing with local whisper model: {model_name} and language: {language}")
+    language = config.video.input_language or None
     model = WhisperModel(model_name, device="auto", compute_type="float16")
-
+    logger.info(f"language local whisper {language}")
     segments_iter, info = model.transcribe(
     audio_path,
     language=language if language else None,

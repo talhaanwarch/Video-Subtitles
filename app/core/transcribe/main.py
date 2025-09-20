@@ -10,15 +10,17 @@ from core.utils import logger
 
 async def generate_subtitles(audio_path: Path, work_dir: Path, config: ProcessingConfig) -> Dict[str, Any]:
     """Generate subtitles using your existing transcription function"""
-    logger.info(f"Generating subtitles with backend: {config.asr.backend}")
-    if config.asr.backend == 'local_whisper':
+    # Normalize backend to string value (handle Enum or str)
+    backend = getattr(config.asr.backend, 'value', config.asr.backend)
+    logger.info(f"Generating subtitles with backend: {backend}")
+    if backend == 'local_whisper':
         subtitles_data = transcribe_with_local_whisper(str(audio_path), config)
-    elif config.asr.backend == 'groq_whisper':
+    elif backend == 'groq_whisper':
         subtitles_data = transcribe_with_groq_whisper(str(audio_path), config)
-    elif config.asr.backend == 'assemblyai':
+    elif backend == 'assemblyai':
         subtitles_data = transcribe_with_assemblyai(str(audio_path), config)
     else:
-        raise ValueError(f"Unsupported backend: {config.asr.backend}")
+        raise ValueError(f"Unsupported backend: {backend}")
 
     json_path, srt_path = await save_subtitles(
                 subtitles_data, work_dir
