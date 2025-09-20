@@ -23,5 +23,6 @@ RUN mkdir -p /tmp/subtitle_processing
 # Expose port
 EXPOSE 8000
 
-# Run the application
-CMD ["python", "main.py"]
+# Run the RunPod handler
+#CMD ["python", "main.py"] # for direct run
+CMD ["python", "-u", "handler.py"] # for runpod
