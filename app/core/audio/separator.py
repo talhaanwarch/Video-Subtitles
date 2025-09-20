@@ -134,7 +134,7 @@ class AudioSeparator:
             
             # Remove None values
             separator_params = {k: v for k, v in separator_params.items() if v is not None}
-            
+            separator_params['model_file_dir'] = '../../model_weights'
             self.separator = Separator(**separator_params)
             
             # Load the model

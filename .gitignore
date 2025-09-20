@@ -8,6 +8,7 @@ __pycache__/
 
 # Distribution / packaging
 node_modules/
+model_weights/
 .vite
 tmp/
 .Python
