@@ -1,124 +1,118 @@
 
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Dict, Any, List, Optional
 from pathlib import Path
-
 from dotenv import load_dotenv
 
 load_dotenv()
 
-
-
 from core.utils import logger
-from core.llm.base import process_batched_with_llm
+from core.llm.base import process_segments_with_summary, create_transcript_summary
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
 
-
-def get_param_or_config(args_value, config_obj, config_attr, default_value, param_type=int):
-    """Get parameter value preferring args over config, with fallback to default."""
-    if args_value is not None:
-        return param_type(args_value)
-    return param_type(getattr(config_obj, config_attr, default_value))
-
-
-
-
-SYSTEM_PROMPT = (
-    "You will receive a JSON array of segments with fields: start, end, text. "
-    "Your task is to improve the transcript by considering the full context across all segments.\n\n"
-    "ENHANCEMENT GUIDELINES:\n"
-    "1. CONTEXT AWARENESS: Read through all segments first to understand the overall topic, speaker style, and content flow before making changes\n"
-    "2. CONSISTENCY: Maintain consistent terminology, names, and technical terms throughout the entire transcript\n"
-    "3. COHERENCE: Ensure sentences flow naturally across segment boundaries, fixing awkward breaks while preserving timing\n"
-    "4. ACCURACY: Fix spelling, grammar, punctuation, and obvious ASR errors (like 'hear' vs 'here', number recognition)\n"
-    "5. FORMATTING: Apply proper capitalization, punctuation, and sentence structure\n"
-    "6. PRESERVATION: Keep the same number of segments with identical timing boundaries (start/end values)\n"
-    "7. MEANING: Never change the speaker's intended meaning or add information not present in the audio\n"
-    "8. CONFIDENCE: Only fix wrong word transcriptions when you're highly confident based on context - when in doubt, preserve the original\n\n"
-    "SPECIFIC IMPROVEMENTS:\n"
-    "- Fix common ASR mistakes: 'their/there/they're', 'to/too/two', 'your/you're', etc.\n"
-    "- Correct homophones based on context (e.g., 'right' vs 'write', 'no' vs 'know')\n"
-    "- Fix obviously wrong word transcriptions when you're fully confident based on context\n"
-    "- Replace nonsensical words or phrases with contextually appropriate alternatives\n"
-    "- Correct misheard technical terms, proper nouns, and domain-specific vocabulary\n"
-    "- Fix grammatically impossible constructions (e.g., 'I are going' → 'I am going')\n"
-    "- Resolve ambiguous transcriptions using surrounding context for clarity\n"
-    "- Fix run-on sentences or fragment sentences appropriately\n"
-    "- Ensure proper names and technical terms are spelled consistently\n"
-    "- Add appropriate punctuation for clarity\n"
-    "- Maintain speaker's natural speech patterns and style\n\n"
-    "URDU SCRIPT CORRECTIONS:\n"
-    "- Fix obvious Urdu script errors and character mistakes\n"
-    "- Correct common Urdu phrases that were mistranscribed:\n"
-    "  • 'فگر مک کرنا' → 'فکر مت کرنا' (don't worry)\n"
-    "  • 'ليکن' → 'لیکن' (but - correct ya character)\n"
-    "  • 'هے' → 'ہے' (is - correct heh character)\n"
-    "- Fix incorrect Arabic ya (ي) with correct Urdu ya (ی)\n"
-    "- Fix incorrect Arabic heh (ه) with correct Urdu heh (ہ)\n"
-    "- Ensure proper Urdu diacritics and character forms\n"
-    "- Maintain consistency in Urdu script throughout\n"
-    "- Fix grammatically incorrect Urdu constructions\n\n"
-    "Return a JSON object with a single key 'segments' mapping to the improved array. "
-    "Do not include any prose, explanation, or markdown—return JSON only.\n\n"
-    "Example input:\n"
-    "[\n"
-    '  {"start": 0.0, "end": 1.2, "text": "hello everbody welcome 2 the show"},\n'
-    '  {"start": 1.2, "end": 2.6, "text": "im your host john and today"},\n'
-    '  {"start": 2.6, "end": 4.0, "text": "where talking about machine learning"},\n'
-    '  {"start": 4.0, "end": 5.5, "text": "its a facinating feel that has many applications"}\n'
-    "]\n\n"
-    "Example output:\n"
-    "{\n"
-    '  "segments": [\n'
-    '    {"start": 0.0, "end": 1.2, "text": "Hello everybody, welcome to the show."},\n'
-    '    {"start": 1.2, "end": 2.6, "text": "I\'m your host John, and today"},\n'
-    '    {"start": 2.6, "end": 4.0, "text": "we\'re talking about machine learning."},\n'
-    '    {"start": 4.0, "end": 5.5, "text": "It\'s a fascinating field that has many applications."}\n'
-    "  ]\n"
-    "}"
-)
-
-
-
-
-def enhance_batched_with_llm(
-    segments: List[Dict[str, Any]],
-    config: ProcessingConfig,
-    *, # keyword-only parameters
-    batch_token_limit: int = 1000,
-    workers: int = 4,
-    summary_max_tokens: int = 512,
-    pre_generated_summary: Optional[str] = None,
-) -> List[Dict[str, Any]]:
-    """Enhance long transcripts by delegating to the shared batched processor."""
-    def _build_system_prompt(_summary: Optional[str]) -> str:
-        # Summary is provided separately as a system message by the processor.
-        return SYSTEM_PROMPT
-
-    # Use unified llm defaults when values are not explicitly provided
-    effective_batch = get_param_or_config(batch_token_limit, config.llm, "batch_token_limit", 1000)
-    effective_workers = get_param_or_config(workers, config.llm, "workers", 4)
-    effective_summary = get_param_or_config(summary_max_tokens, config.llm, "summary_max_tokens", 512)
-    effective_temp = float(getattr(config.llm, "temperature", 0.2))
-    logger.info(f"Enhancing with effective batch token limit: {effective_batch}, workers: {effective_workers}, summary max tokens: {effective_summary}, temperature: {effective_temp}")
-    return process_batched_with_llm(
-        segments,
-        config,
-        build_system_prompt=_build_system_prompt,
-        batch_token_limit=effective_batch,
-        workers=effective_workers,
-        summary_max_tokens=effective_summary,
-        temperature=effective_temp,
-        pre_generated_summary=pre_generated_summary,
+def get_enhanced_system_prompt() -> str:
+    """Generate system prompt for transcript enhancement with summary context."""
+    return (
+        "You are enhancing a transcript by fixing errors and improving readability. "
+        "Use the provided context summary to maintain consistency across the transcript.\n\n"
+        
+        "ENHANCEMENT TASKS:\n"
+        "1. Fix ASR (Automatic Speech Recognition) errors and typos\n"
+        "2. Correct grammar, punctuation, and capitalization\n"
+        "3. Resolve homophones using context (their/there, to/too, etc.)\n"
+        "4. Fix technical terms and proper nouns based on the summary context\n"
+        "5. Ensure consistency with names, terminology from the summary\n"
+        "6. Make minor improvements for natural flow and readability\n\n"
+        
+        "CRITICAL RULES:\n"
+        "- NEVER alter timestamps (start/end values) - they must remain identical\n"
+        "- NEVER change the speaker's intended meaning\n"
+        "- NEVER add information not present in the original\n"
+        "- Use the context summary to resolve ambiguous terms consistently\n"
+        "- Only make changes you're confident about based on context\n"
+        "- Preserve the speaker's natural style and tone\n\n"
+        
+        "SPECIFIC IMPROVEMENTS:\n"
+        "- Common ASR errors: 'their/there/they're', 'to/too/two', 'your/you're'\n"
+        "- Homophones: 'right/write', 'no/know', 'here/hear'\n"
+        "- Technical terms: Use summary context for proper spelling\n"
+        "- Proper nouns: Ensure consistent spelling throughout\n"
+        "- Grammar: Fix obvious errors like 'I are' → 'I am'\n"
+        "- Punctuation: Add appropriate punctuation for clarity\n\n"
+        
+        "MULTILINGUAL SUPPORT:\n"
+        "For Urdu text:\n"
+        "- Fix character errors: Arabic ya (ي) → Urdu ya (ی)\n"
+        "- Fix character errors: Arabic heh (ه) → Urdu heh (ہ)\n"
+        "- Common fixes: 'فگر مک کرنا' → 'فکر مت کرنا'\n"
+        "- Common fixes: 'ليکن' → 'لیکن', 'هے' → 'ہے'\n"
+        "- Maintain proper Urdu grammar and diacritics\n\n"
+        
+        "OUTPUT FORMAT:\n"
+        "Return a JSON object with 'segments' key containing the enhanced array.\n"
+        "Each segment must have: start, end, text fields.\n"
+        "Do not include explanations or markdown - JSON only.\n\n"
+        
+        "Example:\n"
+        "Input: [{\"start\": 0.0, \"end\": 2.0, \"text\": \"hello everbody its grate to be hear\"}]\n"
+        "Output: {\"segments\": [{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hello everybody, it's great to be here.\"}]}"
     )
 
-def enhance_with_llm(segments: List[Dict[str, Any]], config: ProcessingConfig, pre_generated_summary: Optional[str] = None) -> List[Dict[str, Any]]:
-    """For backward compatibility with old code."""
-    return enhance_batched_with_llm(segments, config, pre_generated_summary=pre_generated_summary)
 
 
-async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: ProcessingConfig, summary: Optional[str] = None) -> Path:
+
+def enhance_with_llm(
+    segments: List[Dict[str, Any]], 
+    config: ProcessingConfig, 
+    summary: Optional[str] = None
+) -> List[Dict[str, Any]]:
+    """
+    Enhance transcript segments using LLM with summary context.
+    
+    Args:
+        segments: List of transcript segments to enhance
+        config: Processing configuration
+        summary: Pre-generated summary for context (if None, will generate one)
+    
+    Returns:
+        Enhanced segments with preserved timestamps
+    """
+    if not segments:
+        return []
+    
+    logger.info(f"Starting enhancement of {len(segments)} segments")
+    
+    # Generate summary if not provided
+    if summary is None:
+        logger.info("Generating summary for enhancement context")
+        summary = create_transcript_summary(segments, config)
+    else:
+        logger.info("Using provided summary for enhancement context")
+    
+    # Use the new simplified processing function
+    system_prompt = get_enhanced_system_prompt()
+    enhanced_segments = process_segments_with_summary(
+        segments=segments,
+        config=config,
+        system_prompt=system_prompt,
+        summary=summary
+    )
+    
+    logger.info(f"Enhancement completed for {len(enhanced_segments)} segments")
+    return enhanced_segments
+
+
+# Backward compatibility alias
+enhance_batched_with_llm = enhance_with_llm
+
+
+async def enhance_subtitles_from_json(
+    json_path: Path, 
+    work_dir: Path, 
+    config: ProcessingConfig, 
+    summary: Optional[str] = None
+) -> Path:
     """
     Enhance subtitles from JSON file and save enhanced version.
     
@@ -131,15 +125,19 @@ async def enhance_subtitles_from_json(json_path: Path, work_dir: Path, config: P
     Returns:
         Path to enhanced JSON file
     """
+    logger.info(f"Enhancing subtitles from {json_path}")
+    
     # Read segments from JSON file
     segments = read_json(str(json_path))
+    logger.info(f"Loaded {len(segments)} segments from JSON")
     
     # Enhance segments using LLM with optional pre-generated summary
-    enhanced_segments = enhance_with_llm(segments, config, pre_generated_summary=summary)
+    enhanced_segments = enhance_with_llm(segments, config, summary=summary)
     
     # Save enhanced segments to new JSON file
     enhanced_json_path = work_dir / "subtitles_enhanced.json"
     write_json(str(enhanced_json_path), enhanced_segments)
     
+    logger.info(f"Enhanced subtitles saved to {enhanced_json_path}")
     return enhanced_json_path
 

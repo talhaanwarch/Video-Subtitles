@@ -1,261 +1,268 @@
-import os
-import sys
-import json
-from typing import Callable, Dict, Any, List, Optional, Tuple
-from concurrent.futures import ThreadPoolExecutor, as_completed
-import time
-import tiktoken
+from openai import OpenAI
+from typing import Dict, Any, List, Optional
+from concurrent.futures import ThreadPoolExecutor
+import time, json, tiktoken
 from models import ProcessingConfig
-
-from dotenv import load_dotenv
-
-load_dotenv()
-
-
 
 from core.llm.utils import resolve_llm_credentials
 from core.utils import logger
 
-
+from dotenv import load_dotenv
+load_dotenv()
 
 
 def _num_tokens_from_string(string: str) -> int:
+    """Estimate token count for a string."""
     encoding = tiktoken.get_encoding("cl100k_base")
     return len(encoding.encode(string))
 
 
-def split_segments_by_token_limit(
-    segments: List[Dict[str, Any]], max_tokens: int
-) -> List[Tuple[int, int, List[Dict[str, Any]]]]:
-    """Split into batches on segment boundaries. Returns list of (start_idx, end_idx_exclusive, batch)."""
-    batches: List[Tuple[int, int, List[Dict[str, Any]]]] = []
-    current: List[Dict[str, Any]] = []
-    current_tokens = 0
-    batch_start_idx = 0
-    for idx, seg in enumerate(segments):
-        seg_tokens = _num_tokens_from_string(str(seg.get("text", ""))) + 2
-        if not current:
-            current = [seg]
-            current_tokens = seg_tokens
-            batch_start_idx = idx
-            continue
-        if current_tokens + seg_tokens > max_tokens:
-            batches.append((batch_start_idx, idx, current))
-            current = [seg]
-            current_tokens = seg_tokens
-            batch_start_idx = idx
-        else:
-            current.append(seg)
-            current_tokens += seg_tokens
-    if current:
-        batches.append((batch_start_idx, batch_start_idx + len(current), current))
-    return batches
-
-
-def summarize_transcript(
-    segments: List[Dict[str, Any]], config: ProcessingConfig, max_summary_tokens: int
-) -> str:
-    from openai import OpenAI
-
+def create_transcript_summary(segments: List[Dict[str, Any]], config: ProcessingConfig) -> str:
+    """
+    Generate a comprehensive summary of the entire transcript without batching.
+    This summary will be used to provide context for enhancement and translation.
+    """
+    if not segments:
+        return ""
+    
     api_key, base_url = resolve_llm_credentials(config)
     if not api_key:
+        logger.warning("No API key available for summary generation")
         return ""
+    
     client = OpenAI(base_url=base_url, api_key=api_key)
-
-    system = (
-        "You will receive a transcript as JSON segments. Summarize the entire transcript succinctly. "
-        "Focus on: key topics, terminology, proper nouns, speaker names, acronyms, numbers, and style preferences. "
-        "Keep it factual. Do NOT invent details. Keep under the requested token budget. Return plain text only."
-        "Transcript can be in any language. Summarize it in the same language as the transcript."
+    
+    # Create full transcript text for summary
+    full_text = " ".join(seg.get("text", "") for seg in segments)
+    
+    system_prompt = (
+        "You are creating a comprehensive summary of a transcript for context in subsequent processing. "
+        "Your summary will be used to help maintain consistency during enhancement and translation tasks. "
+        "\n\nFocus on:\n"
+        "- Main topics and themes discussed\n"
+        "- Key terminology, technical terms, and domain-specific language\n"
+        "- Proper nouns (names, places, organizations, products)\n"
+        "- Speaker style and tone (formal/informal, academic/casual)\n"
+        "- Important numbers, dates, or statistics mentioned\n"
+        "- Context clues that would help with ambiguous words or phrases\n"
+        "- Overall subject matter and purpose of the content\n"
+        "\nKeep the summary factual and comprehensive but concise. "
+        "Do not add information not present in the transcript. "
+        "Write in the same language as the transcript."
     )
-
+    
     try:
-        logger.info("Summarizing transcript started…")
-        start = time.time()
+        logger.info("Generating transcript summary...")
+        start_time = time.time()
+        
         completion = client.chat.completions.create(
             model=config.llm.model,
             messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": json.dumps(segments, ensure_ascii=False)},
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": f"Transcript to summarize:\n\n{full_text}"}
             ],
-            temperature=max(0.0, min(0.5, float(getattr(config.llm, "temperature", 0.2)))),
-            max_tokens=max(128, int(max_summary_tokens)),
+            temperature=0.3,
+            max_tokens=1000  # Allow more tokens for comprehensive summary
         )
-        end = time.time()
-        logger.info(f"Summarizing transcript completed in {end - start:.2f} seconds.")
-        if getattr(completion, "choices", None):
-            summary = completion.choices[0].message.content or ""
-            return summary
-    except Exception as e:  # pragma: no cover - network errors
-        raise Exception(f"Failed to summarize transcript {e}. Fix the issue first.")
-
-
-def _call_llm_on_batch(
-    batch_segments: List[Dict[str, Any]],
-    config: ProcessingConfig,
-    system_prompt: str,
-    temperature: float,
-    context_summary: Optional[str] = None,
-) -> List[Dict[str, Any]]:
-    from openai import OpenAI
-
-    api_key, base_url = resolve_llm_credentials(config)
-    if not api_key:
-        logger.warning(
-            f"LLM backend '{getattr(config.llm, 'backend', 'groq')}' selected but API key is missing. Skipping."
-        )
-        return batch_segments
-
-    client = OpenAI(base_url=base_url, api_key=api_key)
-
-    messages = [
-        {"role": "system", "content": system_prompt},
-    ]
-    if context_summary:
-        messages.append(
-            {
-                "role": "system",
-                "content": "GLOBAL CONTEXT SUMMARY (for consistency across batches, do not add new info):\n"
-                + context_summary,
-            }
-        )
-    messages.append({"role": "user", "content": json.dumps(batch_segments, ensure_ascii=False)})
-
-    request_kwargs = {
-        "model": config.llm.model,
-        "messages": messages,
-        "temperature": float(temperature),
-    }
-
-    completion = client.chat.completions.create(
-        **request_kwargs,
-        response_format={"type": "json_object"},
-    )
-
-
-    if not getattr(completion, "choices", None):
-        raise RuntimeError("LLM completion returned no choices")
-
-    content = completion.choices[0].message.content
-    
-    try:
-        data = json.loads(content)
-    except Exception as e:
-        logger.error(f"JSON parsing failed: {e}")
-        logger.error(f"Content that failed to parse: {repr(content)}")
         
+        end_time = time.time()
+        logger.info(f"Summary generation completed in {end_time - start_time:.2f} seconds")
+        
+        if completion.choices:
+            summary = completion.choices[0].message.content or ""
+            logger.info(f"Generated summary ({len(summary)} characters)")
+            return summary
+        else:
+            logger.warning("No summary generated from LLM response")
+            return ""
+            
+    except Exception as e:
+        logger.error(f"Failed to generate transcript summary: {e}")
+        return ""
 
-    if isinstance(data, dict) and "segments" in data:
-        return data["segments"]
-    if isinstance(data, list):
-        return data
 
-
-def process_batched_with_llm(
-    segments: List[Dict[str, Any]],
-    config: ProcessingConfig,
-    build_system_prompt: Callable[[Optional[str]], str],
-    *,
-    batch_token_limit: Optional[int] = None,
-    workers: Optional[int] = None,
-    summary_max_tokens: Optional[int] = None,
-    temperature: Optional[float] = None,
-    pre_generated_summary: Optional[str] = None,
-) -> List[Dict[str, Any]]:
-    """Generic batched LLM processing for transcripts.
-
-    - Splits on segment boundaries using token estimates
-    - Generates a global summary once and attaches it to each batch
-    - Processes batches in parallel (threads)
-    - Strictly preserves original start/end timestamps and ordering
+def split_segments_by_token_limit(
+    segments: List[Dict[str, Any]], max_tokens: int
+) -> List[List[Dict[str, Any]]]:
+    """
+    Split segments into batches on segment boundaries based on token count.
+    Returns list of segment batches (not tuples with indices).
     """
     if not segments:
         return []
+    
+    batches = []
+    current_batch = []
+    current_tokens = 0
+    
+    for segment in segments:
+        segment_text = segment.get("text", "")
+        segment_tokens = _num_tokens_from_string(segment_text) + 10  # Buffer for JSON structure
+        
+        # If this is the first segment in the batch, always add it
+        if not current_batch:
+            current_batch = [segment]
+            current_tokens = segment_tokens
+            continue
+            
+        # If adding this segment would exceed the limit, start a new batch
+        if current_tokens + segment_tokens > max_tokens:
+            batches.append(current_batch)
+            current_batch = [segment]
+            current_tokens = segment_tokens
+        else:
+            current_batch.append(segment)
+            current_tokens += segment_tokens
+    
+    # Add the last batch if it has content
+    if current_batch:
+        batches.append(current_batch)
+    
+    return batches
 
-    # Resolve effective settings from config when not provided
-    effective_batch_limit = int(batch_token_limit if batch_token_limit is not None else getattr(config.llm, "batch_token_limit", 1000))
-    effective_workers = int(workers if workers is not None else getattr(config.llm, "workers", 4))
-    effective_summary_tokens = int(summary_max_tokens if summary_max_tokens is not None else getattr(config.llm, "summary_max_tokens", 512))
-    effective_temperature = float(temperature if temperature is not None else getattr(config.llm, "temperature", 0.2))
 
-    logger.info(
-        f"Processor settings: batch_token_limit={effective_batch_limit}, workers={effective_workers}, summary_max_tokens={effective_summary_tokens}, temperature={effective_temperature}"
-    )
-
-    # Use pre-generated summary if provided, otherwise compute new one
-    if pre_generated_summary is not None:
-        global_summary = pre_generated_summary
-        logger.info("Using pre-generated summary for consistency across batches")
-    else:
-        global_summary = summarize_transcript(segments, config, effective_summary_tokens)
-        logger.info("Generated new summary for consistency across batches")
-
-    batches = split_segments_by_token_limit(segments, effective_batch_limit)
-    logger.info(
-        f"Processor: {len(segments)} segments split into {len(batches)} batch(es) (limit={effective_batch_limit} tokens)."
-    )
-
-    processed_batches: List[Tuple[int, int, List[Dict[str, Any]]]] = []
-
-    def _run_batch(start_idx: int, end_idx: int, batch: List[Dict[str, Any]]):
-        system_prompt = build_system_prompt(global_summary)
-        processed = _call_llm_on_batch(
-            batch,
-            config,
-            system_prompt=system_prompt,
-            temperature=effective_temperature,
-            context_summary=global_summary,
+def process_batch_with_llm(
+    batch: List[Dict[str, Any]], 
+    system_prompt: str, 
+    summary: str,
+    config: ProcessingConfig
+) -> List[Dict[str, Any]]:
+    """
+    Process a single batch of segments with LLM.
+    """
+    api_key, base_url = resolve_llm_credentials(config)
+    if not api_key:
+        logger.warning("No API key available for batch processing")
+        return batch
+    
+    client = OpenAI(base_url=base_url, api_key=api_key)
+    
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {
+            "role": "system", 
+            "content": f"CONTEXT SUMMARY (use this for consistency and understanding):\n{summary}"
+        },
+        {"role": "user", "content": json.dumps(batch, ensure_ascii=False)}
+    ]
+    
+    try:
+        completion = client.chat.completions.create(
+            model=config.llm.model,
+            messages=messages,
+            temperature=getattr(config.llm, "temperature", 0.2),
+            response_format={"type": "json_object"}
         )
-        return (start_idx, end_idx, processed)
-    if max(1, int(effective_workers)) > 1 and len(batches) > 1:
-        with ThreadPoolExecutor(max_workers=max(1, int(effective_workers))) as ex:
-            futures = [ex.submit(_run_batch, s, e, b) for (s, e, b) in batches]
-            for fut in as_completed(futures):
-                try:
-                    processed_batches.append(fut.result())
-                except Exception as e:  # pragma: no cover - network errors
-                    logger.error(f"Batch processing failed: {e}")
+        
+        if not completion.choices:
+            logger.warning("No choices returned from LLM")
+            return batch
+        
+        content = completion.choices[0].message.content
+        if not content:
+            logger.warning("Empty content from LLM")
+            return batch
+        
+        try:
+            data = json.loads(content)
+            if isinstance(data, dict) and "segments" in data:
+                return data["segments"]
+            elif isinstance(data, list):
+                return data
+            else:
+                logger.warning(f"Unexpected data format: {type(data)}")
+                return batch
+                
+        except json.JSONDecodeError as e:
+            logger.error(f"Failed to parse JSON response: {e}")
+            logger.error(f"Response content: {repr(content)}")
+            return batch
+            
+    except Exception as e:
+        logger.error(f"LLM processing failed: {e}")
+        return batch
+
+
+def process_segments_with_summary(
+    segments: List[Dict[str, Any]],
+    config: ProcessingConfig,
+    system_prompt: str,
+    summary: Optional[str] = None
+) -> List[Dict[str, Any]]:
+    """
+    Process segments using batching with summary context.
+    
+    Args:
+        segments: List of transcript segments
+        config: Processing configuration
+        system_prompt: System prompt for the LLM
+        summary: Pre-generated summary (if None, will generate one)
+    
+    Returns:
+        Processed segments with preserved timestamps
+    """
+    if not segments:
+        return []
+    
+    # Generate summary if not provided
+    if summary is None:
+        summary = create_transcript_summary(segments, config)
+    
+    # Get configuration values
+    batch_size = getattr(config.llm, "batch_token_limit", 1500)
+    max_workers = getattr(config.llm, "workers", 4)
+    
+    # Split into batches on segment boundaries
+    batches = split_segments_by_token_limit(segments, batch_size)
+    logger.info(f"Split {len(segments)} segments into {len(batches)} batches")
+    
+    if not batches:
+        return segments
+    
+    # Process batches in parallel
+    processed_segments = []
+    
+    def process_single_batch(batch_data):
+        batch_idx, batch = batch_data
+        logger.info(f"Processing batch {batch_idx + 1}/{len(batches)} ({len(batch)} segments)")
+        return process_batch_with_llm(batch, system_prompt, summary, config)
+    
+    if len(batches) > 1 and max_workers > 1:
+        # Parallel processing
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(batches))) as executor:
+            batch_data = [(i, batch) for i, batch in enumerate(batches)]
+            results = list(executor.map(process_single_batch, batch_data))
+            
+            # Combine results maintaining order
+            for result in results:
+                processed_segments.extend(result)
     else:
-        for s, e, b in batches:
-            try:
-                processed_batches.append(_run_batch(s, e, b))
-            except Exception as e:  # pragma: no cover - network errors
-                logger.error(f"Batch processing failed: {e}")
-
-    # Reassemble in correct order
-    processed_batches.sort(key=lambda x: x[0])
-
-    processed_all: List[Dict[str, Any]] = []
-    for (start_idx, end_idx, processed_batch) in processed_batches:
-        orig_batch = segments[start_idx:end_idx]
-        if len(processed_batch) != len(orig_batch):
-            logger.warning(
-                f"Processed batch size mismatch at [{start_idx}:{end_idx}]: got {len(processed_batch)} vs {len(orig_batch)}. Aligning by index."
-            )
-        count = min(len(processed_batch), len(orig_batch))
-        for i in range(count):
-            fixed = {
-                "start": orig_batch[i].get("start"),
-                "end": orig_batch[i].get("end"),
-                "text": str(processed_batch[i].get("text", orig_batch[i].get("text", ""))),
+        # Sequential processing
+        for i, batch in enumerate(batches):
+            result = process_single_batch((i, batch))
+            processed_segments.extend(result)
+    
+    # Ensure timestamps are preserved from original segments
+    final_segments = []
+    for i, processed in enumerate(processed_segments):
+        if i < len(segments):
+            # Preserve original timestamps
+            final_segment = {
+                "start": segments[i]["start"],
+                "end": segments[i]["end"],
+                "text": processed.get("text", segments[i].get("text", ""))
             }
-            processed_all.append(fixed)
-        if len(orig_batch) > count:
-            for i in range(count, len(orig_batch)):
-                processed_all.append(orig_batch[i])
-
-    if len(processed_all) != len(segments):
-        logger.warning(
-            f"Final processed segment count {len(processed_all)} differs from input {len(segments)}. Truncating/patching."
-        )
-        processed_all = processed_all[: len(segments)]
-        while len(processed_all) < len(segments):
-            processed_all.append(segments[len(processed_all)])
-
-    for i in range(len(processed_all)):
-        processed_all[i]["start"] = segments[i].get("start")
-        processed_all[i]["end"] = segments[i].get("end")
-
-    return processed_all
+            final_segments.append(final_segment)
+        else:
+            # This shouldn't happen, but handle gracefully
+            final_segments.append(processed)
+    
+    # If we have fewer processed segments than original, fill with originals
+    while len(final_segments) < len(segments):
+        idx = len(final_segments)
+        final_segments.append(segments[idx])
+    
+    logger.info(f"Processing complete: {len(final_segments)} segments processed")
+    return final_segments
 
 
