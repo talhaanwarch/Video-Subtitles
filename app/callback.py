@@ -10,6 +10,7 @@ class CallbackService:
     
     def __init__(self):
         self.node_api_url = os.getenv('NODE_API_URL', 'http://localhost:4000')
+        self.internal_api_key = os.getenv('INTERNAL_API_KEY')
     
     async def update_progress(self, video_id: str, step: str, progress: int) -> None:
         """Update processing progress via callback"""
@@ -20,9 +21,11 @@ class CallbackService:
                 progress=progress
             )
             
+            headers = {'X-Internal-API-Key': self.internal_api_key}
             response = requests.post(
                 f"{self.node_api_url}/api/callback/progress",
                 json=callback_data.dict(),
+                headers=headers,
                 timeout=10
             )
             
@@ -44,9 +47,11 @@ class CallbackService:
                 error_message=error_message
             )
             
+            headers = {'X-Internal-API-Key': self.internal_api_key}
             response = requests.post(
                 f"{self.node_api_url}/api/callback/progress",
                 json=callback_data.dict(),
+                headers=headers,
                 timeout=10
             )
             
@@ -63,9 +68,11 @@ class CallbackService:
         try:
             url = f"{self.node_api_url}/api/video/{video_id}/duration"
             
+            headers = {'X-Internal-API-Key': self.internal_api_key}
             response = requests.patch(
                 url,
                 json={"duration": duration},
+                headers=headers,
                 timeout=10
             )
             
