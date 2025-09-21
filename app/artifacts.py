@@ -11,6 +11,7 @@ class ArtifactService:
     
     def __init__(self):
         self.node_api_url = os.getenv('NODE_API_URL', 'http://localhost:4000')
+        self.internal_api_key = os.getenv('INTERNAL_API_KEY')
     
     async def upload_artifact(self, file_path: Path, video_id: str, 
                             artifact_type: ArtifactType, execution_time_minutes: float = 0.0) -> None:
@@ -27,10 +28,12 @@ class ArtifactService:
                     'execution_time_minutes': str(execution_time_minutes)
                 }
                 
+                headers = {'X-Internal-API-Key': self.internal_api_key}
                 response = requests.post(
                     f"{self.node_api_url}/api/callback/upload-artifact",
                     files=files,
                     data=data,
+                    headers=headers,
                     timeout=300  # 5 minutes for large files
                 )
                 
