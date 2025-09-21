@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from core.utils import logger
+from core.utils.logger import logger
 from core.llm.base import process_segments_with_summary, create_transcript_summary
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
@@ -62,9 +62,9 @@ def get_enhanced_system_prompt() -> str:
 
 
 
-def enhance_with_llm(
-    segments: List[Dict[str, Any]], 
-    config: ProcessingConfig, 
+async def enhance_with_llm(
+    segments: List[Dict[str, Any]],
+    config: ProcessingConfig,
     summary: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
@@ -86,13 +86,13 @@ def enhance_with_llm(
     # Generate summary if not provided
     if summary is None:
         logger.info("Generating summary for enhancement context")
-        summary = create_transcript_summary(segments, config)
+        summary = await create_transcript_summary(segments, config)
     else:
         logger.info("Using provided summary for enhancement context")
-    
+
     # Use the new simplified processing function
     system_prompt = get_enhanced_system_prompt()
-    enhanced_segments = process_segments_with_summary(
+    enhanced_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
         system_prompt=system_prompt,
@@ -132,7 +132,7 @@ async def enhance_subtitles_from_json(
     logger.info(f"Loaded {len(segments)} segments from JSON")
     
     # Enhance segments using LLM with optional pre-generated summary
-    enhanced_segments = enhance_with_llm(segments, config, summary=summary)
+    enhanced_segments = await enhance_with_llm(segments, config, summary=summary)
     
     # Save enhanced segments to new JSON file
     enhanced_json_path = work_dir / "subtitles_enhanced.json"

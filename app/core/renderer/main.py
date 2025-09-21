@@ -2,7 +2,7 @@ from pathlib import Path
 from core.renderer.soft import _add_subtitles_soft
 from core.renderer.burn import _add_subtitles_burn
 from models import ProcessingConfig
-from core.utils import logger
+from core.utils.logger import logger
 async def create_final_video(video_output_format: str, video_path: Path, srt_path: Path, 
                                 work_dir: Path, config: ProcessingConfig = None) -> Path:
     """Create final video with subtitles using your existing function"""

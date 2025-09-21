@@ -1,6 +1,6 @@
 from pathlib import Path
 import shutil
-from core.utils import logger
+from core.utils.logger import logger
 
 async def cleanup_files( work_dir: Path) -> None:
     """Clean up temporary files"""

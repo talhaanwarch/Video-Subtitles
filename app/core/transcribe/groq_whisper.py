@@ -1,32 +1,47 @@
 from typing import Dict, Any, List
 from dotenv import load_dotenv
-from openai import OpenAI
-import os,json
+from openai import AsyncOpenAI
+import os,json,httpx
+import aiofiles
 from models import ProcessingConfig
-from core.utils import logger
+from core.utils.logger import logger
 load_dotenv()
 
-def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
+async def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
     
 
     # Use the config for API key and model
     api_key = config.api.groq_api_key or os.environ.get("GROQ_API_KEY")
     if not api_key:
         raise ValueError("Groq API key is required. Set it in config or GROQ_API_KEY environment variable.")
-    
-    client = OpenAI(base_url="https://api.groq.com/openai/v1", api_key=api_key)
+
+    client = AsyncOpenAI(
+        base_url="https://api.groq.com/openai/v1",
+        api_key=api_key,
+        timeout=httpx.Timeout(60.0, connect=10.0)  # 60s total, 10s connect
+    )
     logger.info(f"language groq whisper {config.video.input_language}")
     timestamp_granularities="word"
-    with open(audio_path, "rb") as f:
-        # Attempt to use verbose_json to get segments when supported
-        transcript = client.audio.transcriptions.create(
-            model=config.asr.groq_model or "whisper-large-v3-turbo",
-            file=f,
-            response_format="verbose_json",
-            temperature=0.1,
-            language=config.video.input_language,
-            timestamp_granularities=[timestamp_granularities]
-        )
+
+    # Use async file reading to avoid blocking the event loop with proper error handling
+    try:
+        async with aiofiles.open(audio_path, "rb") as f:
+            file_content = await f.read()
+            # Attempt to use verbose_json to get segments when supported
+            transcript = await client.audio.transcriptions.create(
+                model=config.asr.groq_model or "whisper-large-v3-turbo",
+                file=("audio.wav", file_content, "audio/wav"),  # Provide filename and content
+                response_format="verbose_json",
+                temperature=0.1,
+                language=config.video.input_language,
+                timestamp_granularities=[timestamp_granularities]
+            )
+    except FileNotFoundError:
+        raise FileNotFoundError(f"Audio file not found: {audio_path}")
+    except PermissionError:
+        raise PermissionError(f"Permission denied reading audio file: {audio_path}")
+    except Exception as e:
+        raise RuntimeError(f"Failed to read audio file {audio_path}: {e}")
     
     segments: List[Dict[str, Any]] = []
     
