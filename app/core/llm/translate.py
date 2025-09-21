@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from core.utils import logger
+from core.utils.logger import logger
 from core.llm.base import process_segments_with_summary, create_transcript_summary
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
@@ -53,7 +53,7 @@ def get_translation_system_prompt(target_lang: str) -> str:
 
 
 
-def translate_with_llm(
+async def translate_with_llm(
     segments: List[Dict[str, Any]],
     target_lang: str,
     config: ProcessingConfig,
@@ -79,13 +79,13 @@ def translate_with_llm(
     # Generate summary if not provided
     if summary is None:
         logger.info("Generating summary for translation context")
-        summary = create_transcript_summary(segments, config)
+        summary = await create_transcript_summary(segments, config)
     else:
         logger.info("Using provided summary for translation context")
-    
+
     # Use the new simplified processing function
     system_prompt = get_translation_system_prompt(target_lang)
-    translated_segments = process_segments_with_summary(
+    translated_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
         system_prompt=system_prompt,
@@ -125,7 +125,7 @@ async def translate_subtitles_from_json(
     logger.info(f"Target language: {target_lang}")
     
     # Translate segments using LLM with optional pre-generated summary
-    translated_segments = translate_with_llm(segments, target_lang, config, summary=summary)
+    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary)
     
     # Save translated segments to new JSON file
     translated_json_path = work_dir / "subtitles_translated.json"

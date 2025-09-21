@@ -7,7 +7,7 @@ from core.renderer.fonts import (
     get_language_fonts,
     is_font_available
 )
-from core.utils import logger
+from core.utils.logger import logger
 import tempfile
 import os
 

@@ -1,14 +1,18 @@
 from typing import Optional, Tuple, Dict, Any, List
 import os
+import aiofiles
 import json
 import time
 import re
 from openai import OpenAI
-import requests
-from core.utils import logger
+import httpx
+from core.utils.logger import logger
 from pathlib import Path
 from models import ProcessingConfig
 from core.transcribe.utils import read_json
+from dotenv import load_dotenv
+
+load_dotenv()
 
 
 def resolve_llm_credentials(config: ProcessingConfig) -> Tuple[Optional[str], Optional[str]]:
@@ -190,7 +194,7 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str, su
         # Get backend URL from environment or use default
         node_api_url = os.environ.get('NODE_API_URL', 'http://localhost:4000')
         endpoint = f"{node_api_url}/api/video/{video_id}/ai-content"
-        
+        headers = {'X-Internal-API-Key': os.environ.get('INTERNAL_API_KEY')}
         payload = {
             'summary': summary,
             'title': title,
@@ -198,15 +202,17 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str, su
         }
         
         # Make POST request to backend
-        response = requests.post(endpoint, json=payload, timeout=30)
+        timeout = httpx.Timeout(300.0, connect=60.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            response = await client.post(endpoint, json=payload, headers=headers)
         
-        if response.status_code == 200:
-            result = response.json()
-            logger.info(f"Successfully saved AI content for video {video_id}: {result}")
-            return True
-        else:
-            logger.error(f"Failed to save AI content for video {video_id}: {response.status_code} - {response.text}")
-            return False
+            if response.status_code == 200:
+                result = response.json()
+                logger.info(f"Successfully saved AI content for video {video_id}: {result}")
+                return True
+            else:
+                logger.error(f"Failed to save AI content for video {video_id}: {response.status_code} - {response.text}")
+                return False
             
     except Exception as e:
         logger.error(f"Error saving AI content to backend: {e}")
@@ -240,13 +246,13 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         if summary and title:
             # Save summary to file (for backward compatibility)
             summary_path = work_dir / "summary.txt"
-            with open(summary_path, 'w', encoding='utf-8') as f:
-                f.write(summary)
+            async with aiofiles.open(summary_path, 'w', encoding='utf-8') as f:
+                await f.write(summary)
             
             # Save title to separate file
             title_path = work_dir / "title.txt"
-            with open(title_path, 'w', encoding='utf-8') as f:
-                f.write(title)
+            async with aiofiles.open(title_path, 'w', encoding='utf-8') as f:
+                await f.write(title)
             
             # Return summary, title, and path for later saving
             return summary, title, summary_path

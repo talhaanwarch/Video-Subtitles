@@ -1,9 +1,9 @@
 import os
-import traceback
+import aiofiles
 from pathlib import Path
 import time
 from models import ProcessVideoRequest, ArtifactType, CallbackData
-from core.utils import logger
+from core.utils.logger import logger
 from callback import CallbackService
 from artifacts import ArtifactService
 
@@ -213,8 +213,8 @@ class VideoProcessor:
             # After processing subtitles (enhance/translate), read processed SRT and save AI content
             if summary_content and title_content and processed_srt_path:
                 try:
-                    with open(processed_srt_path, 'r', encoding='utf-8') as f:
-                        subtitles_text = f.read()
+                    async with aiofiles.open(processed_srt_path, 'r', encoding='utf-8') as f:
+                        subtitles_text = await f.read()
                     await save_ai_content_to_backend(video_id, summary_content, title_content, subtitles_text)
                 except Exception as e:
                     logger.warning(f"Failed to save AI content to backend: {e}")
