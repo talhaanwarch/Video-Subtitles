@@ -2,7 +2,7 @@ import asyncio
 import os
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, BackgroundTasks, HTTPException, Header, Depends
+from fastapi import FastAPI, BackgroundTasks
 from dotenv import load_dotenv
 
 from models import ProcessVideoRequest
@@ -13,24 +13,6 @@ from artifacts import ArtifactService
 
 # Load environment variables
 load_dotenv()
-
-# Internal API Key validation dependency
-async def validate_internal_api_key(x_internal_api_key: str = Header(..., alias="X-Internal-API-Key")):
-    """Validate internal API key for Node.js to Python communication"""
-    expected_key = os.getenv('INTERNAL_API_KEY')
-    if not expected_key:
-        raise HTTPException(
-            status_code=500,
-            detail="Internal API key not configured on Python service"
-        )
-
-    if x_internal_api_key != expected_key:
-        raise HTTPException(
-            status_code=403,
-            detail="Invalid internal API key"
-        )
-
-    return x_internal_api_key
 
 # Global services
 callback_service = CallbackService()
@@ -81,11 +63,7 @@ async def health_check():
     }
 
 @app.post("/process/video")
-async def process_video(
-    request: ProcessVideoRequest,
-    background_tasks: BackgroundTasks,
-    _: str = Depends(validate_internal_api_key)
-):
+async def process_video(request: ProcessVideoRequest, background_tasks: BackgroundTasks):
     """Start video processing in a bounded worker thread to keep the event loop responsive"""
     logger.info(f"Received processing request for video: {request.video_id}")
 

@@ -2,13 +2,12 @@ import { Router, Request, Response } from 'express';
 import { videoProcessor } from '../services/videoProcessor.js';
 import { artifactService } from '../services/artifactService.js';
 import { artifactUpload, getMaxBytesForArtifactType } from '../middleware/upload.js';
-import { internalAuthMiddleware } from '../middleware/internalAuth.js';
 import { ArtifactType } from '../types/prisma.js';
 
 const router = Router();
 
 // Progress update callback
-router.post('/progress', internalAuthMiddleware, async (req: Request, res: Response) => {
+router.post('/progress', async (req: Request, res: Response) => {
     try {
         const { video_id, step, progress, error_message } = req.body;
 
@@ -38,7 +37,7 @@ router.post('/progress', internalAuthMiddleware, async (req: Request, res: Respo
 });
 
 // Artifact upload callback
-router.post('/upload-artifact', internalAuthMiddleware, artifactUpload.single('file'), async (req: Request, res: Response) => {
+router.post('/upload-artifact', artifactUpload.single('file'), async (req: Request, res: Response) => {
     try {
         const { video_id, artifact_type, execution_time_minutes } = req.body;
         const file = req.file;
