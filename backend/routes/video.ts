@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { AuthRequest } from "../types/auth.js";
 import type { MulterFilesMap } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { internalAuthMiddleware } from "../middleware/internalAuth.js";
 import prisma from "../lib/prisma.js";
 import { artifactUpload, getMaxBytesForMime } from "../middleware/upload.js";
 import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal  } from "../types/video.js";
@@ -231,7 +232,7 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
 
 // Update video duration (called by Python processor)
 // Validates against user quota and refunds count if duration exceeds limit
-router.patch('/:id/duration', async (req: Request, res: Response) => {
+router.patch('/:id/duration', internalAuthMiddleware, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const { duration } = req.body;
@@ -476,7 +477,7 @@ router.get('/:id/url', authMiddleware, async (req: Request, res: Response) => {
 });
 
 // Save AI-generated content (summary, title, and subtitles text)
-router.post('/:id/ai-content', async (req: Request, res: Response) => {
+router.post('/:id/ai-content', internalAuthMiddleware, async (req: Request, res: Response) => {
   // save summary and title generated one AI side in DB table
   try {
     const { id } = req.params;
