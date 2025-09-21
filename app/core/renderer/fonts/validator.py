@@ -5,7 +5,7 @@ Font validation and selection logic for different languages.
 import subprocess
 from typing import Optional, List, NamedTuple
 from .config import get_language_fonts, get_default_font, UNIVERSAL_FALLBACK_FONTS
-from core.utils import logger
+from core.utils.logger import logger
 
 
 class FontValidationResult(NamedTuple):

@@ -1,11 +1,11 @@
-from openai import OpenAI
+from openai import AsyncOpenAI
 from typing import Dict, Any, List, Optional
-from concurrent.futures import ThreadPoolExecutor
+import asyncio
 import time, json, tiktoken
 from models import ProcessingConfig
 
 from core.llm.utils import resolve_llm_credentials
-from core.utils import logger
+from core.utils.logger import logger
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -17,7 +17,7 @@ def _num_tokens_from_string(string: str) -> int:
     return len(encoding.encode(string))
 
 
-def create_transcript_summary(segments: List[Dict[str, Any]], config: ProcessingConfig) -> str:
+async def create_transcript_summary(segments: List[Dict[str, Any]], config: ProcessingConfig) -> str:
     """
     Generate a comprehensive summary of the entire transcript without batching.
     This summary will be used to provide context for enhancement and translation.
@@ -30,11 +30,11 @@ def create_transcript_summary(segments: List[Dict[str, Any]], config: Processing
         logger.warning("No API key available for summary generation")
         return ""
     
-    client = OpenAI(base_url=base_url, api_key=api_key)
-    
+    client = AsyncOpenAI(base_url=base_url, api_key=api_key)
+
     # Create full transcript text for summary
     full_text = " ".join(seg.get("text", "") for seg in segments)
-    
+
     system_prompt = (
         "You are creating a comprehensive summary of a transcript for context in subsequent processing. "
         "Your summary will be used to help maintain consistency during enhancement and translation tasks. "
@@ -50,12 +50,12 @@ def create_transcript_summary(segments: List[Dict[str, Any]], config: Processing
         "Do not add information not present in the transcript. "
         "Write in the same language as the transcript."
     )
-    
+
     try:
         logger.info("Generating transcript summary...")
         start_time = time.time()
-        
-        completion = client.chat.completions.create(
+
+        completion = await client.chat.completions.create(
             model=config.llm.model,
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -121,9 +121,9 @@ def split_segments_by_token_limit(
     return batches
 
 
-def process_batch_with_llm(
-    batch: List[Dict[str, Any]], 
-    system_prompt: str, 
+async def process_batch_with_llm(
+    batch: List[Dict[str, Any]],
+    system_prompt: str,
     summary: str,
     config: ProcessingConfig
 ) -> List[Dict[str, Any]]:
@@ -135,19 +135,19 @@ def process_batch_with_llm(
         logger.warning("No API key available for batch processing")
         return batch
     
-    client = OpenAI(base_url=base_url, api_key=api_key)
-    
+    client = AsyncOpenAI(base_url=base_url, api_key=api_key)
+
     messages = [
         {"role": "system", "content": system_prompt},
         {
-            "role": "system", 
+            "role": "system",
             "content": f"CONTEXT SUMMARY (use this for consistency and understanding):\n{summary}"
         },
         {"role": "user", "content": json.dumps(batch, ensure_ascii=False)}
     ]
-    
+
     try:
-        completion = client.chat.completions.create(
+        completion = await client.chat.completions.create(
             model=config.llm.model,
             messages=messages,
             temperature=getattr(config.llm, "temperature", 0.2),
@@ -183,7 +183,7 @@ def process_batch_with_llm(
         return batch
 
 
-def process_segments_with_summary(
+async def process_segments_with_summary(
     segments: List[Dict[str, Any]],
     config: ProcessingConfig,
     system_prompt: str,
@@ -206,7 +206,7 @@ def process_segments_with_summary(
     
     # Generate summary if not provided
     if summary is None:
-        summary = create_transcript_summary(segments, config)
+        summary = await create_transcript_summary(segments, config)
     
     # Get configuration values
     batch_size = getattr(config.llm, "batch_token_limit", 1500)
@@ -221,25 +221,31 @@ def process_segments_with_summary(
     
     # Process batches in parallel
     processed_segments = []
-    
-    def process_single_batch(batch_data):
+
+    async def process_single_batch(batch_data):
         batch_idx, batch = batch_data
         logger.info(f"Processing batch {batch_idx + 1}/{len(batches)} ({len(batch)} segments)")
-        return process_batch_with_llm(batch, system_prompt, summary, config)
+        return await process_batch_with_llm(batch, system_prompt, summary, config)
     
     if len(batches) > 1 and max_workers > 1:
-        # Parallel processing
-        with ThreadPoolExecutor(max_workers=min(max_workers, len(batches))) as executor:
-            batch_data = [(i, batch) for i, batch in enumerate(batches)]
-            results = list(executor.map(process_single_batch, batch_data))
-            
-            # Combine results maintaining order
-            for result in results:
+        # Parallel processing using asyncio.gather()
+        batch_data = [(i, batch) for i, batch in enumerate(batches)]
+        tasks = [process_single_batch(batch_data_item) for batch_data_item in batch_data]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        # Combine results maintaining order, handle exceptions
+        for batch_idx, result in enumerate(results):
+            if isinstance(result, Exception):
+                logger.error(f"Batch {batch_idx} processing failed: {result}")
+                # For failed batches, use original segments
+                original_batch = batch_data[batch_idx][1]
+                processed_segments.extend(original_batch)
+            else:
                 processed_segments.extend(result)
     else:
         # Sequential processing
         for i, batch in enumerate(batches):
-            result = process_single_batch((i, batch))
+            result = await process_single_batch((i, batch))
             processed_segments.extend(result)
     
     # Ensure timestamps are preserved from original segments

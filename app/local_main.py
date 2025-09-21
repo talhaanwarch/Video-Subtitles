@@ -8,7 +8,7 @@ from fastapi import FastAPI, HTTPException
 from dotenv import load_dotenv
 
 from models import TranscribeVideoPathRequest, ProcessingConfig
-from core.utils import logger
+from core.utils.logger import logger
 from core.audio.extract import extract_audio
 from core.audio.separator import separate_audio_file
 from core.transcribe import generate_subtitles, convert_json_to_srt

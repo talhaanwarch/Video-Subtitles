@@ -1,12 +1,12 @@
 import asyncio
 import os
-from concurrent.futures import ThreadPoolExecutor
+import httpx
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, BackgroundTasks
+from fastapi import FastAPI, BackgroundTasks, HTTPException, Header, Depends
 from dotenv import load_dotenv
 
 from models import ProcessVideoRequest
-from core.utils import logger
+from core.utils.logger import logger
 from video_processor import VideoProcessor
 from callback import CallbackService
 from artifacts import ArtifactService
@@ -14,34 +14,53 @@ from artifacts import ArtifactService
 # Load environment variables
 load_dotenv()
 
+# Internal API Key validation dependency
+async def validate_internal_api_key(x_internal_api_key: str = Header(..., alias="X-Internal-API-Key")):
+    """Validate internal API key for Node.js to Python communication"""
+    expected_key = os.getenv('INTERNAL_API_KEY')
+    if not expected_key:
+        raise HTTPException(
+            status_code=500,
+            detail="Internal API key not configured on Python service"
+        )
+
+    if x_internal_api_key != expected_key:
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid internal API key"
+        )
+
+    return x_internal_api_key
+
 # Global services
 callback_service = CallbackService()
 artifact_service = ArtifactService()
 video_processor = VideoProcessor(callback_service, artifact_service)
-processing_executor = ThreadPoolExecutor(max_workers=int(os.getenv('PROCESSING_MAX_WORKERS', '4')))
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("🚀 Python AI Core starting up…")
     logger.info(f"Node API URL: {os.getenv('NODE_API_URL')}")
-    
+
     # Ensure temp directory exists
     temp_dir = os.getenv('TEMP_DIR', '/tmp/subtitle_processing')
     os.makedirs(temp_dir, exist_ok=True)
-    
+
+    # Configure connection pools and limits for production stability
+    # Reduced max_connections from 100 to 50 to prevent resource exhaustion
+    limits = httpx.Limits(max_keepalive_connections=20, max_connections=50)
+    timeout = httpx.Timeout(30.0, connect=10.0)
+
+    # Set default HTTP client for the app (can be used by services)
+    app.state.http_client = httpx.AsyncClient(limits=limits, timeout=timeout)
+
     yield
-    
+
     # Shutdown
     logger.info("🛑 Python AI Core shutting down…")
-    # Attempt to gracefully shut down the thread pool executor for processing tasks.
-    # This ensures that no new tasks are accepted and attempts to cancel running futures,
-    # but does not wait for currently running tasks to finish.
-    try:
-        processing_executor.shutdown(wait=False, cancel_futures=True)
-    except Exception:
-        # Ignore any exceptions during shutdown (e.g., if already shut down)
-        pass
+    # Cleanup HTTP client
+    await app.state.http_client.aclose()
 
 app = FastAPI(
     title="Subtitle Generation AI Core",
@@ -63,15 +82,26 @@ async def health_check():
     }
 
 @app.post("/process/video")
-async def process_video(request: ProcessVideoRequest, background_tasks: BackgroundTasks):
-    """Start video processing in a bounded worker thread to keep the event loop responsive"""
+async def process_video(
+    request: ProcessVideoRequest,
+    background_tasks: BackgroundTasks,
+    _: str = Depends(validate_internal_api_key)
+):
+    """Start video processing using FastAPI background tasks for proper async execution"""
     logger.info(f"Received processing request for video: {request.video_id}")
 
-    def _run_processing() -> None:
-        # Run the async pipeline in a dedicated event loop on a worker thread
-        asyncio.run(video_processor.process_video(request))
+    # Create a wrapper function to handle exceptions from background tasks
+    async def process_with_error_handling():
+        try:
+            await video_processor.process_video(request)
+        except Exception as e:
+            logger.error(f"Background task failed for video {request.video_id}: {e}")
+            logger.exception(e)
+            # Note: In a production system, you might want to send this error to a monitoring service
+            # or retry mechanism here
 
-    processing_executor.submit(_run_processing)
+    # Run async pipeline directly in main event loop using background tasks
+    background_tasks.add_task(process_with_error_handling)
 
     return {
         "message": "Processing started",

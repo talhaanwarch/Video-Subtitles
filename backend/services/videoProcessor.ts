@@ -47,6 +47,12 @@ export class VideoProcessor {
           video_id: videoId,
           video_url: signedUrl,
           config: config,
+        },
+        {
+          headers: {
+            'X-Internal-API-Key': env.INTERNAL_API_KEY
+          },
+          timeout: 60000 // 60s timeout for the initial call
         }
       };
 

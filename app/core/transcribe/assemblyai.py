@@ -2,9 +2,11 @@ from models import ProcessingConfig
 from typing import Dict, Any, List
 from dotenv import load_dotenv
 import os
-import requests
+import asyncio
+import httpx
 import time
-from core.utils import logger
+import aiofiles
+from core.utils.logger import logger
 
 load_dotenv()
 
@@ -12,7 +14,7 @@ load_dotenv()
 
 
 
-def transcribe_with_assemblyai(audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
+async def transcribe_with_assemblyai(audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
     api_key = config.api.assemblyai_api_key or os.environ.get("ASSEMBLYAI_API_KEY")
 
     if not api_key:
@@ -23,10 +25,13 @@ def transcribe_with_assemblyai(audio_path: str, config: ProcessingConfig) -> Dic
     
     # Upload the audio file
     logger.info("Uploading audio file to AssemblyAI")
-    with open(audio_path, "rb") as f:
-        upload_response = requests.post(f"{base_url}/v2/upload", headers=headers, data=f)
-        upload_response.raise_for_status()
-        upload_url = upload_response.json()["upload_url"]
+    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0)) as client:
+        # Use async file reading to avoid blocking the event loop
+        async with aiofiles.open(audio_path, "rb") as f:
+            file_content = await f.read()
+            upload_response = await client.post(f"{base_url}/v2/upload", headers=headers, content=file_content)
+            upload_response.raise_for_status()
+            upload_url = upload_response.json()["upload_url"]
     
     # Prepare transcription data
     data = {
@@ -50,27 +55,41 @@ def transcribe_with_assemblyai(audio_path: str, config: ProcessingConfig) -> Dic
     
     # Submit transcription request
     logger.info("Submitting transcription request")
-    transcript_response = requests.post(f"{base_url}/v2/transcript", headers=headers, json=data)
-    transcript_response.raise_for_status()
-    transcript_id = transcript_response.json()["id"]
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+        transcript_response = await client.post(f"{base_url}/v2/transcript", headers=headers, json=data)
+        transcript_response.raise_for_status()
+        transcript_id = transcript_response.json()["id"]
     
     # Poll for completion
     polling_endpoint = f"{base_url}/v2/transcript/{transcript_id}"
     logger.info(f"Polling for transcription completion: {transcript_id}")
-    
-    while True:
-        polling_response = requests.get(polling_endpoint, headers=headers)
-        polling_response.raise_for_status()
-        result = polling_response.json()
-        
-        if result["status"] == "completed":
-            logger.info("Transcription completed successfully")
-            break
-        elif result["status"] == "error":
-            raise RuntimeError(f"Transcription failed: {result.get('error', 'Unknown error')}")
-        else:
-            logger.info(f"Transcription status: {result['status']}, waiting...")
-            time.sleep(3)
+
+    # Use a single HTTP client with proper timeout and error handling
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0)) as client:
+        max_retries = 3
+        retry_count = 0
+
+        while retry_count < max_retries:
+            try:
+                polling_response = await client.get(polling_endpoint, headers=headers)
+                polling_response.raise_for_status()
+                result = polling_response.json()
+
+                if result["status"] == "completed":
+                    logger.info("Transcription completed successfully")
+                    break
+                elif result["status"] == "error":
+                    raise RuntimeError(f"Transcription failed: {result.get('error', 'Unknown error')}")
+                else:
+                    logger.info(f"Transcription status: {result['status']}, waiting...")
+                    await asyncio.sleep(3)
+
+            except (httpx.TimeoutException, httpx.ConnectError) as e:
+                retry_count += 1
+                if retry_count >= max_retries:
+                    raise RuntimeError(f"Polling failed after {max_retries} retries: {e}")
+                logger.warning(f"Polling attempt {retry_count} failed: {e}, retrying...")
+                await asyncio.sleep(2 ** retry_count)  # Exponential backoff
     
     # Convert to our standard format
     segments: List[Dict[str, Any]] = []
