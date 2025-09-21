@@ -8,6 +8,10 @@ export interface RunPodRequest {
     video_url: string;
     config: ProcessingConfigInternal;
   };
+  options?: {
+    headers?: Record<string, string>;
+    timeout?: number;
+  };
 }
 
 export interface RunPodResponse {
@@ -35,8 +39,9 @@ export class RunPodService {
           headers: {
             'Authorization': `Bearer ${this.apiKey}`,
             'Content-Type': 'application/json',
+            ...request.options?.headers,
           },
-          timeout: 30000, // 30 seconds timeout
+          timeout: request.options?.timeout || 30000, // Use request timeout or default to 30 seconds
         }
       );
 

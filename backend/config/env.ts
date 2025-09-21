@@ -24,6 +24,9 @@ const envSchema  = z.object({
     RUNPOD_API_KEY: z.string().min(1, "RunPod API Key required"),
     RUNPOD_ENDPOINT_URL: z.string().min(1, "RunPod Endpoint URL required"),
     
+    // Internal API Configuration
+    INTERNAL_API_KEY: z.string().min(1, "Internal API Key required"),
+    
 });
 
 export const env = envSchema.parse(process.env);

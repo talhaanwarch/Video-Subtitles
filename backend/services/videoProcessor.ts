@@ -48,7 +48,7 @@ export class VideoProcessor {
           video_url: signedUrl,
           config: config,
         },
-        {
+        options: {
           headers: {
             'X-Internal-API-Key': env.INTERNAL_API_KEY
           },

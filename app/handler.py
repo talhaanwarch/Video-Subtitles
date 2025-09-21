@@ -19,7 +19,7 @@ callback_service = CallbackService()
 artifact_service = ArtifactService()
 video_processor = VideoProcessor(callback_service, artifact_service)
 
-def handler(job):
+async def handler(job):
     """
     RunPod handler for video subtitle processing.
     
@@ -90,21 +90,7 @@ def handler(job):
         
         # Run the async processing pipeline
         try:
-            # Get or create event loop
-            try:
-                loop = asyncio.get_event_loop()
-                if loop.is_running():
-                    # If loop is already running, create a new task
-                    import concurrent.futures
-                    with concurrent.futures.ThreadPoolExecutor() as executor:
-                        future = executor.submit(asyncio.run, process_video_sync(request))
-                        result = future.result()
-                else:
-                    result = asyncio.run(process_video_sync(request))
-            except RuntimeError:
-                # No event loop exists, create one
-                result = asyncio.run(process_video_sync(request))
-            
+            result = await process_video_sync(request)
             return result
         except Exception as e:
             error_msg = f"Processing failed: {str(e)}"
