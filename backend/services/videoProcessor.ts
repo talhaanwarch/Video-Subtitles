@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { ProcessingConfigInternal } from '../types/video.js';
 import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
+import { runpodService, RunPodRequest } from './runpodService.js';
 
 export class VideoProcessor {
   private storageService: StorageService;
@@ -37,23 +38,24 @@ export class VideoProcessor {
       console.log(`Starting processing for video: ${videoId}`);
       console.log(`Config: ${JSON.stringify(config)}`);
 
-      // Generate signed URL for Python API access
+      // Generate signed URL for RunPod access
       const signedUrl = await this.storageService.getSignedUrl(video.s3Key);
 
-      // Call Python API to start processing
-      const response = await axios.post(
-        `${env.PYTHON_API_URL}/process/video`,
-        {
+      // Prepare RunPod request
+      const runpodRequest: RunPodRequest = {
+        input: {
           video_id: videoId,
           video_url: signedUrl,
           config: config,
-        },
-        {
-          timeout: 60000 // 60s timeout for the initial call
         }
-      );
+      };
 
-      console.log(`Processing initiated for video: ${videoId}`);
+      // Call RunPod API to start processing
+      const runpodResponse = await runpodService.processVideo(runpodRequest);
+
+      console.log(`RunPod processing initiated for video: ${videoId}`);
+      console.log(`RunPod job ID: ${runpodResponse.id}`);
+      console.log(`RunPod job status: ${runpodResponse.status}`);
 
     } catch (error) {
       console.error(`Failed to start processing for video ${videoId}:`, error);

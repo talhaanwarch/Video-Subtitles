@@ -19,6 +19,10 @@ const envSchema  = z.object({
     AWS_SECRET_ACCESS_KEY: z.string().min(1, "AWS Secret Access Key required"),
     AWS_REGION: z.string().min(1, "AWS Region required"),
     AWS_S3_BUCKET_NAME: z.string().min(1, "AWS S3 Bucket Name required"),
+
+    // RunPod Configuration
+    RUNPOD_API_KEY: z.string().min(1, "RunPod API Key required"),
+    RUNPOD_ENDPOINT_URL: z.string().min(1, "RunPod Endpoint URL required"),
     
 });
 
