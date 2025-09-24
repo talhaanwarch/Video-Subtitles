@@ -1,4 +1,4 @@
-from core.utils import logger
+from core.utils.logger import logger
 def check_gpu_availability() -> bool:
     """
     Check if GPU is available using both PyTorch and ONNX Runtime.
