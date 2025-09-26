@@ -320,6 +320,7 @@ router.patch('/:id/duration', internalAuthMiddleware, async (req: Request, res: 
 
 // Get video status
 router.get("/status/:videoId", authMiddleware, videoStatusCacheMiddleware, async (req: Request, res: Response) => {
+  const endpointStart = performance.now();
   const authReq = req as AuthRequest;
   try {
     const { videoId } = req.params;
@@ -333,13 +334,22 @@ router.get("/status/:videoId", authMiddleware, videoStatusCacheMiddleware, async
     });
 
     if (!video) {
+      const endpointDuration = performance.now() - endpointStart;
+      console.log(JSON.stringify({
+        timestamp: new Date().toISOString(),
+        type: "endpoint_complete",
+        endpoint: req.originalUrl,
+        endpoint_duration_ms: Math.round(endpointDuration * 100) / 100,
+        status: 404,
+        error: "Video not found"
+      }));
       return res.status(404).json({ message: "Video not found" });
     }
 
     // Get artifacts using the service method
     const artifacts = await artifactService.getVideoArtifacts(videoId!);
 
-    res.json({
+    const responseData = {
       id: video.id,
       status: video.status,
       progress: video.progress,
@@ -352,9 +362,29 @@ router.get("/status/:videoId", authMiddleware, videoStatusCacheMiddleware, async
         executionTimeMinutes: artifact.executionTimeMinutes,
         createdAt: artifact.createdAt
       }))
-    });
+    };
+
+    const endpointDuration = performance.now() - endpointStart;
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      type: "endpoint_complete",
+      endpoint: req.originalUrl,
+      endpoint_duration_ms: Math.round(endpointDuration * 100) / 100,
+      status: 200
+    }));
+
+    res.json(responseData);
 
   } catch (error) {
+    const endpointDuration = performance.now() - endpointStart;
+    console.log(JSON.stringify({
+      timestamp: new Date().toISOString(),
+      type: "endpoint_error",
+      endpoint: req.originalUrl,
+      endpoint_duration_ms: Math.round(endpointDuration * 100) / 100,
+      status: 500,
+      error: error instanceof Error ? error.message : "Unknown error"
+    }));
     console.error('Status check error:', error);
     res.status(500).json({ error: 'Failed to get video status' });
   }

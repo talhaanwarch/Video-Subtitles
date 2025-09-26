@@ -26,22 +26,29 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
   return async (req: Request, res: Response, next: NextFunction) => {
     const key = options.keyGenerator(req);
     const ttl = options.ttl;
+    const cacheStart = performance.now();
 
     try {
       // Check cache
       const cached = await redisClient.get(key);
+      const cacheDuration = performance.now() - cacheStart;
+      const cacheStatus = cached ? "hit" : "miss";
+      const cacheDurationMs = Math.round(cacheDuration * 100) / 100;
+
+      const authInfo = (req as any).authInfo;
+      const total = authInfo ? authInfo.duration + cacheDurationMs : cacheDurationMs;
+
+      console.log(`[${req.originalUrl}] Endpoint: ${cacheDurationMs}ms (${cacheStatus}) Total: ${Math.round(total * 100) / 100}ms`);
+
       if (cached) {
-        //console.log(`Cache hit for key: ${key}`);
         res.json(JSON.parse(cached));
         return;
       }
 
-      // console.log(`Cache miss for key: ${key}`);
-
       // Override res.json to cache the response
       const originalJson = res.json.bind(res);
       let responseData: any;
-    
+
       res.json = function (data: any) {
         responseData = data;
         if (res.headersSent) {
@@ -58,8 +65,9 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       res.on('finish', async () => {
         if (res.statusCode === 200 && responseData) {
           try {
+            const cacheSetStart = performance.now();
             await redisClient.setEx(key, ttl, JSON.stringify(responseData));
-            //console.log(`Cached data for key: ${key} with TTL ${ttl}s`);
+            const cacheSetDuration = performance.now() - cacheSetStart;
           } catch (cacheError) {
             console.error(`Redis cache set error for key ${key}:`, cacheError);
           }
@@ -67,7 +75,11 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       });
 
     } catch (error) {
-      console.error(`Redis cache get error for key ${key}:`, error);
+      const cacheDuration = performance.now() - cacheStart;
+      const cacheDurationMs = Math.round(cacheDuration * 100) / 100;
+      const authInfo = (req as any).authInfo;
+      const total = authInfo ? authInfo.duration + cacheDurationMs : cacheDurationMs;
+      console.log(`[${req.originalUrl}] Endpoint: ${cacheDurationMs}ms (error) Total: ${Math.round(total * 100) / 100}ms`);
       // Fallback to DB - just call next
       next();
     }
@@ -81,7 +93,7 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
  */
 export const quotaCacheMiddleware = createCacheMiddleware({
   keyGenerator: (req) => getQuotaKey((req as AuthRequest).user.id),
-  ttl: 60,
+  ttl: 120,
 });
 
 export const tierFeaturesCacheMiddleware = createCacheMiddleware({

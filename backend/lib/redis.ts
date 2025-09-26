@@ -5,7 +5,7 @@ const redisClient = createClient({
   url: env.REDIS_URL,
 });
 
-redisClient.on('error', (err) => {
+redisClient.on('error', (err: any) => {
   console.error('Redis Client Error:', err);
 });
 
