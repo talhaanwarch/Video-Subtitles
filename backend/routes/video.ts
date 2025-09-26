@@ -365,13 +365,7 @@ router.get("/status/:videoId", authMiddleware, videoStatusCacheMiddleware, async
     };
 
     const endpointDuration = performance.now() - endpointStart;
-    console.log(JSON.stringify({
-      timestamp: new Date().toISOString(),
-      type: "endpoint_complete",
-      endpoint: req.originalUrl,
-      endpoint_duration_ms: Math.round(endpointDuration * 100) / 100,
-      status: 200
-    }));
+    console.log(`Endpoint ${req.originalUrl} completed in ${Math.round(endpointDuration * 100) / 100}ms`);
 
     res.json(responseData);
 
