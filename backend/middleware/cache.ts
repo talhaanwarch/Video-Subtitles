@@ -120,7 +120,7 @@ export const tierFeaturesCacheMiddleware = createCacheMiddleware({
  */
 export const videoStatusCacheMiddleware = createCacheMiddleware({
   keyGenerator: (req) => getVideoStatusKey(req.params.videoId as string),
-  ttl: 1,
+  ttl: 60,
 });
 
 /**
