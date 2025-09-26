@@ -1,0 +1,129 @@
+/api/analytics:
+  get:
+    summary: Get full analytics data for user
+    description: Retrieves detailed analytics for all completed video processing tasks, including per-task breakdown of file sizes, durations, and artifacts. Sorted by completion date descending.
+    tags: [Analytics]
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Full analytics data
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                summary:
+                  $ref: '#/components/schemas/AnalyticsSummary'
+                tasks:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      title: { type: string }
+                      fileName: { type: string }
+                      videoFileSize: { type: integer, format: int64 }
+                      artifactFileSize: { type: integer, format: int64 }
+                      totalFileSize: { type: integer, format: int64 }
+                      duration: { type: number, format: float }
+                      artifactCount: { type: integer }
+                      completedAt: { type: string, format: date-time }
+                      processingTime: { type: integer, description: milliseconds }
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/analytics/summary:
+  get:
+    summary: Get aggregated analytics summary
+    description: Lightweight endpoint returning summary statistics for completed tasks (total tasks, file sizes, durations, artifacts) without per-task details.
+    tags: [Analytics]
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Analytics summary
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsSummary'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/analytics/range:
+  get:
+    summary: Get analytics for specific date range
+    description: Retrieves analytics summary filtered by startDate and endDate (ISO format). Includes task counts and totals within the range.
+    tags: [Analytics]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: startDate
+        in: query
+        required: true
+        description: Start date (ISO 8601)
+        schema:
+          type: string
+          format: date
+          example: 2025-09-01
+      - name: endDate
+        in: query
+        required: true
+        description: End date (ISO 8601)
+        schema:
+          type: string
+          format: date
+          example: 2025-09-30
+    responses:
+      200:
+        description: Date-range analytics
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dateRange:
+                  type: object
+                  properties:
+                    startDate: { type: string, format: date-time }
+                    endDate: { type: string, format: date-time }
+                summary:
+                  $ref: '#/components/schemas/AnalyticsSummary'
+      400:
+        description: Invalid date parameters
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'

@@ -1,0 +1,56 @@
+/api/quota/usage-limits:
+  get:
+    summary: Get user's quota usage and limits
+    description: Retrieves the current user's subscription tier, monthly limits, and usage statistics for videos and audios.
+    tags: [Quota]
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Quota information
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuotaInfo'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/quota/tier-features:
+  get:
+    summary: Get features available for user's tier
+    description: Returns the features and capabilities available to the user's current subscription tier.
+    tags: [Quota]
+    security:
+      - bearerAuth: []
+    responses:
+      200:
+        description: Tier features
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tier: { type: string, enum: [FREE, PRO, ENTERPRISE] }
+                features: { type: object, description: Tier-specific features }
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'

@@ -1,0 +1,24 @@
+/health:
+  get:
+    summary: Health check endpoint
+    description: Returns the current status of the API server
+    tags: [Health]
+    responses:
+      200:
+        description: Server is healthy
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  example: ok
+                timestamp:
+                  type: string
+                  format: date-time
+                uptime:
+                  type: number
+                environment:
+                  type: string
+                  example: development
