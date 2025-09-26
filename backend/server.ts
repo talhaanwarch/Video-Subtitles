@@ -17,7 +17,9 @@ const app = express();
 app.use(helmet());
 
 app.use(cors({
-    origin: env.NODE_ENV === 'production' ? [env.FRONTEND_URL] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'],
+    origin: env.NODE_ENV === 'production'
+        ? [env.FRONTEND_URL || 'http://localhost:3000']
+        : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -75,14 +77,11 @@ cron.schedule('0 0 1 * *', async () => {
 // Initialize schedulers
 initializeQuotaScheduler();
 
-try {
-    await connectRedis();
-    (global as any).__redisAvailable = true;
+await connectRedis();
+if ((global as any).__redisAvailable) {
     console.log('Redis cache is available');
-} catch (error) {
-    console.error('Failed to connect to Redis:', error);
+} else {
     console.warn('Server will continue without Redis caching - all cache operations will fall back to database');
-    (global as any).__redisAvailable = false;
 }
 
 const server = app.listen(env.PORT, () => {

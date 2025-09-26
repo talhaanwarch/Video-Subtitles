@@ -32,20 +32,41 @@ const MAX_MEMORY_CACHE_SIZE = 100; // Limit memory cache size
 const ongoingAuthRequests = new Map<string, { promise: Promise<any>; startTime: number; cleanup: () => void }>();
 const MAX_ONGOING_AUTH_REQUESTS = 1000; // Prevent memory leaks from too many concurrent requests
 
+// Atomic counter for ongoing requests to prevent race conditions
+let ongoingRequestCount = 0;
+const MAX_CONCURRENT_REQUESTS = 1000;
+
 // Clean up failed auth requests periodically to prevent memory leaks
 setInterval(() => {
     const now = Date.now();
     let cleanedCount = 0;
+    const keysToRemove: string[] = [];
+
     for (const [key, value] of ongoingAuthRequests.entries()) {
         // If request is still pending after 30 seconds, it's likely stuck
         if (now - value.startTime > 30000) {
             console.warn(`Cleaning up stuck auth request for key: ${key} (running for ${now - value.startTime}ms)`);
-            value.cleanup();
+            ongoingRequestCount--; // Decrement counter for stuck request
+            keysToRemove.push(key);
             cleanedCount++;
         }
     }
+
+    // Remove all stuck requests in a separate loop to avoid iterator issues
+    keysToRemove.forEach(key => {
+        const request = ongoingAuthRequests.get(key);
+        if (request) {
+            request.cleanup();
+        }
+    });
+
     if (cleanedCount > 0) {
         console.log(`Cleaned ${cleanedCount} stuck auth requests`);
+    }
+
+    // Log memory usage periodically
+    if (ongoingAuthRequests.size > 0) {
+        console.log(`Active auth requests: ${ongoingAuthRequests.size}, Counter: ${ongoingRequestCount}`);
     }
 }, 30000); // Run every 30 seconds for more responsive cleanup
 
@@ -119,14 +140,17 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
         if (!ongoingAuthRequest) {
             // Prevent memory leaks by limiting concurrent auth requests
-            if (ongoingAuthRequests.size >= MAX_ONGOING_AUTH_REQUESTS) {
-                console.warn(`Too many ongoing auth requests (${ongoingAuthRequests.size}), rejecting request`);
+            if (ongoingRequestCount >= MAX_CONCURRENT_REQUESTS) {
+                console.warn(`Too many ongoing auth requests (${ongoingRequestCount}), rejecting request`);
                 return res.status(503).json({
                     error: "ServiceUnavailable",
                     message: "Server is temporarily overloaded, please try again",
                     details: "Too many concurrent authentication requests"
                 });
             }
+
+            // Atomically increment the counter
+            ongoingRequestCount++;
 
             // Start new auth process
             const startTime = Date.now();
@@ -136,6 +160,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
                 if (!cleanupCalled) {
                     cleanupCalled = true;
                     ongoingAuthRequests.delete(userAuthKey);
+                    ongoingRequestCount--; // Decrement counter
                 }
             };
 

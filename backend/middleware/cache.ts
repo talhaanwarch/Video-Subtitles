@@ -56,18 +56,37 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       let responseData: unknown;
       let responseSent = false;
 
-      // Override res.json to capture response data
+      // Store original json method
       const originalJson = res.json.bind(res);
+
+      // Override res.json to capture response data and cache it
+      const originalSend = res.send.bind(res);
 
       res.json = function (data: unknown) {
         responseData = data;
         responseSent = true;
 
-        // Only send response if not already sent and headers not sent
+        // Only send response if not already sent
         if (!res.headersSent) {
           return originalJson(data);
         } else {
-          console.warn('Headers already sent, cannot send response');
+          console.warn('Headers already sent, cannot intercept response for caching');
+          return res;
+        }
+      };
+
+      // Also override res.send to catch any non-JSON responses
+      res.send = function (data: unknown) {
+        if (!responseSent) {
+          responseData = data;
+          responseSent = true;
+        }
+
+        // Only send response if not already sent
+        if (!res.headersSent) {
+          return originalSend(data);
+        } else {
+          console.warn('Headers already sent, cannot intercept response for caching');
           return res;
         }
       };
@@ -78,10 +97,11 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       // Wait for response to be sent and cache it
       res.on('finish', async () => {
         // Only cache if we got a successful response and captured the data
-        if (res.statusCode === 200 && responseData && responseSent) {
+        if (res.statusCode === 200 && responseData !== undefined && responseSent) {
           try {
             const cacheSetStart = performance.now();
-            await redisClient.setEx(key, ttl, JSON.stringify(responseData));
+            const dataToCache = typeof responseData === 'string' ? responseData : JSON.stringify(responseData);
+            await redisClient.setEx(key, ttl, dataToCache);
             const cacheSetDuration = performance.now() - cacheSetStart;
             console.log(`[${req.originalUrl}] Response cached in ${Math.round(cacheSetDuration * 100) / 100}ms`);
           } catch (cacheError) {

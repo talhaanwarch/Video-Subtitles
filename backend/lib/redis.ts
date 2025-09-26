@@ -32,12 +32,13 @@ export const connectRedis = async (): Promise<void> => {
     try {
       await redisClient.connect();
       console.log('Redis connected successfully');
+      (global as any).__redisAvailable = true;
     } catch (error) {
       console.error('Failed to connect to Redis:', error);
       console.warn('Continuing without Redis cache - operations will fall back to database');
       // Mark that Redis is unavailable for the rest of the application
       (global as any).__redisAvailable = false;
-      throw error; // Re-throw to let the caller handle it appropriately
+      // Don't throw error - let the application continue without Redis
     }
   }
 };
