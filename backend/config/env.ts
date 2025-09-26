@@ -13,6 +13,7 @@ const envSchema  = z.object({
     PORT: z.string().transform(Number).default(4000),
     NODE_ENV: z.enum(['development','production','test']).default("development"),
     PYTHON_API_URL: z.string().min(1, "Python API URL required"),
+    FRONTEND_URL: z.string().min(1, "Frontend URL required").default("https://aidemo.buzz"),
 
     // AWS S3 Configuration (now required)
     AWS_ACCESS_KEY_ID: z.string().min(1, "AWS Access Key ID required"),

@@ -17,7 +17,7 @@ const app = express();
 app.use(helmet());
 
 app.use(cors({
-    origin: env.NODE_ENV === 'production' ? ["your-frontend-url"] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'],
+    origin: env.NODE_ENV === 'production' ? [env.FRONTEND_URL] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],

@@ -7,8 +7,8 @@ services:
     container_name: video-subtitles-python
     env_file:
       - ./app/.env
-    ports:
-      - "8000:8000"
+    # ports:
+    #   - "8000:8000"
     volumes:
       - ./app:/app
       - /tmp/subtitle_processing
@@ -16,7 +16,7 @@ services:
       backend:
         condition: service_started
     networks:
-      - video-subtitles-network
+      - mynetwork
     restart: unless-stopped
 
   # Node.js Backend Service
@@ -25,16 +25,11 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: video-subtitles-backend
-    env_file:
-      - ./backend/.env
-    ports:
-      - "4000:4000"
-    volumes:
-      - ./backend:/app
+    # ports:
+    #   - "4000:4000"
     networks:
-      - video-subtitles-network
+      - mynetwork
     restart: unless-stopped
-    command: sh -c "npx prisma migrate deploy && npm run dev"
 
   # React Frontend Service
   frontend:
@@ -44,16 +39,31 @@ services:
     container_name: video-subtitles-frontend
     env_file:
       - ./frontend/.env
-    ports:
-      - "5173:5173"
-    volumes:
-      - ./frontend:/app
+    # ports:
+    #   - "5173:5173"
     depends_on:
       - backend
     networks:
-      - video-subtitles-network
+      - mynetwork
     restart: unless-stopped
 
+  # Redis Cache Service
+  redis:
+    image: redis:7-alpine
+    container_name: video-subtitles-redis
+    # ports:
+    #   - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - mynetwork
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+volumes:
+  redis_data:
+    driver: local
+
 networks:
-  video-subtitles-network:
-    driver: bridge
+  mynetwork:
+    external: true
