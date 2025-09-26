@@ -35,7 +35,7 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
     const cacheStart = performance.now();
 
     try {
-      // Check cache
+      // Check cache first
       const cached = await redisClient.get(key);
       const cacheDuration = performance.now() - cacheStart;
       const cacheStatus = cached ? "hit" : "miss";
@@ -47,35 +47,43 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       console.log(`[${req.originalUrl}] Endpoint: ${cacheDurationMs}ms (${cacheStatus}) Total: ${Math.round(total * 100) / 100}ms`);
 
       if (cached) {
+        // Cache hit - return immediately
         res.json(JSON.parse(cached));
         return;
       }
 
-      // Store response data in a request-scoped variable to prevent race conditions
+      // Cache miss - set up response interception for caching
       let responseData: unknown;
+      let responseSent = false;
 
-      // Override res.json to cache the response
+      // Override res.json to capture response data
       const originalJson = res.json.bind(res);
 
       res.json = function (data: unknown) {
         responseData = data;
-        if (res.headersSent) {
-          console.log('Headers already sent, skipping json override');
+        responseSent = true;
+
+        // Only send response if not already sent and headers not sent
+        if (!res.headersSent) {
+          return originalJson(data);
+        } else {
+          console.warn('Headers already sent, cannot send response');
           return res;
         }
-        return originalJson(data);
       };
 
-      // Call next handler
+      // Call next handler to process the request
       next();
 
       // Wait for response to be sent and cache it
       res.on('finish', async () => {
-        if (res.statusCode === 200 && responseData) {
+        // Only cache if we got a successful response and captured the data
+        if (res.statusCode === 200 && responseData && responseSent) {
           try {
             const cacheSetStart = performance.now();
             await redisClient.setEx(key, ttl, JSON.stringify(responseData));
             const cacheSetDuration = performance.now() - cacheSetStart;
+            console.log(`[${req.originalUrl}] Response cached in ${Math.round(cacheSetDuration * 100) / 100}ms`);
           } catch (cacheError) {
             console.error(`Redis cache set error for key ${key}:`, cacheError);
           }

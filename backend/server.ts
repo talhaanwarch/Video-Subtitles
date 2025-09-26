@@ -17,7 +17,7 @@ const app = express();
 app.use(helmet());
 
 app.use(cors({
-    origin: env.NODE_ENV === 'production' ? ["your-frontend-url"] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'],
+    origin: env.NODE_ENV === 'production' ? [env.FRONTEND_URL] : ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:5174'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
@@ -77,12 +77,15 @@ initializeQuotaScheduler();
 
 try {
     await connectRedis();
+    (global as any).__redisAvailable = true;
+    console.log('Redis cache is available');
 } catch (error) {
     console.error('Failed to connect to Redis:', error);
-    console.warn('Server will continue without Redis caching');
+    console.warn('Server will continue without Redis caching - all cache operations will fall back to database');
+    (global as any).__redisAvailable = false;
 }
 
-app.listen(env.PORT, () => {
+const server = app.listen(env.PORT, () => {
     console.log(`🚀 Node.js server running on port ${env.PORT}`);
     console.log(`📊 Environment: ${env.NODE_ENV}`);
     console.log(`🔗 Health check available at: http://localhost:${env.PORT}/health`);
@@ -104,8 +107,25 @@ process.on('uncaughtException', (error) => {
 // Graceful shutdown
 const gracefulShutdown = async (signal: string) => {
   console.log(`${signal} received, shutting down gracefully`);
-  await disconnectRedis();
-  process.exit(0);
+
+  try {
+    await disconnectRedis();
+    console.log('Redis disconnected successfully');
+  } catch (error) {
+    console.error('Error during Redis disconnection:', error);
+  }
+
+  // Close the server if it's running
+  server?.close(() => {
+    console.log('HTTP server closed');
+    process.exit(0);
+  });
+
+  // Force exit after 10 seconds if server doesn't close gracefully
+  setTimeout(() => {
+    console.error('Could not close connections in time, forcefully shutting down');
+    process.exit(1);
+  }, 10000);
 };
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

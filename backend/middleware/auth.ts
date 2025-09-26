@@ -28,28 +28,26 @@ const MEMORY_CACHE_TTL = 60 * 1000; // 60 seconds
 const MAX_MEMORY_CACHE_SIZE = 100; // Limit memory cache size
 
 // Track ongoing auth requests to prevent race conditions
-const ongoingAuthRequests = new Map<string, Promise<any> | { promise: Promise<any>; startTime: number }>();
+// Always use object format for consistency
+const ongoingAuthRequests = new Map<string, { promise: Promise<any>; startTime: number; cleanup: () => void }>();
+const MAX_ONGOING_AUTH_REQUESTS = 1000; // Prevent memory leaks from too many concurrent requests
 
 // Clean up failed auth requests periodically to prevent memory leaks
 setInterval(() => {
     const now = Date.now();
     let cleanedCount = 0;
     for (const [key, value] of ongoingAuthRequests.entries()) {
-        // Handle both old Promise format and new object format
-        const startTime = value && typeof value === 'object' && 'startTime' in value
-            ? (value as { promise: Promise<any>; startTime: number }).startTime
-            : (value as any)?.startTime || 0;
-
         // If request is still pending after 30 seconds, it's likely stuck
-        if (startTime > 0 && now - startTime > 30000) {
-            ongoingAuthRequests.delete(key);
+        if (now - value.startTime > 30000) {
+            console.warn(`Cleaning up stuck auth request for key: ${key} (running for ${now - value.startTime}ms)`);
+            value.cleanup();
             cleanedCount++;
         }
     }
     if (cleanedCount > 0) {
         console.log(`Cleaned ${cleanedCount} stuck auth requests`);
     }
-}, 60000); // Run every minute
+}, 30000); // Run every 30 seconds for more responsive cleanup
 
 // Clean expired entries and maintain cache size
 function cleanMemoryCache() {
@@ -117,12 +115,30 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
         // Prevent race conditions for concurrent requests with same token
         const userAuthKey = `auth:${token}`;
-        let ongoingAuthValue = ongoingAuthRequests.get(userAuthKey);
-        let ongoingAuth: Promise<any>;
+        let ongoingAuthRequest = ongoingAuthRequests.get(userAuthKey);
 
-        if (!ongoingAuthValue) {
+        if (!ongoingAuthRequest) {
+            // Prevent memory leaks by limiting concurrent auth requests
+            if (ongoingAuthRequests.size >= MAX_ONGOING_AUTH_REQUESTS) {
+                console.warn(`Too many ongoing auth requests (${ongoingAuthRequests.size}), rejecting request`);
+                return res.status(503).json({
+                    error: "ServiceUnavailable",
+                    message: "Server is temporarily overloaded, please try again",
+                    details: "Too many concurrent authentication requests"
+                });
+            }
+
             // Start new auth process
             const startTime = Date.now();
+            let cleanupCalled = false;
+
+            const cleanup = () => {
+                if (!cleanupCalled) {
+                    cleanupCalled = true;
+                    ongoingAuthRequests.delete(userAuthKey);
+                }
+            };
+
             const authPromise = (async () => {
                 try {
                     const jwtStart = performance.now();
@@ -140,22 +156,15 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
                 }
             })();
 
-            // Store both promise and startTime in the map
-            ongoingAuthRequests.set(userAuthKey, { promise: authPromise, startTime });
-            ongoingAuth = authPromise;
+            // Store the request with cleanup function
+            ongoingAuthRequest = { promise: authPromise, startTime, cleanup };
+            ongoingAuthRequests.set(userAuthKey, ongoingAuthRequest);
 
-            // Clean up after completion
-            ongoingAuth.finally(() => {
-                ongoingAuthRequests.delete(userAuthKey);
-            });
-        } else {
-            // Use existing auth request
-            ongoingAuth = ongoingAuthValue && typeof ongoingAuthValue === 'object' && 'promise' in ongoingAuthValue
-                ? (ongoingAuthValue as { promise: Promise<any>; startTime: number }).promise
-                : ongoingAuthValue as Promise<any>;
+            // Clean up after completion or failure
+            authPromise.finally(cleanup);
         }
 
-        supabaseUser = await ongoingAuth;
+        supabaseUser = await ongoingAuthRequest.promise;
 
         // Redis cache check for dbUser
         const cacheKey = `user:${supabaseUser.id}`;

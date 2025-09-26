@@ -13,6 +13,7 @@ const envSchema  = z.object({
 
     PORT: z.string().transform(Number).default(4000),
     NODE_ENV: z.enum(['development','production','test']).default("development"),
+    FRONTEND_URL: z.string().min(1, "Frontend URL required"),
     PYTHON_API_URL: z.string().min(1, "Python API URL required"),
 
     // AWS S3 Configuration (now required)
