@@ -12,6 +12,12 @@ import {
   getTierFeaturesKey,
 } from '../utils/cacheKeys.js';
 
+// Auth info interface for request timing data
+interface AuthInfo {
+  duration: number;
+  cacheStatus: string;
+}
+
 interface CacheMiddlewareOptions {
   keyGenerator: (req: Request) => string;
   ttl: number;
@@ -35,7 +41,7 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       const cacheStatus = cached ? "hit" : "miss";
       const cacheDurationMs = Math.round(cacheDuration * 100) / 100;
 
-      const authInfo = (req as any).authInfo;
+      const authInfo = (req as Request & { authInfo?: AuthInfo }).authInfo;
       const total = authInfo ? authInfo.duration + cacheDurationMs : cacheDurationMs;
 
       console.log(`[${req.originalUrl}] Endpoint: ${cacheDurationMs}ms (${cacheStatus}) Total: ${Math.round(total * 100) / 100}ms`);
@@ -45,11 +51,13 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
         return;
       }
 
+      // Store response data in a request-scoped variable to prevent race conditions
+      let responseData: unknown;
+
       // Override res.json to cache the response
       const originalJson = res.json.bind(res);
-      let responseData: any;
 
-      res.json = function (data: any) {
+      res.json = function (data: unknown) {
         responseData = data;
         if (res.headersSent) {
           console.log('Headers already sent, skipping json override');
@@ -77,7 +85,7 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
     } catch (error) {
       const cacheDuration = performance.now() - cacheStart;
       const cacheDurationMs = Math.round(cacheDuration * 100) / 100;
-      const authInfo = (req as any).authInfo;
+      const authInfo = (req as Request & { authInfo?: AuthInfo }).authInfo;
       const total = authInfo ? authInfo.duration + cacheDurationMs : cacheDurationMs;
       console.log(`[${req.originalUrl}] Endpoint: ${cacheDurationMs}ms (error) Total: ${Math.round(total * 100) / 100}ms`);
       // Fallback to DB - just call next

@@ -5,29 +5,80 @@ import { supabase, supabaseAdmin } from "../config/supabase.js";
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
 import redisClient from '../lib/redis.js';
+import { User } from "../types/prisma.js";
+
+// JWT payload interface
+interface JwtPayload {
+  exp: number;
+  iat: number;
+  sub: string;
+  email?: string;
+  [key: string]: unknown;
+}
+
+// Auth info interface for request timing data
+interface AuthInfo {
+  duration: number;
+  cacheStatus: string;
+}
 
 // In-memory cache for ultra-fast access (last 100 users, 30 seconds)
-const memoryCache = new Map<string, { user: any; expires: number }>();
+const memoryCache = new Map<string, { user: User; expires: number }>();
 const MEMORY_CACHE_TTL = 60 * 1000; // 60 seconds
 const MAX_MEMORY_CACHE_SIZE = 100; // Limit memory cache size
 
 // Track ongoing auth requests to prevent race conditions
-const ongoingAuthRequests = new Map<string, Promise<any>>();
+const ongoingAuthRequests = new Map<string, Promise<any> | { promise: Promise<any>; startTime: number }>();
+
+// Clean up failed auth requests periodically to prevent memory leaks
+setInterval(() => {
+    const now = Date.now();
+    let cleanedCount = 0;
+    for (const [key, value] of ongoingAuthRequests.entries()) {
+        // Handle both old Promise format and new object format
+        const startTime = value && typeof value === 'object' && 'startTime' in value
+            ? (value as { promise: Promise<any>; startTime: number }).startTime
+            : (value as any)?.startTime || 0;
+
+        // If request is still pending after 30 seconds, it's likely stuck
+        if (startTime > 0 && now - startTime > 30000) {
+            ongoingAuthRequests.delete(key);
+            cleanedCount++;
+        }
+    }
+    if (cleanedCount > 0) {
+        console.log(`Cleaned ${cleanedCount} stuck auth requests`);
+    }
+}, 60000); // Run every minute
 
 // Clean expired entries and maintain cache size
 function cleanMemoryCache() {
     const now = Date.now();
     let cleanedCount = 0;
 
+    // First pass: remove only expired entries
     for (const [key, value] of memoryCache.entries()) {
-        if (value.expires <= now || memoryCache.size > MAX_MEMORY_CACHE_SIZE) {
+        if (value.expires <= now) {
+            memoryCache.delete(key);
+            cleanedCount++;
+        }
+    }
+
+    // Second pass: if cache is still too large, remove oldest entries until we're under the limit
+    if (memoryCache.size > MAX_MEMORY_CACHE_SIZE) {
+        const entries = Array.from(memoryCache.entries());
+        // Sort by expiration time (oldest first)
+        entries.sort((a, b) => a[1].expires - b[1].expires);
+
+        while (memoryCache.size > MAX_MEMORY_CACHE_SIZE && entries.length > 0) {
+            const [key] = entries.shift()!;
             memoryCache.delete(key);
             cleanedCount++;
         }
     }
 
     if (cleanedCount > 0) {
-        console.log(`Cleaned ${cleanedCount} expired entries from memory cache`);
+        console.log(`Cleaned ${cleanedCount} entries from memory cache`);
     }
 }
 
@@ -52,7 +103,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
             const authDuration = performance.now() - authStart;
             const authDurationMs = Math.round(authDuration * 100) / 100;
             console.log(`[${req.originalUrl}] Auth: ${authDurationMs}ms (memory hit)`);
-            (req as any).authInfo = { duration: authDurationMs, cacheStatus: 'memory_hit' };
+            (req as Request & { authInfo?: AuthInfo }).authInfo = { duration: authDurationMs, cacheStatus: 'memory_hit' };
             next();
             return;
         }
@@ -66,11 +117,13 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
         // Prevent race conditions for concurrent requests with same token
         const userAuthKey = `auth:${token}`;
-        let ongoingAuth = ongoingAuthRequests.get(userAuthKey);
+        let ongoingAuthValue = ongoingAuthRequests.get(userAuthKey);
+        let ongoingAuth: Promise<any>;
 
-        if (!ongoingAuth) {
+        if (!ongoingAuthValue) {
             // Start new auth process
-            ongoingAuth = (async () => {
+            const startTime = Date.now();
+            const authPromise = (async () => {
                 try {
                     const jwtStart = performance.now();
                     // Use Supabase admin client for faster JWT verification (bypasses RLS)
@@ -86,12 +139,20 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
                     throw new Error("Invalid or expired token");
                 }
             })();
-            ongoingAuthRequests.set(userAuthKey, ongoingAuth);
+
+            // Store both promise and startTime in the map
+            ongoingAuthRequests.set(userAuthKey, { promise: authPromise, startTime });
+            ongoingAuth = authPromise;
 
             // Clean up after completion
             ongoingAuth.finally(() => {
                 ongoingAuthRequests.delete(userAuthKey);
             });
+        } else {
+            // Use existing auth request
+            ongoingAuth = ongoingAuthValue && typeof ongoingAuthValue === 'object' && 'promise' in ongoingAuthValue
+                ? (ongoingAuthValue as { promise: Promise<any>; startTime: number }).promise
+                : ongoingAuthValue as Promise<any>;
         }
 
         supabaseUser = await ongoingAuth;
@@ -104,6 +165,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
             cachedUserStr = await redisClient.get(cacheKey);
         } catch (redisError) {
             console.warn(`[${req.originalUrl}] Redis cache error (continuing with DB):`, redisError instanceof Error ? redisError.message : String(redisError));
+            // Continue without cache - this is not a fatal error
         }
         const cacheDuration = performance.now() - cacheStart;
         const cacheStatus = cachedUserStr ? "hit" : "miss";
@@ -116,7 +178,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
             const authDuration = performance.now() - authStart;
             const authDurationMs = Math.round(authDuration * 100) / 100;
             console.log(`[${req.originalUrl}] Auth: ${authDurationMs}ms (${cacheStatus}) - Cache lookup: ${Math.round(cacheDuration * 100) / 100}ms`);
-            (req as any).authInfo = { duration: authDurationMs, cacheStatus };
+            (req as Request & { authInfo?: AuthInfo }).authInfo = { duration: authDurationMs, cacheStatus };
             next();
             return;
         }
@@ -124,28 +186,39 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         // user:supabaseUser is just renaming
 
         // create user in database
-        let dbUser = await prisma.user.findUnique({where:{id:supabaseUser.id}});
+        let dbUser;
+        try {
+            dbUser = await prisma.user.findUnique({where:{id:supabaseUser.id}});
+        } catch (dbError) {
+            console.error(`[${req.originalUrl}] Database error finding user:`, dbError instanceof Error ? dbError.message : String(dbError));
+            throw new Error("Database connection error");
+        }
 
         if (!dbUser){
-            dbUser = await prisma.user.create({data:{
-                id: supabaseUser.id,
-                email: supabaseUser.email || '',
-                name: supabaseUser?.user_metadata?.name,
-            }})
+            try {
+                dbUser = await prisma.user.create({data:{
+                    id: supabaseUser.id,
+                    email: supabaseUser.email || '',
+                    name: supabaseUser?.user_metadata?.name,
+                }})
 
-            // Create UserQuota record for new user with FREE tier
-            await prisma.userQuota.create({
-                data: {
-                    userId: dbUser.id,
-                    tier: 'FREE',
-                    monthlyVideosUsed: 0,
-                    monthlyAudiosUsed: 0,
-                }
-            })
+                // Create UserQuota record for new user with FREE tier
+                await prisma.userQuota.create({
+                    data: {
+                        userId: dbUser.id,
+                        tier: 'FREE',
+                        monthlyVideosUsed: 0,
+                        monthlyAudiosUsed: 0,
+                    }
+                })
+            } catch (createError) {
+                console.error(`[${req.originalUrl}] Database error creating user:`, createError instanceof Error ? createError.message : String(createError));
+                throw new Error("Failed to create user in database");
+            }
         }
 
         // Cache dbUser with proper TTL
-        const payload = jwt.decode(token) as any;
+        const payload = jwt.decode(token) as JwtPayload | null;
         if (payload && payload.exp) {
             const ttlMs = payload.exp * 1000 - Date.now();
             if (ttlMs > 0) {
@@ -154,6 +227,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
                     await redisClient.set(cacheKey, JSON.stringify(dbUser), { EX: Math.ceil(ttlMs / 1000) });
                 } catch (redisSetError) {
                     console.warn(`[${req.originalUrl}] Redis cache set error:`, redisSetError instanceof Error ? redisSetError.message : String(redisSetError));
+                    // Continue without cache - this is not a fatal error
                 }
                 const cacheSetDuration = performance.now() - cacheSetStart;
 
@@ -165,7 +239,6 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
                     cleanMemoryCache();
                 }
 
-                console.log(`[${req.originalUrl}] User cached with TTL: ${Math.ceil(ttlMs / 1000)}s`);
             }
         }
 
@@ -173,7 +246,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         const authDuration = performance.now() - authStart;
         const authDurationMs = Math.round(authDuration * 100) / 100;
         console.log(`[${req.originalUrl}] Auth: ${authDurationMs}ms (${cacheStatus})`);
-        (req as any).authInfo = { duration: authDurationMs, cacheStatus };
+        (req as Request & { authInfo?: AuthInfo }).authInfo = { duration: authDurationMs, cacheStatus };
         next();
     } catch (error) {
         const authDuration = performance.now() - authStart;
@@ -182,13 +255,39 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
 
         if (error instanceof Error) {
             if (error.message === "Invalid authorization header") {
-                return res.status(400).json({message: "Invalid authorization header"});
+                return res.status(400).json({
+                    error: "InvalidAuthorizationHeader",
+                    message: "Authorization header must be in format 'Bearer <token>'",
+                    details: "Please check your request headers and ensure you include a valid Bearer token"
+                });
             }
             if (error.message === "Invalid or expired token") {
-                return res.status(401).json({message: "Authentication failed"});
+                return res.status(401).json({
+                    error: "InvalidOrExpiredToken",
+                    message: "Your session has expired or the token is invalid",
+                    details: "Please log in again to get a new access token"
+                });
+            }
+            if (error.message === "Database connection error") {
+                return res.status(503).json({
+                    error: "ServiceUnavailable",
+                    message: "Database connection error",
+                    details: "Please try again in a few moments"
+                });
+            }
+            if (error.message === "Failed to create user in database") {
+                return res.status(500).json({
+                    error: "UserCreationFailed",
+                    message: "Failed to create user account",
+                    details: "Please contact support if this issue persists"
+                });
             }
         }
 
-        res.status(500).json({message: "Internal server error"});
+        res.status(500).json({
+            error: "InternalServerError",
+            message: "An unexpected error occurred during authentication",
+            details: env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : "Please try again later"
+        });
     }
 }

@@ -75,21 +75,42 @@ cron.schedule('0 0 1 * *', async () => {
 // Initialize schedulers
 initializeQuotaScheduler();
 
-await connectRedis();
+try {
+    await connectRedis();
+} catch (error) {
+    console.error('Failed to connect to Redis:', error);
+    console.warn('Server will continue without Redis caching');
+}
 
 app.listen(env.PORT, () => {
     console.log(`🚀 Node.js server running on port ${env.PORT}`);
+    console.log(`📊 Environment: ${env.NODE_ENV}`);
+    console.log(`🔗 Health check available at: http://localhost:${env.PORT}/health`);
+});
+
+// Global error handlers to prevent server crashes
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Promise Rejection at:', promise, 'reason:', reason);
+  // Don't exit the process, just log the error
+  console.error('Server continuing despite unhandled promise rejection');
+});
+
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught Exception:', error);
+  // Don't exit the process, just log the error
+  console.error('Server continuing despite uncaught exception');
 });
 
 // Graceful shutdown
-process.on('SIGTERM', async () => {
-  console.log('SIGTERM received, shutting down gracefully');
+const gracefulShutdown = async (signal: string) => {
+  console.log(`${signal} received, shutting down gracefully`);
   await disconnectRedis();
   process.exit(0);
-});
+};
 
-process.on('SIGINT', async () => {
-  console.log('SIGINT received, shutting down gracefully');
-  await disconnectRedis();
-  process.exit(0);
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+
+app.listen(env.PORT, () => {
+    console.log(`🚀 Node.js server running on port ${env.PORT}`);
 });
