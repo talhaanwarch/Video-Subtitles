@@ -34,6 +34,13 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
     const ttl = options.ttl;
     const cacheStart = performance.now();
 
+    // Skip caching if Redis unavailable
+    if (!(global as any).__redisAvailable) {
+      console.log(`[${req.originalUrl}] Skipping cache (Redis unavailable)`);
+      next();
+      return;
+    }
+
     try {
       // Check cache first
       const cached = await redisClient.get(key);
@@ -77,8 +84,8 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
 
       // Wait for response to be sent and cache it
       res.on('finish', async () => {
-        // Only cache if we got a successful response and captured the data
-        if (res.statusCode === 200 && responseData && responseSent) {
+        // Only cache if successful 2xx response and captured JSON data
+        if (res.statusCode >= 200 && res.statusCode < 300 && responseData && responseSent && typeof responseData === 'object') {
           try {
             const cacheSetStart = performance.now();
             await redisClient.setEx(key, ttl, JSON.stringify(responseData));

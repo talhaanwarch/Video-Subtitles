@@ -14,7 +14,7 @@ import { artifactService } from "../services/artifactService.js";
 import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from "../utils/configValidation.js";
 import { VideoStatus } from "@prisma/client";
 import { QuotaService } from "../services/quotaService.js";
-import { invalidateQuota, invalidateVideoList } from "../services/cacheInvalidation.js";
+import { invalidateQuota, invalidateVideoList, invalidateVideoStatus } from "../services/cacheInvalidation.js";
 
 
 const router = Router();
@@ -134,6 +134,7 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
             }
           });
           console.log(`[Quota] Blocked upload for user ${authReq.user.id}, ${quotaType} ${videoId}: ${quotaResult.reason}`);
+          await invalidateVideoStatus(videoId);
           throw new Error(quotaResult.reason || 'Quota limit exceeded');
         }
 
@@ -167,6 +168,7 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
           }
         });
         console.log(`[Upload] Marked media ${videoId} as UPLOADED`);
+        await invalidateVideoStatus(videoId);
         
         // Step 4: Start processing
         const cfgWithMime: ProcessingConfigInternal = {
@@ -203,6 +205,7 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
               updatedAt: new Date()
             }
           });
+          await invalidateVideoStatus(videoId);
         } catch (updateError) {
           console.error('Failed to update video status after error:', updateError);
         }
@@ -296,6 +299,7 @@ router.patch('/:id/duration', internalAuthMiddleware, async (req: Request, res: 
       });
 
       console.log(`[Quota] Video ${id} failed: duration ${duration}s exceeds limit for user ${video.userId}`);
+      await invalidateVideoStatus(id);
       return res.status(400).json({ message: durationValidation.reason });
     }
 
@@ -310,6 +314,7 @@ router.patch('/:id/duration', internalAuthMiddleware, async (req: Request, res: 
     });
 
     console.log(`[Duration] Validated and updated video ${id}: ${duration} seconds (user: ${video.userId})`);
+    await invalidateVideoStatus(id);
     res.json({ duration: updatedVideo.duration });
 
   } catch (error) {
