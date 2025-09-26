@@ -69,12 +69,34 @@ export const invalidateVideoArtifacts = async (userId: string): Promise<void> =>
  * @param userId - The user's ID
  */
 export const invalidateAnalytics = async (userId: string): Promise<void> => {
-  try {
-    const fullKey = getAnalyticsFullKey(userId);
-    const summaryKey = getAnalyticsSummaryKey(userId);
-    await Promise.all([redisClient.del(fullKey), redisClient.del(summaryKey)]);
-    console.log(`Invalidated analytics caches for user: ${userId}`);
-  } catch (error) {
-    console.error(`Error invalidating analytics cache for user ${userId}:`, error);
-  }
+   try {
+     const fullKey = getAnalyticsFullKey(userId);
+     const summaryKey = getAnalyticsSummaryKey(userId);
+     await Promise.all([redisClient.del(fullKey), redisClient.del(summaryKey)]);
+     console.log(`Invalidated analytics caches for user: ${userId}`);
+   } catch (error) {
+     console.error(`Error invalidating analytics cache for user ${userId}:`, error);
+   }
+};
+
+/**
+ * Invalidate user auth cache (used when user logs out or session changes).
+ * @param userId - The user's ID
+ */
+export const invalidateUserAuth = async (userId: string): Promise<void> => {
+   try {
+     const redisKey = `user:${userId}`;
+     const memoryKey = `mem:${userId}`;
+
+     // Clear Redis cache
+     await redisClient.del(redisKey);
+
+     // Clear memory cache (this is synchronous)
+     // Note: Memory cache is managed in auth middleware, so we don't need to clear it here
+     // as it will be refreshed on next auth request
+
+     console.log(`Invalidated user auth cache for user: ${userId}`);
+   } catch (error) {
+     console.error(`Error invalidating user auth cache for user ${userId}:`, error);
+   }
 };

@@ -3,7 +3,7 @@ import { authMiddleware } from "../middleware/auth.js";
 import { LoginRequest, RegisterRequest, AuthResponse, AuthRequest } from "../types/auth.js";
 import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
-import redisClient from "../lib/redis.js";
+import { invalidateUserAuth } from "../services/cacheInvalidation.js";
 
 const router = Router();
 
@@ -146,7 +146,7 @@ router.post("/logout",authMiddleware, async (req: Request, res: Response) => {
     }
 
     // Invalidate user cache on logout
-    await redisClient.del(`user:${userId}`);
+    await invalidateUserAuth(userId);
 
     return res.status(200).json({ message: "Logged out successfully" });
 })
