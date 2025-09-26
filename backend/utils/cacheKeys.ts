@@ -1,3 +1,5 @@
+import * as crypto from 'crypto';
+
 const CACHE_PREFIX = 'subtitle:';
 
 /**
@@ -73,4 +75,14 @@ export const getAnalyticsFullKey = (userId: string): string => {
  */
 export const getAnalyticsRangeKey = (userId: string, start: string, end: string): string => {
   return `${CACHE_PREFIX}analytics:range:user:${userId}:${start}:${end}`;
+};
+
+/**
+ * Generate cache key for authentication data using hashed token.
+ * @param token - The access token (Bearer removed)
+ * @returns Cache key string
+ */
+export const getAuthKey = (token: string): string => {
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  return `${CACHE_PREFIX}auth:token:${tokenHash}`;
 };

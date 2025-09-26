@@ -3,6 +3,8 @@ import { authMiddleware } from "../middleware/auth.js";
 import { LoginRequest, RegisterRequest, AuthResponse, AuthRequest } from "../types/auth.js";
 import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
+import redisClient from "../lib/redis.js";
+import { getAuthKey } from "../utils/cacheKeys.js";
 
 const router = Router();
 
@@ -84,6 +86,17 @@ router.post("/register", async (req: Request, res: Response) => {
             accessToken: data.session.access_token,
             refreshToken: data.session.refresh_token,
         }
+
+        // Cache auth data for the new session
+        const cacheSetStart = performance.now();
+        const cacheKey = getAuthKey(data.session.access_token);
+        const cacheData = {
+            supabaseUser: data.user,
+            dbUser: newUser
+        };
+        await redisClient.setEx(cacheKey, 3600, JSON.stringify(cacheData));
+        console.log(`Register auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+
         return res.status(201).json({ response });
     } else {
         // Email confirmation enabled - user must verify email first
@@ -132,6 +145,16 @@ router.post("/login", async (req: Request, res: Response) => {
         refreshToken: data.session.refresh_token,
     }
 
+    // Cache auth data for the session
+    const cacheSetStart = performance.now();
+    const cacheKey = getAuthKey(data.session.access_token);
+    const cacheData = {
+        supabaseUser: data.user,
+        dbUser: user
+    };
+    await redisClient.setEx(cacheKey, 3600, JSON.stringify(cacheData));
+    console.log(`Login auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+
     return res.status(200).json({ response });
 });
 
@@ -142,6 +165,12 @@ router.post("/logout",authMiddleware, async (req: Request, res: Response) => {
     if (!token) {
         return res.status(401).json({ message: "Unauthorized" });
     }
+
+    // Invalidate auth cache
+    const cacheDelStart = performance.now();
+    const cacheKey = getAuthKey(token);
+    await redisClient.del(cacheKey);
+    console.log(`Logout auth cache delete execution time: ${Math.round(performance.now() - cacheDelStart)}ms`);
 
     const { error } = await supabase.auth.signOut();
 
