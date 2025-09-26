@@ -3,6 +3,7 @@ import { authMiddleware } from "../middleware/auth.js";
 import { LoginRequest, RegisterRequest, AuthResponse, AuthRequest } from "../types/auth.js";
 import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
+import redisClient from "../lib/redis.js";
 
 const router = Router();
 
@@ -136,18 +137,16 @@ router.post("/login", async (req: Request, res: Response) => {
 });
 
 router.post("/logout",authMiddleware, async (req: Request, res: Response) => {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.replace("Bearer ", "");
-
-    if (!token) {
-        return res.status(401).json({ message: "Unauthorized" });
-    }
+    const userId = (req as AuthRequest).user.id;
 
     const { error } = await supabase.auth.signOut();
 
     if (error) {
         return res.status(500).json({ message: `Failed to logout ${error}` });
     }
+
+    // Invalidate user cache on logout
+    await redisClient.del(`user:${userId}`);
 
     return res.status(200).json({ message: "Logged out successfully" });
 })

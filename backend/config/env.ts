@@ -7,6 +7,7 @@ const envSchema  = z.object({
     SUPABASE_URL: z.string().min(1,"Supabase URL Required"),
     SUPABASE_ANON_KEY: z.string().min(1,"Supabase Annon Key Required"),
     SUPABASE_SERVICE_KEY: z.string().min(1,"Supabase Service Key Required"),
+    SUPABASE_JWT_SECRET: z.string().min(1,"Supabase JWT Secret Required"),
 
     DATABASE_URL: z.string().min(1, "Database URL required"),
 

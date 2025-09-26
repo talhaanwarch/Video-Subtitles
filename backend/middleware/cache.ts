@@ -31,19 +31,23 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       // Check cache
       const cached = await redisClient.get(key);
       if (cached) {
-        console.log(`Cache hit for key: ${key}`);
+        //console.log(`Cache hit for key: ${key}`);
         res.json(JSON.parse(cached));
         return;
       }
 
-      console.log(`Cache miss for key: ${key}`);
+      // console.log(`Cache miss for key: ${key}`);
 
       // Override res.json to cache the response
       const originalJson = res.json.bind(res);
       let responseData: any;
-
+    
       res.json = function (data: any) {
         responseData = data;
+        if (res.headersSent) {
+          console.log('Headers already sent, skipping json override');
+          return res;
+        }
         return originalJson(data);
       };
 
@@ -55,7 +59,7 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
         if (res.statusCode === 200 && responseData) {
           try {
             await redisClient.setEx(key, ttl, JSON.stringify(responseData));
-            console.log(`Cached data for key: ${key} with TTL ${ttl}s`);
+            //console.log(`Cached data for key: ${key} with TTL ${ttl}s`);
           } catch (cacheError) {
             console.error(`Redis cache set error for key ${key}:`, cacheError);
           }
@@ -90,7 +94,7 @@ export const tierFeaturesCacheMiddleware = createCacheMiddleware({
  */
 export const videoStatusCacheMiddleware = createCacheMiddleware({
   keyGenerator: (req) => getVideoStatusKey(req.params.videoId as string),
-  ttl: 1,
+  ttl: 30,
 });
 
 /**

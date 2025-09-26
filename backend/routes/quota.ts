@@ -36,7 +36,9 @@ router.get('/usage-limits', authMiddleware, quotaCacheMiddleware, async (req: Re
       res.json(response);
     } catch (error) {
       console.error('Error fetching user quota:', error);
-      res.status(500).json({ error: 'Failed to fetch quota information' });
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Failed to fetch quota information' });
+      }
     }
   });
   
@@ -50,10 +52,12 @@ try {
     }
 
     res.json(tierFeatures);
-} catch (error) {
+  } catch (error) {
     console.error('Error fetching user tier features:', error);
-    res.status(500).json({ error: 'Failed to fetch tier features' });
-}
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to fetch tier features' });
+    }
+  }
 });
 
 export default router;
