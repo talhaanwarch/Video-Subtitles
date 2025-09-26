@@ -11,6 +11,9 @@ const memoryCache = new Map<string, { user: any; expires: number }>();
 const MEMORY_CACHE_TTL = 60 * 1000; // 60 seconds
 const MAX_MEMORY_CACHE_SIZE = 100; // Limit memory cache size
 
+// Track ongoing auth requests to prevent race conditions
+const ongoingAuthRequests = new Map<string, Promise<any>>();
+
 // Clean expired entries and maintain cache size
 function cleanMemoryCache() {
     const now = Date.now();
@@ -54,32 +57,54 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
             return;
         }
 
-        // Clean cache periodically (every 10 cache misses)
-        if (Math.random() < 0.1) {
+        // Clean cache periodically (every 100 requests)
+        if (Math.random() < 0.01) {
             cleanMemoryCache();
         }
 
         let supabaseUser;
 
-        try {
-            const jwtStart = performance.now();
-            // Use Supabase admin client for faster JWT verification (bypasses RLS)
-            const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
-            if (error || !user) {
-                throw new Error("Invalid or expired token");
-            }
-            supabaseUser = user;
-            const jwtDuration = performance.now() - jwtStart;
-            console.log(`[${req.originalUrl}] Supabase JWT verification: ${Math.round(jwtDuration * 100) / 100}ms`);
-        } catch (jwtErr) {
-            console.error(`[${req.originalUrl}] JWT verification failed:`, jwtErr instanceof Error ? jwtErr.message : String(jwtErr));
-            throw new Error("Invalid or expired token");
+        // Prevent race conditions for concurrent requests with same token
+        const userAuthKey = `auth:${token}`;
+        let ongoingAuth = ongoingAuthRequests.get(userAuthKey);
+
+        if (!ongoingAuth) {
+            // Start new auth process
+            ongoingAuth = (async () => {
+                try {
+                    const jwtStart = performance.now();
+                    // Use Supabase admin client for faster JWT verification (bypasses RLS)
+                    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+                    if (error || !user) {
+                        throw new Error("Invalid or expired token");
+                    }
+                    const jwtDuration = performance.now() - jwtStart;
+                    console.log(`[${req.originalUrl}] Supabase JWT verification: ${Math.round(jwtDuration * 100) / 100}ms`);
+                    return user;
+                } catch (jwtErr) {
+                    console.error(`[${req.originalUrl}] JWT verification failed:`, jwtErr instanceof Error ? jwtErr.message : String(jwtErr));
+                    throw new Error("Invalid or expired token");
+                }
+            })();
+            ongoingAuthRequests.set(userAuthKey, ongoingAuth);
+
+            // Clean up after completion
+            ongoingAuth.finally(() => {
+                ongoingAuthRequests.delete(userAuthKey);
+            });
         }
+
+        supabaseUser = await ongoingAuth;
 
         // Redis cache check for dbUser
         const cacheKey = `user:${supabaseUser.id}`;
         const cacheStart = performance.now();
-        let cachedUserStr = await redisClient.get(cacheKey);
+        let cachedUserStr: string | null = null;
+        try {
+            cachedUserStr = await redisClient.get(cacheKey);
+        } catch (redisError) {
+            console.warn(`[${req.originalUrl}] Redis cache error (continuing with DB):`, redisError instanceof Error ? redisError.message : String(redisError));
+        }
         const cacheDuration = performance.now() - cacheStart;
         const cacheStatus = cachedUserStr ? "hit" : "miss";
 
@@ -125,7 +150,11 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
             const ttlMs = payload.exp * 1000 - Date.now();
             if (ttlMs > 0) {
                 const cacheSetStart = performance.now();
-                await redisClient.set(cacheKey, JSON.stringify(dbUser), { EX: Math.ceil(ttlMs / 1000) });
+                try {
+                    await redisClient.set(cacheKey, JSON.stringify(dbUser), { EX: Math.ceil(ttlMs / 1000) });
+                } catch (redisSetError) {
+                    console.warn(`[${req.originalUrl}] Redis cache set error:`, redisSetError instanceof Error ? redisSetError.message : String(redisSetError));
+                }
                 const cacheSetDuration = performance.now() - cacheSetStart;
 
                 // Also cache in memory for ultra-fast access (by token)

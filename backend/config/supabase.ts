@@ -38,7 +38,6 @@ export const supabaseAdmin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE
         global: {
             headers: {
                 'X-Client-Info': 'video-subtitles-backend-admin',
-                'Authorization': `Bearer ${env.SUPABASE_SERVICE_KEY}`, // Ensure service key is used
             },
             timeout: 5000, // Reduce timeout to 5 seconds
         },

@@ -25,9 +25,11 @@ export const connectRedis = async (): Promise<void> => {
   if (!redisClient.isOpen) {
     try {
       await redisClient.connect();
+      console.log('Redis connected successfully');
     } catch (error) {
       console.error('Failed to connect to Redis:', error);
-      throw error;
+      // Don't throw - allow the app to continue without Redis
+      console.warn('Continuing without Redis cache - operations will fall back to database');
     }
   }
 };

@@ -102,11 +102,11 @@ export const tierFeaturesCacheMiddleware = createCacheMiddleware({
 });
 
 /**
- * Cache middleware for video status (1s TTL, videoId key).
+ * Cache middleware for video status (5s TTL, videoId key).
  */
 export const videoStatusCacheMiddleware = createCacheMiddleware({
   keyGenerator: (req) => getVideoStatusKey(req.params.videoId as string),
-  ttl: 30,
+  ttl: 15,
 });
 
 /**
