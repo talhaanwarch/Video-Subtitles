@@ -10,6 +10,7 @@ import analyticsRoutes from './routes/analytics.js';
 import quotaRoutes from './routes/quota.js';
 import { QuotaService } from './services/quotaService.js';
 import { initializeQuotaScheduler } from './schedulers/quotaScheduler.js';
+import { connectRedis, disconnectRedis } from './lib/redis.js';
 
 const app = express();
 
@@ -74,6 +75,21 @@ cron.schedule('0 0 1 * *', async () => {
 // Initialize schedulers
 initializeQuotaScheduler();
 
+await connectRedis();
+
 app.listen(env.PORT, () => {
     console.log(`🚀 Node.js server running on port ${env.PORT}`);
+});
+
+// Graceful shutdown
+process.on('SIGTERM', async () => {
+  console.log('SIGTERM received, shutting down gracefully');
+  await disconnectRedis();
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  console.log('SIGINT received, shutting down gracefully');
+  await disconnectRedis();
+  process.exit(0);
 });
