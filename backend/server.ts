@@ -71,16 +71,21 @@ cron.schedule('0 0 1 * *', async () => {
         console.error('Failed to reset monthly quotas:', error);
     }
 });
-
 // Initialize schedulers
 initializeQuotaScheduler();
 
-await connectRedis();
+// Initialize Redis with fallback
+try {
+  await connectRedis();
+  console.log('Redis connected successfully');
+} catch (error) {
+  console.error('Failed to connect to Redis:', error);
+  console.log('Starting server in degraded mode without caching');
+}
 
 app.listen(env.PORT, () => {
     console.log(`🚀 Node.js server running on port ${env.PORT}`);
 });
-
 // Graceful shutdown
 process.on('SIGTERM', async () => {
   console.log('SIGTERM received, shutting down gracefully');
