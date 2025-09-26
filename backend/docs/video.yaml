@@ -1,0 +1,436 @@
+/api/video/upload:
+  post:
+    summary: Upload video or audio file for processing
+    description: Handles multipart upload of media file (video/audio), validates quota and config, uploads to S3, creates video record, and triggers background processing. Supports both video and audio uploads. Returns video ID and initial status.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    consumes:
+      - multipart/form-data
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            properties:
+              video:
+                type: string
+                format: binary
+                description: Video or audio file (max 100MB, video/* or audio/*)
+              audio:
+                type: string
+                format: binary
+                description: Alternative field for audio files
+              title:
+                type: string
+                example: My Video
+              description:
+                type: string
+              config:
+                type: string
+                description: "JSON string of processing configuration"
+                example: '{"video":{"input_language":"en"},"asr":{"backend":"local_whisper"}}'
+            required: [video]
+    responses:
+      201:
+        description: Upload accepted, processing started
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Video'
+      400:
+        description: Bad Request (invalid file, config, or quota exceeded)
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+            examples:
+              invalidFile:
+                value:
+                  error: ValidationError
+                  message: Invalid file type or size
+              invalidConfig:
+                value:
+                  error: ConfigValidationError
+                  message: Invalid processing config
+              quotaExceeded:
+                value:
+                  error: QuotaError
+                  message: "Monthly quota exceeded"
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      413:
+        description: Payload Too Large
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/{id}/duration:
+  patch:
+    summary: Update video duration (internal callback from Python processor)
+    description: Internal endpoint called by Python AI core to update video duration after analysis. Validates against user quota limits and refunds if exceeded. Not for public use.
+    tags: [Video/Internal]
+    security: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Video ID
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              duration:
+                type: number
+                format: float
+                example: 120.5
+            required: [duration]
+    responses:
+      200:
+        description: Duration updated successfully
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                duration:
+                  type: number
+                  format: float
+      400:
+        description: Invalid duration or quota exceeded
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      404:
+        description: Video not found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/status/{videoId}:
+  get:
+    summary: Get video processing status
+    description: Retrieves current status, progress, current step, and generated artifacts for a specific video. Requires authentication and video ownership.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: videoId
+        in: path
+        required: true
+        description: Unique video identifier
+        schema:
+          type: string
+          format: uuid
+    responses:
+      200:
+        description: Video status retrieved
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                status:
+                  type: string
+                  enum: [UPLOADING, UPLOADED, PROCESSING, COMPLETED, FAILED]
+                progress:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                currentStep:
+                  type: string
+                errorMessage:
+                  type: string
+                  nullable: true
+                artifacts:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Artifact'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      404:
+        description: Video not found or unauthorized access
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/list:
+  get:
+    summary: List user's videos
+    description: Returns a paginated list of videos uploaded by the authenticated user with basic information. Sorted by creation date descending.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [UPLOADING, UPLOADED, PROCESSING, COMPLETED, FAILED]
+    responses:
+      200:
+        description: List of videos
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                videos:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      title: { type: string }
+                      fileName: { type: string }
+                      status: { type: string, enum: [UPLOADING, UPLOADED, PROCESSING, COMPLETED, FAILED] }
+                      progress: { type: integer, minimum: 0, maximum: 100 }
+                      currentStep: { type: string, nullable: true }
+                      createdAt: { type: string, format: date-time }
+                      artifactCount: { type: integer }
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/artifacts:
+  get:
+    summary: Get paginated videos with full artifact details
+    description: Returns user's videos with complete artifact information for each video. Supports pagination. Requires authentication.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 10
+    responses:
+      200:
+        description: Paginated videos with artifacts
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                videos:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      title: { type: string }
+                      artifacts:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Artifact'
+                pagination:
+                  type: object
+                  properties:
+                    currentPage: { type: integer }
+                    totalPages: { type: integer }
+                    totalCount: { type: integer }
+                    limit: { type: integer }
+                    hasNext: { type: boolean }
+                    hasPrevious: { type: boolean }
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/{id}/url:
+  get:
+    summary: Get signed URL for original video file
+    description: Generates a temporary pre-signed S3 URL for secure access to the uploaded video file. Expires in 1 hour. Requires video ownership.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Video ID
+        schema:
+          type: string
+          format: uuid
+    responses:
+      200:
+        description: Signed URL generated
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignedUrlResponse'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      404:
+        description: Video not found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/{id}/ai-content:
+  post:
+    summary: Save AI-generated content for video (internal)
+    description: Internal endpoint to store AI-generated title, summary, and subtitles text from the processing pipeline. Not for public use.
+    tags: [Video/Internal]
+    security: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Video ID
+        schema:
+          type: string
+          format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              summary: { type: string, description: AI-generated video summary }
+              title: { type: string, description: AI-generated video title }
+              subtitlesText: { type: string, description: Raw subtitles text from transcription/LLM }
+            required: [summary, title, subtitlesText]
+    responses:
+      200:
+        description: AI content saved
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                success: { type: boolean, example: true }
+                aiContentId: { type: string, format: uuid }
+                message: { type: string, example: AI content saved successfully }
+      400:
+        description: Missing or invalid data
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      404:
+        description: Video not found
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
+/api/video/artifact/{id}/url:
+  get:
+    summary: Get signed URL for specific artifact
+    description: Generates a temporary pre-signed S3 URL for secure access to a generated artifact (e.g., SRT, VTT, final video). Expires in 1 hour. Requires artifact ownership via video.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Artifact ID
+        schema:
+          type: string
+          format: uuid
+    responses:
+      200:
+        description: Signed URL generated
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignedUrlResponse'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      404:
+        description: Artifact not found or not ready
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      500:
+        description: Internal Server Error
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
