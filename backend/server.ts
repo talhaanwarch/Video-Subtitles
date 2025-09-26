@@ -110,7 +110,3 @@ const gracefulShutdown = async (signal: string) => {
 
 process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
-
-app.listen(env.PORT, () => {
-    console.log(`🚀 Node.js server running on port ${env.PORT}`);
-});
