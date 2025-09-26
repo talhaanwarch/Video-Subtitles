@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { videoProcessor } from '../services/videoProcessor.js';
+import prisma from '../lib/prisma.js';
+import { invalidateVideoStatus, invalidateVideoList, invalidateAnalytics } from '../services/cacheInvalidation.js';
 import { artifactService } from '../services/artifactService.js';
 import { artifactUpload, getMaxBytesForArtifactType } from '../middleware/upload.js';
 import { internalAuthMiddleware } from '../middleware/internalAuth.js';
@@ -30,6 +32,27 @@ router.post('/progress', internalAuthMiddleware, async (req: Request, res: Respo
         }
 
         res.json({ message: 'Progress updated successfully' });
+
+        // Invalidate caches immediately after mutations to ensure frontend polls (status/list/analytics) get fresh data; TTL provides fallback but isn't instant for real-time UX
+        await invalidateVideoStatus(video_id);
+
+        if (error_message) {
+          // For error, only invalidate status
+        } else if (progress >= 100) {
+          // For completion, invalidate status, list, and analytics
+          const video = await prisma.video.findUnique({
+            where: { id: video_id },
+            select: { userId: true }
+          });
+          if (video && video.userId) {
+            await Promise.all([
+              invalidateVideoList(video.userId),
+              invalidateAnalytics(video.userId)
+            ]);
+          }
+        } else {
+          // For progress update, only invalidate status
+        }
 
     } catch (error) {
         console.error('Callback progress error:', error);

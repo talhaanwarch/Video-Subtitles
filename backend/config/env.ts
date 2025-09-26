@@ -20,6 +20,9 @@ const envSchema  = z.object({
     AWS_REGION: z.string().min(1, "AWS Region required"),
     AWS_S3_BUCKET_NAME: z.string().min(1, "AWS S3 Bucket Name required"),
 
+    // Redis Configuration
+    REDIS_URL: z.string().min(1, "Redis URL required"),
+
     // Internal API Security
     INTERNAL_API_KEY: z.string().min(1, "Internal API Key required"),
 
