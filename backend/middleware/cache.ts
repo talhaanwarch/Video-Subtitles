@@ -12,6 +12,29 @@ import {
   getTierFeaturesKey,
 } from '../utils/cacheKeys.js';
 
+function getCacheLabel(key: string): string {
+  let cleanKey = key;
+  if (key.startsWith('subtitle:')) {
+    cleanKey = key.slice(9);
+  }
+  const parts = cleanKey.split(':');
+  const type = parts[0];
+  switch (type) {
+    case 'analytics':
+      return `analytics:${parts[1] || 'full'}`;
+    case 'quota':
+      return 'quota:usage-limits';
+    case 'tier':
+      return 'quota:tier-features';
+    case 'status':
+      return 'video:status';
+    case 'videos':
+      return `video:${parts[1] || 'list'}`;
+    default:
+      return type || 'unknown';
+  }
+}
+
 interface CacheMiddlewareOptions {
   keyGenerator: (req: Request) => string;
   ttl: number;
@@ -27,22 +50,27 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
     const key = options.keyGenerator(req);
     const ttl = options.ttl;
 
+    const middlewareStart = performance.now();
     try {
       // Check cache
+      const getStart = performance.now();
       const cached = await redisClient.get(key);
+      const getTime = performance.now() - getStart;
+      const label = getCacheLabel(key);
       if (cached) {
-        console.log(`Cache hit for key: ${key}`);
+        console.log(`${label} hit execution time: ${Math.round(getTime)}ms`);
         res.json(JSON.parse(cached));
         return;
       }
 
-      console.log(`Cache miss for key: ${key}`);
-
-      // Override res.json to cache the response
+      // Override res.json to cache the response and log handler time
       const originalJson = res.json.bind(res);
       let responseData: any;
+      const handlerStart = performance.now();
 
       res.json = function (data: any) {
+        const handlerTime = performance.now() - handlerStart;
+        console.log(`${label} miss execution time: ${Math.round(handlerTime)}ms`);
         responseData = data;
         return originalJson(data);
       };
@@ -53,9 +81,11 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       // Wait for response to be sent and cache it
       res.on('finish', async () => {
         if (res.statusCode === 200 && responseData) {
+          const setStart = performance.now();
           try {
             await redisClient.setEx(key, ttl, JSON.stringify(responseData));
-            console.log(`Cached data for key: ${key} with TTL ${ttl}s`);
+            const setTime = performance.now() - setStart;
+            console.log(`Cached data for key: ${key} with TTL ${ttl}s execution time: ${Math.round(setTime)}ms`);
           } catch (cacheError) {
             console.error(`Redis cache set error for key ${key}:`, cacheError);
           }

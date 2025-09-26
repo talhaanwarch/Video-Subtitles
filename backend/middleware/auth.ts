@@ -4,6 +4,7 @@ import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
 
 export async function authMiddleware(req: Request, res: Response, next: NextFunction) {
+    const authStart = performance.now();
     try{
     const authHeader = req.headers.authorization;
 
@@ -41,10 +42,14 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
     })
    }
 
+   const authTime = performance.now() - authStart;
+   console.log(`auth execution time: ${Math.round(authTime)}ms`);
    (req as AuthRequest).user = dbUser;
    next();
 }
 catch(error){
+    const authTime = performance.now() - authStart;
+    console.log(`auth execution time: ${Math.round(authTime)}ms (error)`);
     console.error("Error in authMiddleware", error);
     
     if (error instanceof Error) {
