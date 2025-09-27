@@ -7,8 +7,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # API Base URLs
-NODE_API_BASE_URL = os.getenv("NODE_API_BASE_URL", "http://localhost:4000")
-PYTHON_API_BASE_URL = os.getenv("PYTHON_API_BASE_URL", "http://localhost:8000")
+NODE_API_BASE_URL = os.getenv("NODE_API_BASE_URL", "https://api.autovidify.com")
 
 # Test User Credentials
 TEST_USER_EMAIL = os.getenv("TEST_USER_EMAIL", "t1o56xudz2@osxofulk.com")
@@ -25,7 +24,7 @@ TEST_VIDEO_CONFIG = {
         }
     },
     "asr": {
-        "backend": "local_whisper"
+        "backend": "groq_whisper"
     },
     "subtitles": {
         "mode": "burn"

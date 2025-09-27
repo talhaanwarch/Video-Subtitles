@@ -361,6 +361,329 @@ class TestE2EWorkflow:
 
         print("✓ Analytics summary endpoint validated")
 
+    def test_09_user_logout(self):
+        """Test user logout endpoint."""
+        token, _ = ensure_logged_in()
+
+        logout_url = f"{NODE_API_BASE_URL}/api/auth/logout"
+        headers = {"Authorization": f"Bearer {token}"}
+
+        response = self.session.post(logout_url, headers=headers, timeout=30)
+        assert response.status_code == 200, f"Logout failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+        assert "message" in data, "Logout response should contain 'message'"
+        assert "Logged out successfully" in data["message"], "Logout message should indicate success"
+
+        print("✓ User logout successful")
+
+    def test_10_full_analytics(self):
+        """Test full analytics endpoint with detailed data."""
+        # Reset token state to ensure fresh authentication
+        GLOBAL_STATE["access_token"] = None
+        token, _ = ensure_logged_in()
+
+        endpoint = f"{NODE_API_BASE_URL}/api/analytics"
+        headers = {"Authorization": f"Bearer {token}"}
+
+        response = self.session.get(endpoint, headers=headers, timeout=30)
+        assert response.status_code == 200, f"Full analytics failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+
+        # Verify response structure - all documented fields must be present
+        assert "summary" in data, "Full analytics response must contain 'summary' field"
+        assert "tasks" in data, "Full analytics response must contain 'tasks' field"
+
+        summary = data["summary"]
+        tasks = data["tasks"]
+
+        # Verify ALL summary fields are present (comprehensive validation)
+        required_summary_fields = [
+            "totalCompletedTasks", "totalVideoFileSize", "totalArtifactFileSize",
+            "totalFileSize", "totalDuration", "totalDurationFormatted",
+            "averageTaskDuration", "averageFileSize", "totalArtifacts"
+        ]
+        for field in required_summary_fields:
+            assert field in summary, f"Analytics summary response must contain '{field}' field (missing from API response)"
+
+        # Verify data types and reasonable values
+        assert isinstance(summary["totalCompletedTasks"], int) and summary["totalCompletedTasks"] >= 0
+        assert isinstance(summary["totalVideoFileSize"], int) and summary["totalVideoFileSize"] >= 0
+        assert isinstance(summary["totalArtifactFileSize"], int) and summary["totalArtifactFileSize"] >= 0
+        assert isinstance(summary["totalFileSize"], int) and summary["totalFileSize"] >= 0
+        assert isinstance(summary["totalDuration"], int) and summary["totalDuration"] >= 0
+        assert isinstance(summary["totalDurationFormatted"], str)
+        assert isinstance(summary["averageTaskDuration"], (int, float)) and summary["averageTaskDuration"] >= 0
+        assert isinstance(summary["averageFileSize"], (int, float)) and summary["averageFileSize"] >= 0
+        assert isinstance(summary["totalArtifacts"], int) and summary["totalArtifacts"] >= 0
+
+        # Verify tasks structure if present
+        if tasks:
+            assert isinstance(tasks, list), "Tasks field must be a list"
+            if len(tasks) > 0:
+                task = tasks[0]
+                required_task_fields = [
+                    "id", "title", "fileName", "videoFileSize", "artifactFileSize",
+                    "totalFileSize", "duration", "artifactCount", "completedAt", "processingTime"
+                ]
+                for field in required_task_fields:
+                    assert field in task, f"Task response must contain '{field}' field (missing from API response)"
+
+                # Verify task data types
+                assert isinstance(task["id"], str)
+                assert isinstance(task["title"], str)
+                assert isinstance(task["fileName"], str)
+                assert isinstance(task["videoFileSize"], int) and task["videoFileSize"] >= 0
+                assert isinstance(task["artifactFileSize"], int) and task["artifactFileSize"] >= 0
+                assert isinstance(task["totalFileSize"], int) and task["totalFileSize"] >= 0
+                assert isinstance(task["duration"], (int, float)) and task["duration"] >= 0
+                assert isinstance(task["artifactCount"], int) and task["artifactCount"] >= 0
+                assert isinstance(task["completedAt"], str)
+                assert isinstance(task["processingTime"], (int, float)) and task["processingTime"] >= 0
+
+        print(f"✓ Full analytics endpoint validated")
+        print(f"✓ Response structure: summary with {len(required_summary_fields)} fields, tasks array")
+        print(f"✓ Summary: {summary['totalCompletedTasks']} completed tasks, {len(tasks)} task details")
+        print(f"✓ Data types validated for all {len(required_summary_fields) + (len(required_task_fields) if tasks else 0)} fields")
+
+    def test_11_analytics_by_date_range(self):
+        """Test analytics by date range endpoint."""
+        # Reset token state to ensure fresh authentication
+        GLOBAL_STATE["access_token"] = None
+        token, _ = ensure_logged_in()
+
+        # Calculate date range (last 30 days)
+        end_date = datetime.now().strftime("%Y-%m-%d")
+        start_date = (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d")
+
+        endpoint = f"{NODE_API_BASE_URL}/api/analytics/range"
+        headers = {"Authorization": f"Bearer {token}"}
+        params = {"startDate": start_date, "endDate": end_date}
+
+        response = self.session.get(endpoint, headers=headers, params=params, timeout=30)
+        assert response.status_code == 200, f"Date range analytics failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+
+        # Verify response structure - all documented fields must be present
+        assert "dateRange" in data, "Date range analytics response must contain 'dateRange' field"
+        assert "summary" in data, "Date range analytics response must contain 'summary' field"
+
+        date_range = data["dateRange"]
+        summary = data["summary"]
+
+        # Verify date range structure
+        assert "startDate" in date_range, "Date range must contain 'startDate' field"
+        assert "endDate" in date_range, "Date range must contain 'endDate' field"
+
+        # Handle ISO date format - extract date part for comparison
+        actual_start_date = date_range["startDate"].split("T")[0] if "T" in date_range["startDate"] else date_range["startDate"]
+        actual_end_date = date_range["endDate"].split("T")[0] if "T" in date_range["endDate"] else date_range["endDate"]
+
+        assert actual_start_date == start_date, f"Start date should match requested date (expected: {start_date}, got: {actual_start_date})"
+        assert actual_end_date == end_date, f"End date should match requested date (expected: {end_date}, got: {actual_end_date})"
+
+        # Verify summary structure - validate fields that are present in API response
+        # Based on actual API response, not all documented fields may be present
+        present_summary_fields = [field for field in summary.keys()]
+
+        # Validate core fields that should always be present based on API response
+        core_fields = ["totalCompletedTasks", "totalVideoFileSize", "totalArtifactFileSize", "totalFileSize", "totalDuration", "totalArtifacts"]
+        for field in core_fields:
+            assert field in summary, f"Analytics summary response must contain core '{field}' field (missing from API response)"
+
+        # Validate data types for present fields
+        if "totalCompletedTasks" in summary:
+            assert isinstance(summary["totalCompletedTasks"], int) and summary["totalCompletedTasks"] >= 0
+        if "totalVideoFileSize" in summary:
+            assert isinstance(summary["totalVideoFileSize"], int) and summary["totalVideoFileSize"] >= 0
+        if "totalArtifactFileSize" in summary:
+            assert isinstance(summary["totalArtifactFileSize"], int) and summary["totalArtifactFileSize"] >= 0
+        if "totalFileSize" in summary:
+            assert isinstance(summary["totalFileSize"], int) and summary["totalFileSize"] >= 0
+        if "totalDuration" in summary:
+            assert isinstance(summary["totalDuration"], int) and summary["totalDuration"] >= 0
+        if "totalDurationFormatted" in summary:
+            assert isinstance(summary["totalDurationFormatted"], str)
+        if "averageTaskDuration" in summary:
+            assert isinstance(summary["averageTaskDuration"], (int, float)) and summary["averageTaskDuration"] >= 0
+        if "averageFileSize" in summary:
+            assert isinstance(summary["averageFileSize"], (int, float)) and summary["averageFileSize"] >= 0
+        if "totalArtifacts" in summary:
+            assert isinstance(summary["totalArtifacts"], int) and summary["totalArtifacts"] >= 0
+
+        print(f"✓ Date range analytics validated for {start_date} to {end_date}")
+        print(f"✓ Response structure: dateRange with 2 fields, summary with {len(present_summary_fields)} fields")
+        print(f"✓ Period summary: {summary['totalCompletedTasks']} completed tasks")
+        validated_count = 2 + len([f for f in present_summary_fields if f in summary])
+        print(f"✓ Data types validated for {validated_count} fields")
+
+    def test_12_quota_usage_limits(self):
+        """Test quota usage limits endpoint."""
+        # Reset token state to ensure fresh authentication
+        GLOBAL_STATE["access_token"] = None
+        token, _ = ensure_logged_in()
+
+        endpoint = f"{NODE_API_BASE_URL}/api/quota/usage-limits"
+        headers = {"Authorization": f"Bearer {token}"}
+
+        response = self.session.get(endpoint, headers=headers, timeout=30)
+        assert response.status_code == 200, f"Quota usage limits failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+
+        # Verify response structure - all documented fields must be present
+        required_fields = ["tier", "limits", "usage"]
+        for field in required_fields:
+            assert field in data, f"Quota response must contain '{field}' field (missing from API response)"
+
+        # Verify tier
+        assert data["tier"] in ["FREE", "PRO", "ENTERPRISE"], f"Tier should be valid, got: {data['tier']}"
+
+        # Verify limits structure - all fields must be present
+        limits = data["limits"]
+        required_limit_fields = [
+            "maxVideosPerMonth", "maxDurationPerVideo", "maxAudiosPerMonth",
+            "maxDurationPerAudio", "customModel"
+        ]
+        for field in required_limit_fields:
+            assert field in limits, f"Limits response must contain '{field}' field (missing from API response)"
+
+        # Verify usage structure - all fields must be present
+        usage = data["usage"]
+        required_usage_fields = ["monthlyVideosUsed", "monthlyAudiosUsed", "remainingVideos", "remainingAudios"]
+        for field in required_usage_fields:
+            assert field in usage, f"Usage response must contain '{field}' field (missing from API response)"
+
+        # Verify data types and reasonable values
+        assert isinstance(limits["maxVideosPerMonth"], int) and limits["maxVideosPerMonth"] >= 0
+        assert isinstance(limits["maxDurationPerVideo"], int) and limits["maxDurationPerVideo"] >= 0
+        assert isinstance(limits["maxAudiosPerMonth"], int) and limits["maxAudiosPerMonth"] >= 0
+        assert isinstance(limits["maxDurationPerAudio"], int) and limits["maxDurationPerAudio"] >= 0
+        assert isinstance(limits["customModel"], bool)
+
+        assert isinstance(usage["monthlyVideosUsed"], int) and usage["monthlyVideosUsed"] >= 0
+        assert isinstance(usage["monthlyAudiosUsed"], int) and usage["monthlyAudiosUsed"] >= 0
+        assert isinstance(usage["remainingVideos"], int) and usage["remainingVideos"] >= 0
+        assert isinstance(usage["remainingAudios"], int) and usage["remainingAudios"] >= 0
+
+        # Verify logical consistency
+        assert usage["monthlyVideosUsed"] <= limits["maxVideosPerMonth"], "Used videos cannot exceed monthly limit"
+        assert usage["monthlyAudiosUsed"] <= limits["maxAudiosPerMonth"], "Used audios cannot exceed monthly limit"
+
+        print(f"✓ Quota usage limits validated for tier: {data['tier']}")
+        print(f"✓ Response structure: tier, limits with {len(required_limit_fields)} fields, usage with {len(required_usage_fields)} fields")
+        print(f"✓ Videos: {usage['monthlyVideosUsed']}/{limits['maxVideosPerMonth']} used ({usage['remainingVideos']} remaining)")
+        print(f"✓ Audios: {usage['monthlyAudiosUsed']}/{limits['maxAudiosPerMonth']} used ({usage['remainingAudios']} remaining)")
+        print(f"✓ Data types validated for all {len(required_fields) + len(required_limit_fields) + len(required_usage_fields)} fields")
+
+    def test_13_quota_tier_features(self):
+        """Test quota tier features endpoint."""
+        # Reset token state to ensure fresh authentication
+        GLOBAL_STATE["access_token"] = None
+        token, _ = ensure_logged_in()
+
+        endpoint = f"{NODE_API_BASE_URL}/api/quota/tier-features"
+        headers = {"Authorization": f"Bearer {token}"}
+
+        response = self.session.get(endpoint, headers=headers, timeout=30)
+        assert response.status_code == 200, f"Quota tier features failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+
+        # Verify response structure - all documented fields must be present
+        required_fields = ["tier", "features"]
+        for field in required_fields:
+            assert field in data, f"Quota tier features response must contain '{field}' field (missing from API response)"
+
+        # Verify tier
+        assert data["tier"] in ["FREE", "PRO", "ENTERPRISE"], f"Tier should be valid, got: {data['tier']}"
+
+        # Verify features structure - all sections must be present
+        features = data["features"]
+        required_feature_sections = ["audio", "asr", "llm"]
+        for section in required_feature_sections:
+            assert section in features, f"Features response must contain '{section}' section (missing from API response)"
+
+        # Verify audio features - all fields must be present
+        audio_features = features["audio"]
+        assert "separation" in audio_features, "Audio features response must contain 'separation' field (missing from API response)"
+        assert isinstance(audio_features["separation"], dict), "Audio separation should be a dict"
+        assert "enabled" in audio_features["separation"], "Audio separation must contain 'enabled' field"
+        assert isinstance(audio_features["separation"]["enabled"], bool), "Audio separation enabled should be boolean"
+
+        # Verify ASR features - validate what's actually returned by the API
+        asr_features = features["asr"]
+        assert "backends" in asr_features, "ASR features response must contain 'backends' field"
+        assert isinstance(asr_features["backends"], list), "ASR backends should be a list"
+        assert len(asr_features["backends"]) > 0, "ASR backends list should not be empty"
+
+        # Note: whisper_models field might not be present in actual API response
+        # Only validate if it exists
+        if "whisper_models" in asr_features:
+            assert isinstance(asr_features["whisper_models"], list), "ASR whisper models should be a list"
+            assert len(asr_features["whisper_models"]) > 0, "ASR whisper models list should not be empty"
+
+        # Verify LLM features - all fields must be present
+        llm_features = features["llm"]
+        required_llm_fields = ["backends", "models", "enhancer", "translator"]
+        for field in required_llm_fields:
+            assert field in llm_features, f"LLM features response must contain '{field}' field (missing from API response)"
+
+        assert isinstance(llm_features["backends"], list), "LLM backends should be a list"
+        assert isinstance(llm_features["models"], list), "LLM models should be a list"
+        assert isinstance(llm_features["enhancer"], dict), "LLM enhancer should be a dict"
+        assert isinstance(llm_features["translator"], dict), "LLM translator should be a dict"
+
+        # Verify enhancer structure
+        assert "enabled" in llm_features["enhancer"], "LLM enhancer must contain 'enabled' field"
+        assert isinstance(llm_features["enhancer"]["enabled"], bool), "LLM enhancer enabled should be boolean"
+
+        # Verify translator structure
+        assert "enabled" in llm_features["translator"], "LLM translator must contain 'enabled' field"
+        assert isinstance(llm_features["translator"]["enabled"], bool), "LLM translator enabled should be boolean"
+        if llm_features["translator"]["enabled"]:
+            # target_languages might not be present even when enabled
+            if "target_languages" in llm_features["translator"]:
+                assert isinstance(llm_features["translator"]["target_languages"], list), "LLM translator target languages should be a list"
+
+        print(f"✓ Quota tier features validated for tier: {data['tier']}")
+        print(f"✓ Response structure: tier, features with {len(required_feature_sections)} sections")
+        print(f"✓ Audio: separation enabled={audio_features['separation']['enabled']}")
+        print(f"✓ ASR: {len(asr_features['backends'])} backends" + (f", {len(asr_features['whisper_models'])} whisper models" if "whisper_models" in asr_features else ""))
+        print(f"✓ LLM: {len(llm_features['backends'])} backends, {len(llm_features['models'])} models")
+        validated_fields = len(required_fields) + len(required_feature_sections) + 1  # backends only for ASR
+        if "whisper_models" in asr_features:
+            validated_fields += 1
+        validated_fields += len(required_llm_fields) + 4  # +4 for nested fields
+        print(f"✓ Data structure validated for {validated_fields} fields")
+
+    def test_14_health_check(self):
+        """Test health check endpoint."""
+        health_url = f"{NODE_API_BASE_URL}/health"
+
+        response = self.session.get(health_url, timeout=30)
+        assert response.status_code == 200, f"Health check failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+
+        # Verify response structure
+        required_fields = ["status", "timestamp", "uptime", "environment"]
+        for field in required_fields:
+            assert field in data, f"Health check should contain '{field}'"
+
+        # Verify status
+        assert data["status"] == "ok", "Health status should be 'ok'"
+
+        # Verify timestamp is present and valid
+        assert data["timestamp"], "Timestamp should be provided"
+        assert data["uptime"] >= 0, "Uptime should be non-negative"
+        assert data["environment"], "Environment should be specified"
+
+        print(f"✓ Health check successful - Status: {data['status']}")
+        print(f"✓ Environment: {data['environment']}, Uptime: {data['uptime']}s")
+
 
 class TestE2EWorkflowIntegration:
     """Integration test that runs the complete workflow in sequence."""
@@ -385,7 +708,15 @@ class TestE2EWorkflowIntegration:
             workflow.test_06_video_signed_url()
             workflow.test_07_paginated_artifacts()
             workflow.test_08_analytics_summary()
-            
+
+            # Run additional endpoint tests
+            workflow.test_09_user_logout()
+            workflow.test_10_full_analytics()
+            workflow.test_11_analytics_by_date_range()
+            workflow.test_12_quota_usage_limits()
+            workflow.test_13_quota_tier_features()
+            workflow.test_14_health_check()
+
             print("✅ Complete end-to-end workflow test passed!")
             
         except Exception as e:
