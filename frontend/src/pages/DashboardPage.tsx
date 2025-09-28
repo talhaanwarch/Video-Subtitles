@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useAuthStore } from '@/store/auth';
-import { Button } from '@/components/ui/button';
-import { LogOut, Upload, BarChart3, FileText } from 'lucide-react';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import { Upload, BarChart3 } from 'lucide-react';
 import AnalyticsSummary from '@/components/dashboard/AnalyticsSummary';
 import VideoUploadForm from '@/components/dashboard/VideoUploadForm';
 import ProcessingHistory from '@/components/dashboard/ProcessingHistory';
@@ -23,26 +24,7 @@ const DashboardPage = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
-      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <FileText className="h-8 w-8 text-primary" />
-              <span className="text-2xl font-bold">VideoSubtitles</span>
-            </div>
-            <div className="flex items-center space-x-4">
-              <span className="text-sm text-muted-foreground">
-                Welcome, {user?.name}
-              </span>
-              <Button variant="outline" onClick={handleLogout}>
-                <LogOut className="h-4 w-4 mr-2" />
-                Logout
-              </Button>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header user={user} onLogout={handleLogout} />
 
       <div className="container mx-auto px-4 py-8">
         {/* Analytics Summary */}
@@ -93,6 +75,8 @@ const DashboardPage = () => {
           </div>
         </div>
       </div>
+
+      <Footer />
     </div>
   );
 };

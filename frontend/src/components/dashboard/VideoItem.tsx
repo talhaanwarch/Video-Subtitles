@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Download, RefreshCw, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
@@ -41,7 +41,7 @@ const VideoItem: React.FC<Props> = ({ video, onMonitorProgress }) => {
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
-  const handleDownload = async (artifactId: string, artifactType: string) => {
+  const handleDownload = async (artifactId: string) => {
     try {
       const response = await api.get(`/api/video/artifact/${artifactId}/url`);
       const { url } = response.data;
@@ -195,7 +195,7 @@ const VideoItem: React.FC<Props> = ({ video, onMonitorProgress }) => {
                   onClick={() => {
                     const selectedArtifact = artifacts.find((a: Artifact) => a.id === selectedArtifactId);
                     if (selectedArtifact) {
-                      handleDownload(selectedArtifact.id, selectedArtifact.type);
+                      handleDownload(selectedArtifact.id);
                     }
                   }}
                   className="w-full justify-start"

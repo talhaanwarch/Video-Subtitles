@@ -1,10 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Upload, Settings, Play, AlertCircle, Crown } from 'lucide-react';
+import { Settings, Play, AlertCircle, Crown } from 'lucide-react';
 import api from '@/lib/api';
 
 // File validation constants
@@ -192,7 +192,6 @@ const VideoUploadForm = () => {
     register,
     handleSubmit,
     watch,
-    setValue,
     formState: { errors },
     reset,
   } = useForm<UploadForm>({

@@ -1,36 +1,20 @@
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
 import { Play, FileText, Languages, Zap, Shield, BarChart3 } from 'lucide-react';
 
 const LandingPage = () => {
   return (
     <div className="min-h-screen">
-      {/* Header */}
-      <header className="border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <Play className="h-8 w-8 text-primary" />
-              <span className="text-2xl font-bold">VideoSubtitles</span>
-            </div>
-            <div className="flex items-center space-x-4">
-              <Link to="/auth/login">
-                <Button variant="ghost">Login</Button>
-              </Link>
-              <Link to="/auth/register">
-                <Button>Get Started</Button>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </header>
+      <Header />
 
       {/* Hero Section */}
       <section className="py-20 px-4">
         <div className="container mx-auto text-center">
           <h1 className="text-4xl md:text-6xl font-bold mb-6">
-            AI-Powered Subtitles,
-            <span className="text-primary"> Instantly</span>
+            AI-Powered Video Processing,
+            <span className="text-primary"> Simplified</span>
           </h1>
           <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
             Transform your videos with automatic subtitle generation, multi-language translation,
@@ -185,7 +169,7 @@ const LandingPage = () => {
         <div className="container mx-auto text-center">
           <h2 className="text-3xl font-bold mb-6">Ready to Get Started?</h2>
           <p className="text-xl text-muted-foreground mb-8 max-w-xl mx-auto">
-            Join thousands of creators who trust VideoSubtitles for their video processing needs.
+            Join thousands of creators who trust autovidify for their video processing needs.
           </p>
           <Link to="/auth/register">
             <Button size="lg" className="text-lg px-8 py-6">
@@ -195,12 +179,7 @@ const LandingPage = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t py-8 px-4">
-        <div className="container mx-auto text-center text-muted-foreground">
-          <p>&copy; 2024 VideoSubtitles. All rights reserved.</p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 };
