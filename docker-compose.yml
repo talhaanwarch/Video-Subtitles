@@ -18,6 +18,12 @@ services:
     networks:
       - mynetwork
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health", "||", "exit", "1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # Node.js Backend Service
   backend:
@@ -27,9 +33,17 @@ services:
     container_name: video-subtitles-backend
     # ports:
     #   - "4000:4000"
+    env_file:
+      - ./backend/.env
     networks:
       - mynetwork
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health", "||", "exit", "1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # React Frontend Service
   frontend:
@@ -37,28 +51,39 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: video-subtitles-frontend
+    ports:
+      - "5173:5173"
     env_file:
       - ./frontend/.env
-    # ports:
-    #   - "5173:5173"
     depends_on:
       - backend
     networks:
       - mynetwork
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5173", "||", "exit", "1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   # Redis Cache Service
   redis:
     image: redis:7-alpine
     container_name: video-subtitles-redis
     # ports:
-    #   - "6379:6379"
+    #   - "6380:6379"
     volumes:
       - redis_data:/data
     networks:
       - mynetwork
     restart: unless-stopped
     command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
 volumes:
   redis_data:
