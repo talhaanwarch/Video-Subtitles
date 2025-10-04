@@ -51,7 +51,6 @@ const EnhancedHistoryTab = () => {
   const [expandedVideos, setExpandedVideos] = useState<Set<string>>(new Set());
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
 
-  console.log('[EnhancedHistoryTab] Component rendered, isVisible:', isVisible, 'isAuthenticated:', isAuthenticated);
 
   const queryClient = useQueryClient();
 
@@ -462,12 +461,6 @@ const EnhancedHistoryTab = () => {
     <div
       ref={ref}
       className={`space-y-6 ${isVisible ? 'animate-fade-in-up' : ''}`}
-      style={{
-        border: isVisible ? '2px solid blue' : '2px solid orange',
-        position: 'relative',
-        opacity: isVisible ? 1 : 1, // Always visible
-        transform: isVisible ? 'translateY(0)' : 'translateY(0)' // Always in position
-      }}
     >
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">

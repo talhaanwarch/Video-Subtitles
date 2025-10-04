@@ -111,7 +111,6 @@ const EnhancedUploadTab = () => {
   const [isDragging, setIsDragging] = useState(false);
   const queryClient = useQueryClient();
 
-  console.log('[EnhancedUploadTab] Component rendered');
 
   // Fetch user quota
   const { data: quotaData } = useQuery({
@@ -304,10 +303,6 @@ const EnhancedUploadTab = () => {
   return (
     <div
       className="space-y-8"
-      style={{
-        border: '2px solid purple',
-        position: 'relative'
-      }}
     >
       {/* Quick Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -60,7 +60,6 @@ const EnhancedAnalyticsTab = () => {
 
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
 
-  console.log('[EnhancedAnalyticsTab] Component rendered, isVisible:', isVisible, 'isAuthenticated:', isAuthenticated);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['analytics-summary'],
@@ -160,12 +159,6 @@ const EnhancedAnalyticsTab = () => {
     <div
       ref={ref}
       className={`space-y-6 ${isVisible ? 'animate-fade-in-up' : ''}`}
-      style={{
-        border: isVisible ? '2px solid yellow' : '2px solid pink',
-        position: 'relative',
-        opacity: isVisible ? 1 : 1, // Always visible
-        transform: isVisible ? 'translateY(0)' : 'translateY(0)' // Always in position
-      }}
     >
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
