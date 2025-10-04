@@ -7,6 +7,7 @@ import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
 import DashboardPage from '@/pages/DashboardPage';
+import ModernDashboardPage from '@/pages/ModernDashboardPage';
 import ContactPage from '@/pages/ContactPage';
 import PrivacyPage from '@/pages/PrivacyPage';
 import TermsPage from '@/pages/TermsPage';
@@ -51,6 +52,14 @@ function App() {
             <Route path="/auth/register" element={<RegisterPage />} />
             <Route
               path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <ModernDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/legacy"
               element={
                 <ProtectedRoute>
                   <DashboardPage />

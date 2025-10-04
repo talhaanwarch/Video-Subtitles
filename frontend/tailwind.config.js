@@ -50,7 +50,7 @@ module.exports = {
         },
         'cosmic-navy': '#10142D',
         'midnight-purple': '#211B47',
-        'electric-amethyst': '#9F55FF',
+        'electric-amethyst': '#A64DFF',
         'cyber-teal': '#00F5D4',
         'off-white': '#EAEBF0',
       },
