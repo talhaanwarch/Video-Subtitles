@@ -4,7 +4,7 @@ export const useStaggeredAnimation = (itemCount: number, delay: number = 100) =>
   const [visibleItems, setVisibleItems] = useState<Set<number>>(new Set());
 
   useEffect(() => {
-    const timers: NodeJS.Timeout[] = [];
+    const timers: number[] = [];
     
     for (let index = 0; index < itemCount; index++) {
       const timer = setTimeout(() => {
