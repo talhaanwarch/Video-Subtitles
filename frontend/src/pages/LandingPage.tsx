@@ -2,184 +2,451 @@ import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
-import { Play, FileText, Languages, Zap, Shield, BarChart3 } from 'lucide-react';
+import ParticleBackground from '@/components/ParticleBackground';
+import { useScrollAnimation } from '@/hooks/useScrollAnimation';
+import {
+  Play,
+  FileText,
+  Languages,
+  Zap,
+  Shield,
+  BarChart3,
+  ArrowRight,
+  CheckCircle,
+  Upload,
+  Wand2,
+  Download
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 const LandingPage = () => {
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  useEffect(() => {
+    setIsLoaded(true);
+  }, []);
+
   return (
-    <div className="min-h-screen">
-      <Header />
+    <div className="min-h-screen bg-gradient-cosmic text-off-white relative overflow-hidden">
+      <ParticleBackground />
+      
+      <div className="relative z-10">
+        <Header />
 
-      {/* Hero Section */}
-      <section className="py-20 px-4">
-        <div className="container mx-auto text-center">
-          <h1 className="text-4xl md:text-6xl font-bold mb-6">
-            AI-Powered Video Processing,
-            <span className="text-primary"> Simplified</span>
-          </h1>
-          <p className="text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
-            Transform your videos with automatic subtitle generation, multi-language translation,
-            and professional-quality output using advanced AI technology.
-          </p>
-          <Link to="/auth/register">
-            <Button size="lg" className="text-lg px-8 py-6">
-              Start Creating Subtitles
-            </Button>
-          </Link>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-20 px-4 bg-muted/50">
-        <div className="container mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">Powerful Features</h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Play className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Automatic Subtitle Generation</h3>
-              <p className="text-muted-foreground">
-                AI-powered speech-to-text using advanced Whisper models for accurate transcription.
+        {/* Hero Section */}
+        <section className="py-32 px-4 relative">
+          <div className="container mx-auto text-center">
+            <div className={`max-w-5xl mx-auto ${isLoaded ? 'animate-fade-in' : 'opacity-0'}`}>
+              <h1 className="text-5xl md:text-7xl font-bold mb-8 leading-tight">
+                <span className="text-glow-amethyst bg-gradient-to-r from-electric-amethyst to-cyber-teal bg-clip-text text-transparent">
+                  Precision-Perfect Subtitles
+                </span>
+                <br />
+                <span className="text-off-white">Where Accuracy Matters Most.</span>
+              </h1>
+              <p className="text-xl md:text-2xl text-off-white/80 mb-12 max-w-3xl mx-auto leading-relaxed">
+                Experience unparalleled subtitle accuracy with advanced AI technology. We prioritize
+                precision over speed, delivering flawless transcriptions that capture every word with
+                exceptional quality and attention to detail.
               </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Languages className="h-8 w-8 text-primary" />
+              <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
+                <Link to="/auth/register">
+                  <Button
+                    size="lg"
+                    className="text-lg px-8 py-4 bg-electric-amethyst hover:bg-electric-amethyst/90 text-white border-0 hover-lift hover-glow animate-pulse-glow rounded-full hover-shimmer"
+                  >
+                    Start Creating Free
+                    <ArrowRight className="ml-2 h-5 w-5 hover-rotate" />
+                  </Button>
+                </Link>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="text-lg px-8 py-4 border-cyber-teal text-cyber-teal hover:bg-cyber-teal hover:text-cosmic-navy rounded-full hover-lift hover-glow"
+                >
+                  Watch Demo
+                  <Play className="ml-2 h-5 w-5 hover-rotate" />
+                </Button>
               </div>
-              <h3 className="text-xl font-semibold mb-2">Multi-language Translation</h3>
-              <p className="text-muted-foreground">
-                Translate subtitles to multiple languages with professional-quality results.
-              </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Zap className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">LLM Enhancement</h3>
-              <p className="text-muted-foreground">
-                Improve subtitle quality using AI models like OpenAI, Gemini, and more.
-              </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <FileText className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Vocal Separation</h3>
-              <p className="text-muted-foreground">
-                Separate vocals from background music for better transcription accuracy.
-              </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Shield className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Secure & Private</h3>
-              <p className="text-muted-foreground">
-                Your videos are processed securely with enterprise-grade encryption.
-              </p>
-            </div>
-
-            <div className="text-center p-6">
-              <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                <BarChart3 className="h-8 w-8 text-primary" />
-              </div>
-              <h3 className="text-xl font-semibold mb-2">Real-time Analytics</h3>
-              <p className="text-muted-foreground">
-                Monitor processing status and get detailed analytics on your videos.
-              </p>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Pricing Section */}
-      <section className="py-20 px-4">
-        <div className="container mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-12">Choose Your Plan</h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
-            {/* Free Tier */}
-            <div className="border-2 border-primary rounded-lg p-6 text-center bg-primary/5">
-              <h3 className="text-2xl font-bold mb-2">Free</h3>
-              <div className="text-sm text-muted-foreground mb-4">Perfect for getting started</div>
-              <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 15 min per video, 20 min per audio</li>
-                <li>25 videos, 50 audios per month</li>
-                <li>Basic AI transcription</li>
-                <li>Standard export formats</li>
-              </ul>
-              <Link to="/auth/register">
-                <Button className="w-full">Get Started Free</Button>
-              </Link>
-            </div>
+        {/* Features Section */}
+        <section id="features" className="py-24 px-4 relative">
+          <div className="container mx-auto">
+            <FeaturesSection />
+          </div>
+        </section>
 
-            {/* Standard Tier */}
-            <div className="border rounded-lg p-6 text-center opacity-60">
-              <h3 className="text-2xl font-bold mb-2">Standard</h3>
-              <div className="text-sm text-muted-foreground mb-4">For regular creators</div>
-              <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 30 min per video, 30 min per audio</li>
-                <li>50 videos, 100 audios per month</li>
-                <li>Advanced AI features</li>
-                <li>Priority processing</li>
-              </ul>
-              <Button variant="outline" className="w-full" disabled>
-                Coming Soon
-              </Button>
-            </div>
+        {/* How It Works Section */}
+        <section id="how-it-works" className="py-24 px-4 relative">
+          <div className="container mx-auto">
+            <HowItWorksSection />
+          </div>
+        </section>
 
-            {/* Premium Tier */}
-            <div className="border rounded-lg p-6 text-center opacity-60">
-              <h3 className="text-2xl font-bold mb-2">Premium</h3>
-              <div className="text-sm text-muted-foreground mb-4">For professional use</div>
-              <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 60 min per video, 60 min per audio</li>
-                <li>100 videos, 250 audios per month</li>
-                <li>All AI features</li>
-                <li>Custom branding</li>
-              </ul>
-              <Button variant="outline" className="w-full" disabled>
-                Coming Soon
-              </Button>
-            </div>
+        {/* Pricing Section */}
+        <section id="pricing" className="py-24 px-4 relative">
+          <div className="container mx-auto">
+            <PricingSection />
+          </div>
+        </section>
 
-            {/* Enterprise Tier */}
-            <div className="border rounded-lg p-6 text-center opacity-60">
-              <h3 className="text-2xl font-bold mb-2">Enterprise</h3>
-              <div className="text-sm text-muted-foreground mb-4">For large organizations</div>
-              <ul className="text-sm space-y-2 mb-6">
-                <li>Up to 150 min per video, 150 min per audio</li>
-                <li>500 videos, 500 audios per month</li>
-                <li>Custom AI models</li>
-                <li>Dedicated support</li>
-              </ul>
-              <Button variant="outline" className="w-full" disabled>
-                Coming Soon
-              </Button>
-            </div>
+        {/* CTA Section */}
+        <section className="py-24 px-4 relative">
+          <div className="container mx-auto text-center">
+            <CTASection />
+          </div>
+        </section>
+
+        <Footer />
+      </div>
+    </div>
+  );
+};
+
+// Features Section Component
+const FeaturesSection = () => {
+  const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+  
+  return (
+    <div ref={ref} className={`text-center ${isVisible ? 'animate-slide-up' : 'opacity-0'}`}>
+      <div className="mb-16">
+        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-glow-amethyst">
+          Accuracy-First Technology
+        </h2>
+        <p className="text-xl text-off-white/70 max-w-2xl mx-auto">
+          Advanced features designed for maximum precision and quality
+        </p>
+      </div>
+      
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+        <FeatureCard
+          icon={<Play className="h-8 w-8 text-white" />}
+          title="Ultra-Accurate Transcription"
+          description="Industry-leading speech-to-text with 99.9% accuracy using advanced AI models trained on millions of hours of audio."
+          delay={0}
+          isVisible={isVisible}
+        />
+        <FeatureCard
+          icon={<Languages className="h-8 w-8 text-white" />}
+          title="Precision Translation"
+          description="Context-aware translation that preserves meaning and nuance across 50+ languages with human-level accuracy."
+          delay={0.1}
+          isVisible={isVisible}
+        />
+        <FeatureCard
+          icon={<Zap className="h-8 w-8 text-white" />}
+          title="AI-Powered Refinement"
+          description="Advanced language models enhance subtitles with perfect punctuation, grammar, and contextual understanding."
+          delay={0.2}
+          isVisible={isVisible}
+        />
+        <FeatureCard
+          icon={<FileText className="h-8 w-8 text-white" />}
+          title="Advanced Audio Processing"
+          description="Cutting-edge vocal separation technology isolates speech from background noise for crystal-clear transcription."
+          delay={0.3}
+          isVisible={isVisible}
+        />
+        <FeatureCard
+          icon={<Shield className="h-8 w-8 text-white" />}
+          title="Quality Assurance"
+          description="Multi-stage validation process ensures every subtitle meets our rigorous accuracy standards before delivery."
+          delay={0.4}
+          isVisible={isVisible}
+        />
+        <FeatureCard
+          icon={<BarChart3 className="h-8 w-8 text-white" />}
+          title="Accuracy Metrics"
+          description="Detailed quality reports and confidence scores for every transcription, ensuring complete transparency."
+          delay={0.5}
+          isVisible={isVisible}
+        />
+      </div>
+    </div>
+  );
+};
+
+const FeatureCard = ({ icon, title, description, delay, isVisible }: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  delay: number;
+  isVisible: boolean;
+}) => {
+  return (
+    <div
+      className={`bg-glassmorphism rounded-2xl p-8 hover-lift hover-glow ${
+        isVisible ? 'animate-slide-up opacity-100' : 'opacity-0'
+      }`}
+      style={{ transitionDelay: `${delay}s` }}
+    >
+      <div className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mb-6 animate-float hover-glow">
+        {icon}
+      </div>
+      <h3 className="text-2xl font-bold mb-4 text-electric-amethyst hover-underline">{title}</h3>
+      <p className="text-off-white/70 leading-relaxed">{description}</p>
+    </div>
+  );
+};
+
+// How It Works Section Component
+const HowItWorksSection = () => {
+  const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+  
+  return (
+    <div ref={ref} className={isVisible ? 'animate-slide-up' : 'opacity-0'}>
+      <div className="text-center mb-16">
+        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-glow-amethyst">
+          Our Precision Process
+        </h2>
+        <p className="text-xl text-off-white/70 max-w-2xl mx-auto">
+          Meticulous attention to detail at every step for perfect results
+        </p>
+      </div>
+      
+      <div className="max-w-4xl mx-auto">
+        <div className="relative">
+          {/* Timeline line */}
+          <div className="absolute left-1/2 transform -translate-x-1/2 w-1 h-full bg-gradient-to-b from-cyber-teal to-electric-amethyst opacity-30"></div>
+          
+          {/* Steps */}
+          <div className="space-y-16">
+            <TimelineStep
+              number="01"
+              title="Upload Your Content"
+              description="Upload your video or audio in any format - we support all major file types"
+              icon={<Upload className="h-12 w-12 text-cyber-teal mx-auto" />}
+              isVisible={isVisible}
+              delay={0}
+              isLeft={true}
+            />
+            <TimelineStep
+              number="02"
+              title="Precision Analysis"
+              description="Our advanced AI meticulously analyzes and transcribes with maximum accuracy"
+              icon={<Wand2 className="h-12 w-12 text-cyber-teal mx-auto" />}
+              isVisible={isVisible}
+              delay={0.2}
+              isLeft={false}
+            />
+            <TimelineStep
+              number="03"
+              title="Perfect Output"
+              description="Download your perfectly timed, accurate subtitles in multiple professional formats"
+              icon={<Download className="h-12 w-12 text-cyber-teal mx-auto" />}
+              isVisible={isVisible}
+              delay={0.4}
+              isLeft={true}
+            />
           </div>
         </div>
-      </section>
+      </div>
+    </div>
+  );
+};
 
-      {/* CTA Section */}
-      <section className="py-20 px-4">
-        <div className="container mx-auto text-center">
-          <h2 className="text-3xl font-bold mb-6">Ready to Get Started?</h2>
-          <p className="text-xl text-muted-foreground mb-8 max-w-xl mx-auto">
-            Join thousands of creators who trust autovidify for their video processing needs.
-          </p>
-          <Link to="/auth/register">
-            <Button size="lg" className="text-lg px-8 py-6">
-              Create Your Account
-            </Button>
-          </Link>
+const TimelineStep = ({ number, title, description, icon, isVisible, delay, isLeft }: {
+  number: string;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  isVisible: boolean;
+  delay: number;
+  isLeft: boolean;
+}) => {
+  return (
+    <div
+      className={`flex items-center justify-between ${
+        isVisible ? 'animate-slide-up opacity-100' : 'opacity-0'
+      }`}
+      style={{ transitionDelay: `${delay}s` }}
+    >
+      {isLeft ? (
+        <>
+          <div className="w-5/12 text-right pr-8">
+            <h3 className="text-2xl font-bold mb-2 text-electric-amethyst">{title}</h3>
+            <p className="text-off-white/70">{description}</p>
+          </div>
+          <div className="w-2/12 flex justify-center">
+            <div className="w-16 h-16 bg-gradient-to-br from-cyber-teal to-electric-amethyst rounded-full flex items-center justify-center text-2xl font-bold text-white animate-pulse-glow">
+              {number}
+            </div>
+          </div>
+          <div className="w-5/12 pl-8">{icon}</div>
+        </>
+      ) : (
+        <>
+          <div className="w-5/12 text-right pr-8">{icon}</div>
+          <div className="w-2/12 flex justify-center">
+            <div className="w-16 h-16 bg-gradient-to-br from-cyber-teal to-electric-amethyst rounded-full flex items-center justify-center text-2xl font-bold text-white animate-pulse-glow">
+              {number}
+            </div>
+          </div>
+          <div className="w-5/12 pl-8">
+            <h3 className="text-2xl font-bold mb-2 text-electric-amethyst">{title}</h3>
+            <p className="text-off-white/70">{description}</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+// Pricing Section Component
+const PricingSection = () => {
+  const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+  
+  return (
+    <div ref={ref} className={isVisible ? 'animate-slide-up' : 'opacity-0'}>
+      <div className="text-center mb-16">
+        <h2 className="text-4xl md:text-5xl font-bold mb-6 text-glow-amethyst">
+          Choose Your Accuracy Plan
+        </h2>
+        <p className="text-xl text-off-white/70 max-w-2xl mx-auto">
+          Professional-grade accuracy for every need
+        </p>
+      </div>
+      
+      <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
+        <PricingCard
+          plan="Free"
+          description="Perfect for getting started"
+          features={[
+            "Up to 15 min per video, 20 min per audio",
+            "25 videos, 50 audios per month",
+            "High-accuracy AI transcription",
+            "Professional export formats",
+            "Quality assurance checks"
+          ]}
+          isPopular={true}
+          isVisible={isVisible}
+          delay={0}
+        />
+        <PricingCard
+          plan="Standard"
+          description="For regular creators"
+          features={[
+            "Up to 30 min per video, 30 min per audio",
+            "50 videos, 100 audios per month",
+            "Enhanced accuracy models",
+            "Priority quality processing",
+            "Advanced punctuation"
+          ]}
+          isPopular={false}
+          isVisible={isVisible}
+          delay={0.1}
+        />
+        <PricingCard
+          plan="Premium"
+          description="For professional use"
+          features={[
+            "Up to 60 min per video, 60 min per audio",
+            "100 videos, 250 audios per month",
+            "Maximum accuracy models",
+            "Custom formatting options",
+            "Dedicated quality review"
+          ]}
+          isPopular={false}
+          isVisible={isVisible}
+          delay={0.2}
+        />
+        <PricingCard
+          plan="Enterprise"
+          description="For large organizations"
+          features={[
+            "Up to 150 min per video, 150 min per audio",
+            "500 videos, 500 audios per month",
+            "Bespoke accuracy models",
+            "White-glove service",
+            "Quality guarantee"
+          ]}
+          isPopular={false}
+          isVisible={isVisible}
+          delay={0.3}
+        />
+      </div>
+    </div>
+  );
+};
+
+const PricingCard = ({ plan, description, features, isPopular, isVisible, delay }: {
+  plan: string;
+  description: string;
+  features: string[];
+  isPopular: boolean;
+  isVisible: boolean;
+  delay: number;
+}) => {
+  return (
+    <div
+      className={`bg-glassmorphism rounded-2xl p-8 text-center hover-lift ${
+        isVisible ? 'animate-slide-up opacity-100' : 'opacity-0'
+      } ${isPopular ? 'border-2 border-electric-amethyst animate-pulse-glow relative' : 'opacity-60'}`}
+      style={{ transitionDelay: `${delay}s` }}
+    >
+      {isPopular && (
+        <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
+          <span className="bg-electric-amethyst text-white px-4 py-1 rounded-full text-sm font-semibold">
+            MOST POPULAR
+          </span>
         </div>
-      </section>
+      )}
+      <h3 className={`text-2xl font-bold mb-2 ${isPopular ? 'text-electric-amethyst' : 'text-off-white'}`}>
+        {plan}
+      </h3>
+      <div className="text-sm text-off-white/70 mb-6">{description}</div>
+      <ul className="text-sm space-y-3 mb-8 text-left">
+        {features.map((feature, index) => (
+          <li key={index} className="flex items-center">
+            <CheckCircle className="h-5 w-5 text-cyber-teal mr-2 flex-shrink-0" />
+            {feature}
+          </li>
+        ))}
+      </ul>
+      {isPopular ? (
+        <Link to="/auth/register">
+          <Button className="w-full bg-electric-amethyst hover:bg-electric-amethyst/90 text-white border-0 rounded-full">
+            Get Started Free
+          </Button>
+        </Link>
+      ) : (
+        <Button variant="outline" className="w-full border-cyber-teal text-cyber-teal rounded-full" disabled>
+          Coming Soon
+        </Button>
+      )}
+    </div>
+  );
+};
 
-      <Footer />
+// CTA Section Component
+const CTASection = () => {
+  const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+  
+  return (
+    <div
+      ref={ref}
+      className={`bg-glassmorphism rounded-3xl p-16 max-w-4xl mx-auto ${
+        isVisible ? 'animate-slide-up' : 'opacity-0'
+      }`}
+    >
+      <h2 className="text-4xl md:text-5xl font-bold mb-6 text-glow-amethyst">
+        Experience Unmatched Accuracy?
+      </h2>
+      <p className="text-xl text-off-white/70 mb-8 max-w-2xl mx-auto">
+        Join thousands of professionals who choose autovidify for uncompromising subtitle quality.
+      </p>
+      <Link to="/auth/register">
+        <Button
+          size="lg"
+          className="text-lg px-8 py-4 bg-electric-amethyst hover:bg-electric-amethyst/90 text-white border-0 hover-lift animate-pulse-glow rounded-full"
+        >
+          Create Your Account
+          <ArrowRight className="ml-2 h-5 w-5" />
+        </Button>
+      </Link>
     </div>
   );
 };
