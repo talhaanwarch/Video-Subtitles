@@ -128,7 +128,7 @@ export const videoStatusCacheMiddleware = createCacheMiddleware({
  */
 export const videoListCacheMiddleware = createCacheMiddleware({
   keyGenerator: (req) => getVideoListKey((req as AuthRequest).user.id),
-  ttl: 30,
+  ttl: 60,
 });
 
 /**
@@ -140,7 +140,7 @@ export const videoArtifactsCacheMiddleware = createCacheMiddleware({
     const page = parseInt(req.query.page as string) || 1;
     return getVideoArtifactsKey(userId, page);
   },
-  ttl: 30,
+  ttl: 60,
 });
 
 /**

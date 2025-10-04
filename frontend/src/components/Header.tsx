@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import Logo from '@/components/Logo';
 
@@ -9,6 +9,22 @@ interface HeaderProps {
 }
 
 const Header = ({ showAuth = true, user, onLogout }: HeaderProps) => {
+  const location = useLocation();
+  const isDashboard = location.pathname === '/dashboard';
+
+  const handleNavigation = (anchor: string) => {
+    if (isDashboard) {
+      // If we're on dashboard, navigate to home page with anchor
+      window.location.href = `/${anchor}`;
+    } else {
+      // If we're on home page, scroll to the section
+      const element = document.getElementById(anchor.replace('#', ''));
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    }
+  };
+
   return (
     <header className="sticky top-0 z-50 bg-glassmorphism border-b border-cyber-teal/20 backdrop-blur-md">
       <div className="container mx-auto px-4 py-4">
@@ -17,15 +33,24 @@ const Header = ({ showAuth = true, user, onLogout }: HeaderProps) => {
 
           <div className="flex items-center space-x-6">
             <nav className="hidden md:flex items-center space-x-6">
-              <a href="#features" className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline">
+              <button
+                onClick={() => handleNavigation('#features')}
+                className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+              >
                 Features
-              </a>
-              <a href="#pricing" className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline">
+              </button>
+              <button
+                onClick={() => handleNavigation('#pricing')}
+                className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+              >
                 Pricing
-              </a>
-              <a href="#how-it-works" className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline">
+              </button>
+              <button
+                onClick={() => handleNavigation('#how-it-works')}
+                className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+              >
                 How It Works
-              </a>
+              </button>
             </nav>
 
             <div className="flex items-center space-x-4">
