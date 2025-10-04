@@ -1,19 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth';
-import { 
-  BarChart3, 
-  Clock, 
-  HardDrive, 
-  FileText, 
-  Crown, 
+import {
+  BarChart3,
+  Clock,
+  HardDrive,
+  FileText,
+  Crown,
   AlertTriangle,
-  Users,
   Globe,
   Headphones,
   Activity,
   PieChart,
   Calendar,
-  Filter,
   Download
 } from 'lucide-react';
 import api from '@/lib/api';

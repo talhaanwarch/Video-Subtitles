@@ -10,17 +10,10 @@ export default defineConfig({
     },
   },
   server: {
-    // allowedHosts: [
-    //   "subtitle.talhaanwar.com",
-    //   "aidemo.buzz"
-    // ],
-    proxy: {
-      '/api': {
-        target: 'http://localhost:4000',
-        changeOrigin: true,
-        secure: false,
-        ws: true
-      }
-    }
+    allowedHosts: [
+      "subtitle.talhaanwar.com",
+      "aidemo.buzz",
+      "autovidify.com"
+    ]
   }
 })

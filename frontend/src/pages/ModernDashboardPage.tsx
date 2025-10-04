@@ -3,22 +3,10 @@ import { useAuthStore } from '@/store/auth';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import ParticleBackground from '@/components/ParticleBackground';
-import { 
-  Upload, 
-  History, 
-  BarChart3, 
-  FileVideo, 
-  Clock, 
-  HardDrive, 
-  TrendingUp,
-  Users,
-  Play,
-  CheckCircle,
-  AlertCircle,
-  Zap,
-  Globe,
-  Headphones,
-  Settings
+import {
+  Upload,
+  History,
+  BarChart3
 } from 'lucide-react';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import api from '@/lib/api';
