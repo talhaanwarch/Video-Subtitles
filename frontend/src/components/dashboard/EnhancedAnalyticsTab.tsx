@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useAuthStore } from '@/store/auth';
 import { 
   BarChart3, 
   Clock, 
@@ -6,12 +7,9 @@ import {
   FileText, 
   Crown, 
   AlertTriangle,
-  TrendingUp,
-  TrendingDown,
   Users,
   Globe,
   Headphones,
-  Zap,
   Activity,
   PieChart,
   Calendar,
@@ -58,7 +56,11 @@ interface QuotaData {
 }
 
 const EnhancedAnalyticsTab = () => {
+  const { isAuthenticated } = useAuthStore();
+
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+
+  console.log('[EnhancedAnalyticsTab] Component rendered, isVisible:', isVisible, 'isAuthenticated:', isAuthenticated);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['analytics-summary'],
@@ -67,6 +69,7 @@ const EnhancedAnalyticsTab = () => {
       return response.data as AnalyticsData;
     },
     refetchInterval: 30000,
+    enabled: isAuthenticated, // Only run query if user is authenticated
   });
 
   const { data: quotaData } = useQuery({
@@ -76,6 +79,7 @@ const EnhancedAnalyticsTab = () => {
       return response.data as QuotaData;
     },
     refetchInterval: 60000,
+    enabled: isAuthenticated, // Only run query if user is authenticated
   });
 
   const formatFileSize = (bytes: number) => {
@@ -151,8 +155,18 @@ const EnhancedAnalyticsTab = () => {
     );
   }
 
+
   return (
-    <div ref={ref} className={`space-y-6 ${isVisible ? 'animate-fade-in-up' : 'opacity-0'}`}>
+    <div
+      ref={ref}
+      className={`space-y-6 ${isVisible ? 'animate-fade-in-up' : ''}`}
+      style={{
+        border: isVisible ? '2px solid yellow' : '2px solid pink',
+        position: 'relative',
+        opacity: isVisible ? 1 : 1, // Always visible
+        transform: isVisible ? 'translateY(0)' : 'translateY(0)' // Always in position
+      }}
+    >
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <h2 className="text-2xl font-bold text-glow-amethyst">Analytics Overview</h2>
@@ -175,10 +189,6 @@ const EnhancedAnalyticsTab = () => {
             <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-xl flex items-center justify-center">
               <BarChart3 className="h-6 w-6 text-white" />
             </div>
-            <div className="flex items-center text-green-400 text-sm">
-              <TrendingUp className="h-4 w-4 mr-1" />
-              <span>+12%</span>
-            </div>
           </div>
           <div>
             <p className="text-sm text-off-white/70 mb-1">Total Media Files</p>
@@ -191,10 +201,6 @@ const EnhancedAnalyticsTab = () => {
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 bg-gradient-to-br from-cyber-teal to-electric-amethyst rounded-xl flex items-center justify-center">
               <Clock className="h-6 w-6 text-white" />
-            </div>
-            <div className="flex items-center text-green-400 text-sm">
-              <TrendingUp className="h-4 w-4 mr-1" />
-              <span>+8%</span>
             </div>
           </div>
           <div>
@@ -209,10 +215,6 @@ const EnhancedAnalyticsTab = () => {
             <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-xl flex items-center justify-center">
               <HardDrive className="h-6 w-6 text-white" />
             </div>
-            <div className="flex items-center text-yellow-400 text-sm">
-              <TrendingDown className="h-4 w-4 mr-1" />
-              <span>-3%</span>
-            </div>
           </div>
           <div>
             <p className="text-sm text-off-white/70 mb-1">Total File Size</p>
@@ -225,10 +227,6 @@ const EnhancedAnalyticsTab = () => {
           <div className="flex items-center justify-between mb-4">
             <div className="w-12 h-12 bg-gradient-to-br from-cyber-teal to-electric-amethyst rounded-xl flex items-center justify-center">
               <FileText className="h-6 w-6 text-white" />
-            </div>
-            <div className="flex items-center text-green-400 text-sm">
-              <TrendingUp className="h-4 w-4 mr-1" />
-              <span>+15%</span>
             </div>
           </div>
           <div>
@@ -321,27 +319,6 @@ const EnhancedAnalyticsTab = () => {
             </div>
           </div>
 
-          {/* Plan Features */}
-          <div className="mt-6 pt-6 border-t border-electric-amethyst/20">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-3">
-                <Zap className="h-5 w-5 text-electric-amethyst" />
-                <div>
-                  <p className="font-medium">Advanced Features</p>
-                  <p className="text-xs text-off-white/50">
-                    {quotaData.limits.customModel ? 'Custom Models Available' : 'Standard Models Only'}
-                  </p>
-                </div>
-              </div>
-              <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                quotaData.limits.customModel 
-                  ? 'bg-green-500/20 text-green-400' 
-                  : 'bg-yellow-500/20 text-yellow-400'
-              }`}>
-                {quotaData.limits.customModel ? 'Enabled' : 'Upgrade Required'}
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
@@ -354,7 +331,7 @@ const EnhancedAnalyticsTab = () => {
           </div>
           <div className="space-y-3">
             <div>
-              <p className="text-xs text-off-white/70">Avg. Processing Time</p>
+              <p className="text-xs text-off-white/70">Avg. Duration</p>
               <p className="text-lg font-bold text-gradient">
                 {formatDuration(data?.averageTaskDuration || 0)}
               </p>

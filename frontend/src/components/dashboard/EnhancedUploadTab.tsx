@@ -11,13 +11,14 @@ import {
   Settings, 
   FileVideo,
   Mic,
-  Languages,
   Zap,
   CheckCircle,
   Clock,
-  HardDrive
+  FileText,
+  Info
 } from 'lucide-react';
 import api from '@/lib/api';
+import { SUPPORTED_LANGUAGES } from '@/constants/languages';
 
 // File validation constants
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
@@ -87,6 +88,7 @@ const uploadSchema = z.object({
   llmEnhancement: z.boolean(),
   translation: z.boolean(),
   targetLanguage: z.string().optional(),
+  subtitleOnly: z.boolean(),
 }).superRefine((data, ctx) => {
   if (data.translation && !data.targetLanguage) {
     ctx.addIssue({
@@ -108,6 +110,8 @@ const EnhancedUploadTab = () => {
   const [durationError, setDurationError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const queryClient = useQueryClient();
+
+  console.log('[EnhancedUploadTab] Component rendered');
 
   // Fetch user quota
   const { data: quotaData } = useQuery({
@@ -143,6 +147,7 @@ const EnhancedUploadTab = () => {
       asrBackend: 'groq_whisper',
       llmEnhancement: false,
       translation: false,
+      subtitleOnly: false,
     },
   });
 
@@ -162,38 +167,6 @@ const EnhancedUploadTab = () => {
     }
     return Boolean(current);
   };
-
-  const getAllowedOptions = (optionType: string): string[] => {
-    if (!tierFeatures?.features) return [];
-    switch (optionType) {
-      case 'asr.backends':
-        return tierFeatures.features.asr?.backends || [];
-      case 'llm.backends':
-        return tierFeatures.features.llm?.backends || [];
-      case 'llm.models':
-        return tierFeatures.features.llm?.models || [];
-      case 'translation.languages':
-        return tierFeatures.features.llm?.translator?.target_languages || [];
-      default:
-        return [];
-    }
-  };
-
-  const getBackendLabel = (backend: string): string => {
-    const labels: Record<string, string> = {
-      local_whisper: 'Local Whisper (Default)',
-      groq_whisper: 'Groq Whisper (Cloud)',
-      assemblyai: 'AssemblyAI (Cloud)',
-      groq: 'Groq',
-      openai: 'OpenAI',
-      openrouter: 'OpenRouter'
-    };
-    return labels[backend] || backend;
-  };
-
-  // Auto-select single ASR backend when tier features are loaded
-  const availableAsrBackends = getAllowedOptions('asr.backends');
-  const singleAsrBackend = availableAsrBackends.length === 1 ? availableAsrBackends[0] as 'local_whisper' | 'groq_whisper' | 'assemblyai' : null;
 
   // Check file duration for quota limits
   const checkFileDuration = (file: File) => {
@@ -295,7 +268,7 @@ const EnhancedUploadTab = () => {
         },
       },
       subtitles: {
-        enabled: true,
+        enabled: !data.subtitleOnly, // If subtitleOnly is true, disable subtitle burning
         mode: 'burn',
         box_opacity: 0.8,
         font_name: 'Arial',
@@ -329,7 +302,13 @@ const EnhancedUploadTab = () => {
   };
 
   return (
-    <div className="space-y-8">
+    <div
+      className="space-y-8"
+      style={{
+        border: '2px solid purple',
+        position: 'relative'
+      }}
+    >
       {/* Quick Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="metric-card">
@@ -505,16 +484,11 @@ const EnhancedUploadTab = () => {
                 className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
               >
                 <option value="auto">Auto-detect</option>
-                <option value="en">English</option>
-                <option value="es">Spanish</option>
-                <option value="fr">French</option>
-                <option value="de">German</option>
-                <option value="it">Italian</option>
-                <option value="pt">Portuguese</option>
-                <option value="ru">Russian</option>
-                <option value="ja">Japanese</option>
-                <option value="ko">Korean</option>
-                <option value="zh">Chinese</option>
+                {SUPPORTED_LANGUAGES.map((lang) => (
+                  <option key={lang.value} value={lang.value}>
+                    {lang.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -597,7 +571,45 @@ const EnhancedUploadTab = () => {
                     )}
                   </label>
                 </div>
+
+                <div className="flex items-center space-x-3">
+                  <input
+                    id="subtitleOnly"
+                    type="checkbox"
+                    {...register('subtitleOnly')}
+                    className="rounded border-electric-amethyst/30"
+                  />
+                  <label htmlFor="subtitleOnly" className="flex items-center text-sm font-medium text-off-white">
+                    <FileText className="h-4 w-4 mr-2" />
+                    Generate Subtitle File Only
+                    <div className="group relative ml-2">
+                      <Info className="h-4 w-4 text-off-white/50 cursor-help" />
+                      <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                        No video generation, quick and fast subtitle extraction
+                      </div>
+                    </div>
+                  </label>
+                </div>
               </div>
+
+              {translationEnabled && (
+                <div className="mt-4">
+                  <label htmlFor="targetLanguage" className="block text-sm font-medium mb-2 text-off-white">
+                    Target Language *
+                  </label>
+                  <select
+                    id="targetLanguage"
+                    {...register('targetLanguage')}
+                    className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
+                  >
+                    {SUPPORTED_LANGUAGES.map((lang) => (
+                      <option key={lang.value} value={lang.value}>
+                        {lang.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           )}
 
@@ -605,7 +617,6 @@ const EnhancedUploadTab = () => {
           {isUploading && (
             <div className="space-y-2 dashboard-card">
               <div className="flex justify-between text-sm">
-                <span>Processing...</span>
                 <span>{uploadProgress}%</span>
               </div>
               <div className="w-full bg-glassmorphism rounded-full h-3">
@@ -631,7 +642,6 @@ const EnhancedUploadTab = () => {
             {isUploading || uploadMutation.isPending ? (
               <>
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-current mr-2 inline-block"></div>
-                Processing...
               </>
             ) : (
               <>
@@ -655,7 +665,7 @@ const EnhancedUploadTab = () => {
             <div className="dashboard-card border-green-500/30 bg-green-500/10">
               <div className="flex items-center space-x-2 text-green-300">
                 <CheckCircle className="h-5 w-5" />
-                <span>Media uploaded successfully! Processing will begin shortly.</span>
+                <span>Media uploaded successfully! You can track progress in the History tab.</span>
               </div>
             </div>
           )}

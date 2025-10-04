@@ -4,8 +4,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
-import { Settings, Play, AlertCircle, Crown } from 'lucide-react';
+import { Settings, Play, AlertCircle, Crown, FileText, Info } from 'lucide-react';
 import api from '@/lib/api';
+import { SUPPORTED_LANGUAGES } from '@/constants/languages';
 
 // File validation constants
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
@@ -72,66 +73,6 @@ const fileValidation = z.any().refine((files) => files && files.length > 0, 'Med
     return isValid;
   }, `File type not supported. Allowed: ${ALLOWED_TYPES.join(', ')}`);
 
-// Full language options from backend configuration - all 50+ languages
-const ALL_LANGUAGE_OPTIONS = [
-  { value: 'af', label: 'Afrikaans' },
-  { value: 'ar', label: 'Arabic (العربية)' },
-  { value: 'az', label: 'Azerbaijani (Azərbaycan dili)' },
-  { value: 'be', label: 'Belarusian (Беларуская)' },
-  { value: 'bg', label: 'Bulgarian (Български)' },
-  { value: 'bs', label: 'Bosnian (Bosanski)' },
-  { value: 'ca', label: 'Catalan (Català)' },
-  { value: 'cs', label: 'Czech (Čeština)' },
-  { value: 'cy', label: 'Welsh (Cymraeg)' },
-  { value: 'da', label: 'Danish (Dansk)' },
-  { value: 'de', label: 'German (Deutsch)' },
-  { value: 'el', label: 'Greek (Ελληνικά)' },
-  { value: 'en', label: 'English' },
-  { value: 'es', label: 'Spanish (Español)' },
-  { value: 'et', label: 'Estonian (Eesti)' },
-  { value: 'fa', label: 'Persian (فارسی)' },
-  { value: 'fi', label: 'Finnish (Suomi)' },
-  { value: 'fr', label: 'French (Français)' },
-  { value: 'gl', label: 'Galician (Galego)' },
-  { value: 'he', label: 'Hebrew (עברית)' },
-  { value: 'hi', label: 'Hindi (हिन्दी)' },
-  { value: 'hr', label: 'Croatian (Hrvatski)' },
-  { value: 'hu', label: 'Hungarian (Magyar)' },
-  { value: 'hy', label: 'Armenian (Հայերեն)' },
-  { value: 'id', label: 'Indonesian (Bahasa Indonesia)' },
-  { value: 'is', label: 'Icelandic (Íslenska)' },
-  { value: 'it', label: 'Italian (Italiano)' },
-  { value: 'ja', label: 'Japanese (日本語)' },
-  { value: 'ka', label: 'Georgian (ქართული)' },
-  { value: 'kk', label: 'Kazakh (Қазақша)' },
-  { value: 'kn', label: 'Kannada (ಕನ್ನಡ)' },
-  { value: 'ko', label: 'Korean (한국어)' },
-  { value: 'lt', label: 'Lithuanian (Lietuvių)' },
-  { value: 'lv', label: 'Latvian (Latviešu)' },
-  { value: 'mk', label: 'Macedonian (Македонски)' },
-  { value: 'mr', label: 'Marathi (मराठी)' },
-  { value: 'ms', label: 'Malay (Bahasa Melayu)' },
-  { value: 'ne', label: 'Nepali (नेपाली)' },
-  { value: 'nl', label: 'Dutch (Nederlands)' },
-  { value: 'no', label: 'Norwegian (Norsk)' },
-  { value: 'pl', label: 'Polish (Polski)' },
-  { value: 'pt', label: 'Portuguese (Português)' },
-  { value: 'ro', label: 'Romanian (Română)' },
-  { value: 'ru', label: 'Russian (Русский)' },
-  { value: 'sk', label: 'Slovak (Slovenčina)' },
-  { value: 'sl', label: 'Slovenian (Slovenščina)' },
-  { value: 'sr', label: 'Serbian (Српски)' },
-  { value: 'sv', label: 'Swedish (Svenska)' },
-  { value: 'sw', label: 'Swahili (Kiswahili)' },
-  { value: 'ta', label: 'Tamil (தமிழ்)' },
-  { value: 'th', label: 'Thai (ไทย)' },
-  { value: 'tl', label: 'Tagalog (Filipino)' },
-  { value: 'tr', label: 'Turkish (Türkçe)' },
-  { value: 'uk', label: 'Ukrainian (Українська)' },
-  { value: 'ur', label: 'Urdu (اردو)' },
-  { value: 'vi', label: 'Vietnamese (Tiếng Việt)' },
-  { value: 'zh', label: 'Chinese (中文)' },
-];
 
 const uploadSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -147,6 +88,7 @@ const uploadSchema = z.object({
   llmEnhancement: z.boolean(),
   translation: z.boolean(),
   targetLanguage: z.string().optional(),
+  subtitleOnly: z.boolean(),
 }).superRefine((data, ctx) => {
   if (data.translation && !data.targetLanguage) {
     ctx.addIssue({
@@ -202,6 +144,7 @@ const VideoUploadForm = () => {
       asrBackend: 'groq_whisper', // Safe default that works for FREE tier
       llmEnhancement: false,
       translation: false,
+      subtitleOnly: false,
     },
   });
 
@@ -366,7 +309,7 @@ const VideoUploadForm = () => {
         },
       },
       subtitles: {
-        enabled: true,
+        enabled: !data.subtitleOnly, // If subtitleOnly is true, disable subtitle burning
         mode: 'burn',
         box_opacity: 0.8,
         font_name: 'Arial',
@@ -426,7 +369,7 @@ const VideoUploadForm = () => {
               className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
             >
               <option value="auto">Auto-detect</option>
-              {ALL_LANGUAGE_OPTIONS.map((lang) => (
+              {SUPPORTED_LANGUAGES.map((lang) => (
                 <option key={lang.value} value={lang.value}>
                   {lang.label}
                 </option>
@@ -668,7 +611,7 @@ const VideoUploadForm = () => {
                   {...register('targetLanguage')}
                   className="w-full px-3 py-2 border border-input rounded-md focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
                 >
-                  {ALL_LANGUAGE_OPTIONS.map((lang) => (
+                  {SUPPORTED_LANGUAGES.map((lang) => (
                     <option key={lang.value} value={lang.value}>
                       {lang.label}
                     </option>
@@ -679,6 +622,25 @@ const VideoUploadForm = () => {
                 )}
               </div>
             )}
+
+            <div className="flex items-center space-x-3">
+              <input
+                id="subtitleOnly"
+                type="checkbox"
+                {...register('subtitleOnly')}
+                className="rounded border-input"
+              />
+              <label htmlFor="subtitleOnly" className="flex items-center text-sm font-medium">
+                <FileText className="h-4 w-4 mr-2" />
+                Generate Subtitle File Only
+                <div className="group relative ml-2">
+                  <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                  <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                    No video generation, quick and fast subtitle extraction
+                  </div>
+                </div>
+              </label>
+            </div>
             
           </div>
         )}
@@ -687,7 +649,6 @@ const VideoUploadForm = () => {
         {isUploading && (
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
-              <span>Uploading...</span>
               <span>{uploadProgress}%</span>
             </div>
             <div className="w-full bg-muted rounded-full h-2">
@@ -713,7 +674,6 @@ const VideoUploadForm = () => {
           {isUploading || uploadMutation.isPending ? (
             <>
               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-current mr-2"></div>
-              Processing...
             </>
           ) : (
             <>
@@ -733,7 +693,7 @@ const VideoUploadForm = () => {
         {/* Success Message */}
         {uploadMutation.isSuccess && (
           <div className="bg-green-50 border border-green-200 text-green-800 px-4 py-3 rounded-md">
-            Video uploaded successfully! Processing will begin shortly and can be monitored in the Processing History section.
+            Video uploaded successfully! You can track progress in the History tab.
           </div>
         )}
       </form>

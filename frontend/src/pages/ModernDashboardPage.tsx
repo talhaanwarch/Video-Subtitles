@@ -30,7 +30,16 @@ const ModernDashboardPage = () => {
   const { user, logout } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'upload' | 'history' | 'analytics'>('upload');
   const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation({ threshold: 0.1 });
-  const { ref: contentRef, isVisible: contentVisible } = useScrollAnimation({ threshold: 0.1 });
+  const { ref: contentRef, isVisible: contentVisible } = useScrollAnimation({ threshold: 0.1, immediate: true });
+
+  // Log detailed tab state changes
+  console.log('[ModernDashboardPage] State:', {
+    activeTab,
+    headerVisible,
+    contentVisible,
+    contentClasses: `container mx-auto px-4 pb-8 ${contentVisible ? 'animate-fade-in-up' : 'opacity-0'}`
+  });
+
 
   const handleLogout = async () => {
     try {
@@ -112,7 +121,16 @@ const ModernDashboardPage = () => {
         </div>
 
         {/* Tab Content */}
-        <div ref={contentRef} className={`container mx-auto px-4 pb-8 ${contentVisible ? 'animate-fade-in-up' : 'opacity-0'}`}>
+        <div
+          ref={contentRef}
+          className={`container mx-auto px-4 pb-8 ${contentVisible ? 'animate-fade-in-up' : ''}`}
+          style={{
+            border: contentVisible ? '2px solid green' : '2px solid red',
+            position: 'relative',
+            opacity: contentVisible ? 1 : 1, // Always visible
+            transform: contentVisible ? 'translateY(0)' : 'translateY(0)' // Always in position
+          }}
+        >
           <div className="animate-scale-in">
             {activeTab === 'upload' && <EnhancedUploadTab />}
             {activeTab === 'history' && <EnhancedHistoryTab />}

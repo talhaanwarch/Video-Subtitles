@@ -1,7 +1,7 @@
 import os
 import aiofiles
 from pathlib import Path
-import time
+import time,json
 from models import ProcessVideoRequest, ArtifactType, CallbackData
 from core.utils.logger import logger
 from callback import CallbackService
@@ -45,7 +45,7 @@ class VideoProcessor:
         """Main processing pipeline"""
         video_id = request.video_id
         config = request.config
-        # logger.info(f"AIConfig: {dict(config)}")
+        logger.info(f"AIConfig: {config.model_dump_json()}")
 
         
 
@@ -222,7 +222,8 @@ class VideoProcessor:
             
             #===============================================================
             # Step 5: Create final video (skip for audio uploads)
-            if not is_audio_upload:
+            if not is_audio_upload and config.subtitles.enabled:
+                logger.info(f"Creating final video for video: {video_id}, subtitles enabled: {config.subtitles.enabled} subtitle only: {config.subtitles.enabled}")
                 progress = progress_tracker.get_step_progress(ProcessingStep.CREATE_FINAL_VIDEO, 0)
                 await self.callback_service.update_progress(
                     video_id, "Creating final video", progress

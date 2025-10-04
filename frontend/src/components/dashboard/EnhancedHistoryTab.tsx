@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/store/auth';
 import {
   Play,
   RefreshCw,
@@ -11,21 +12,13 @@ import {
   Calendar,
   HardDrive,
   Zap,
-  Filter,
   Search,
-  MoreVertical,
   ChevronDown,
   Loader2
 } from 'lucide-react';
 import api from '@/lib/api';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 
 interface Video {
   id: string;
@@ -50,12 +43,17 @@ interface Artifact {
 }
 
 const EnhancedHistoryTab = () => {
+  const { isAuthenticated } = useAuthStore();
+
   const [pollingVideo, setPollingVideo] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
-  const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
   const [expandedVideos, setExpandedVideos] = useState<Set<string>>(new Set());
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
+
+  console.log('[EnhancedHistoryTab] Component rendered, isVisible:', isVisible, 'isAuthenticated:', isAuthenticated);
+
+  const queryClient = useQueryClient();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['videos'],
@@ -64,6 +62,7 @@ const EnhancedHistoryTab = () => {
       return response.data.videos as Video[];
     },
     refetchInterval: 10000,
+    enabled: isAuthenticated, // Only run query if user is authenticated
   });
 
   // Poll for specific video status updates
@@ -77,6 +76,8 @@ const EnhancedHistoryTab = () => {
 
         if (videoData.status === 'COMPLETED' || videoData.status === 'FAILED') {
           setPollingVideo(null);
+          // Invalidate cache to ensure all components using videos query are updated
+          queryClient.invalidateQueries({ queryKey: ['videos'] });
           refetch();
         }
       } catch (error) {
@@ -200,8 +201,18 @@ const EnhancedHistoryTab = () => {
       const response = await api.get(`/api/video/artifact/${artifactId}/url`);
       const { url } = response.data;
 
-      // Open download URL in a new window/tab
-      window.open(url, '_blank');
+      if (!url) {
+        throw new Error('Download URL not available');
+      }
+
+      // Create a temporary anchor element to trigger download
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     } catch (error) {
       console.error('Error downloading artifact:', error);
       alert('Download failed. The artifact might not be ready yet. Please try again later.');
@@ -249,34 +260,38 @@ const EnhancedHistoryTab = () => {
     formatSize
   }) => {
     const { data: artifacts = [], isLoading: artifactsLoading } = useQuery({
-      queryKey: ['video-artifacts', video.id],
+      queryKey: ['video-status', video.id],
       queryFn: async () => {
         const response = await api.get(`/api/video/status/${video.id}`);
         return response.data.artifacts || [];
       },
-      enabled: expanded && video.status === 'COMPLETED',
+      enabled: video.status === 'COMPLETED',
       staleTime: 5 * 60 * 1000, // 5 minutes
+      refetchOnWindowFocus: false,
+      retry: 2,
     });
 
     return (
       <div className="border border-electric-amethyst/20 rounded-lg p-4 hover:bg-electric-amethyst/5 transition-all duration-200 animate-scale-in" style={{ animationDelay: `${index * 0.05}s` }}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4 flex-1">
+        <div className="flex items-center justify-between min-w-0">
+          <div className="flex items-center space-x-4 flex-1 min-w-0">
             {/* Video Icon/Thumbnail */}
             <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst/20 to-cyber-teal/20 rounded-lg flex items-center justify-center flex-shrink-0">
               <FileVideo className="h-6 w-6 text-electric-amethyst/70" />
             </div>
 
             {/* Video Info */}
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center space-x-3 mb-1">
-                <h3 className="font-semibold text-off-white truncate">{video.title}</h3>
-                <div className={getStatusBadge(video.status)}>
+            <div className="flex-1 min-w-0 pr-4">
+              <div className="flex items-start justify-between mb-1">
+                <h3 className="font-semibold text-off-white truncate flex-1 mr-3" title={video.title}>
+                  {video.title.length > 50 ? `${video.title.substring(0, 50)}...` : video.title}
+                </h3>
+                <div className={`${getStatusBadge(video.status)} flex-shrink-0`}>
                   {getStatusIcon(video.status)}
                   <span className="text-xs">{video.status}</span>
                 </div>
               </div>
-              <p className="text-sm text-off-white/70 truncate mb-2">{video.fileName}</p>
+              <p className="text-sm text-off-white/70 truncate mb-2" title={video.fileName}>{video.fileName}</p>
               
               <div className="flex items-center space-x-4 text-xs text-off-white/50">
                 <div className="flex items-center space-x-1">
@@ -322,47 +337,18 @@ const EnhancedHistoryTab = () => {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center space-x-2 ml-4">
+          <div className="flex items-center space-x-2 ml-4 flex-shrink-0">
             {video.status === 'COMPLETED' && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="bg-cyber-teal/20 text-cyber-teal border-cyber-teal/30 hover:bg-cyber-teal/30"
-                  >
-                    <Download className="h-4 w-4 mr-2" />
-                    Download
-                    <ChevronDown className="h-4 w-4 ml-2" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="bg-glassmorphism border-electric-amethyst/20">
-                  {artifactsLoading ? (
-                    <div className="flex items-center space-x-2 p-2">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span className="text-sm">Loading...</span>
-                    </div>
-                  ) : artifacts.length > 0 ? (
-                    artifacts.map((artifact: Artifact) => (
-                      <DropdownMenuItem
-                        key={artifact.id}
-                        onClick={() => onDownload(artifact.id)}
-                        className="text-off-white hover:bg-electric-amethyst/20 focus:bg-electric-amethyst/20"
-                      >
-                        <Download className="h-4 w-4 mr-2" />
-                        <div className="flex flex-col">
-                          <span className="text-sm">{getArtifactDisplayName(artifact.type)}</span>
-                          <span className="text-xs text-off-white/50">{formatSize(artifact.fileSize)}</span>
-                        </div>
-                      </DropdownMenuItem>
-                    ))
-                  ) : (
-                    <DropdownMenuItem disabled className="text-off-white/50">
-                      No artifacts available
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onToggleExpand}
+                className="bg-cyber-teal/20 text-cyber-teal border-cyber-teal/30 hover:bg-cyber-teal/30 whitespace-nowrap"
+              >
+                <Download className="h-4 w-4 mr-2" />
+                Download ({artifacts.length})
+                <ChevronDown className={`h-4 w-4 ml-2 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+              </Button>
             )}
             
             {video.status === 'PROCESSING' && (
@@ -376,15 +362,6 @@ const EnhancedHistoryTab = () => {
                 Refresh
               </Button>
             )}
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onToggleExpand}
-              className="text-off-white/70 hover:text-off-white hover:bg-electric-amethyst/10"
-            >
-              <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
-            </Button>
           </div>
         </div>
 
@@ -416,7 +393,8 @@ const EnhancedHistoryTab = () => {
                       variant="ghost"
                       size="sm"
                       onClick={() => onDownload(artifact.id)}
-                      className="ml-2 text-cyber-teal hover:text-cyber-teal hover:bg-cyber-teal/20"
+                      className="ml-2 text-cyber-teal hover:text-cyber-teal hover:bg-cyber-teal/20 transition-colors duration-200 flex-shrink-0"
+                      title={`Download ${getArtifactDisplayName(artifact.type)}`}
                     >
                       <Download className="h-4 w-4" />
                     </Button>
@@ -428,6 +406,7 @@ const EnhancedHistoryTab = () => {
             )}
           </div>
         )}
+
       </div>
     );
   };
@@ -480,7 +459,16 @@ const EnhancedHistoryTab = () => {
   }
 
   return (
-    <div ref={ref} className={`space-y-6 ${isVisible ? 'animate-fade-in-up' : 'opacity-0'}`}>
+    <div
+      ref={ref}
+      className={`space-y-6 ${isVisible ? 'animate-fade-in-up' : ''}`}
+      style={{
+        border: isVisible ? '2px solid blue' : '2px solid orange',
+        position: 'relative',
+        opacity: isVisible ? 1 : 1, // Always visible
+        transform: isVisible ? 'translateY(0)' : 'translateY(0)' // Always in position
+      }}
+    >
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <h2 className="text-2xl font-bold text-glow-amethyst">Processing History</h2>
@@ -524,7 +512,7 @@ const EnhancedHistoryTab = () => {
               <FileVideo className="h-5 w-5 text-white" />
             </div>
             <div>
-              <p className="text-xs text-off-white/70">Total Videos</p>
+              <p className="text-xs text-off-white/70">Total Submitted</p>
               <p className="text-lg font-bold">{data?.length || 0}</p>
             </div>
           </div>
