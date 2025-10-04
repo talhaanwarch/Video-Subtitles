@@ -183,10 +183,10 @@ const FeatureCard = ({ icon, title, description, delay, isVisible }: {
       }`}
       style={{ transitionDelay: `${delay}s` }}
     >
-      <div className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mb-6 animate-float hover-glow">
+      <div className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mb-4 animate-float hover-glow mx-auto">
         {icon}
       </div>
-      <h3 className="text-2xl font-bold mb-4 text-electric-amethyst hover-underline">{title}</h3>
+      <h3 className="text-2xl font-bold mb-4 text-electric-amethyst hover-underline text-center">{title}</h3>
       <p className="text-off-white/70 leading-relaxed">{description}</p>
     </div>
   );
@@ -389,7 +389,7 @@ const PricingCard = ({ plan, description, features, isPopular, isVisible, delay 
     >
       {isPopular && (
         <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-          <span className="bg-electric-amethyst text-white px-4 py-1 rounded-full text-sm font-semibold">
+          <span className="bg-electric-amethyst text-white px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap">
             MOST POPULAR
           </span>
         </div>

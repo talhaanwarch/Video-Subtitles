@@ -8,7 +8,6 @@ import {
   Play, 
   AlertCircle, 
   Crown, 
-  Settings, 
   FileVideo,
   Mic,
   Zap,
@@ -104,7 +103,6 @@ type UploadForm = z.infer<typeof uploadSchema>;
 const EnhancedUploadTab = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileDuration, setFileDuration] = useState<number | null>(null);
   const [durationError, setDurationError] = useState<string | null>(null);
@@ -502,111 +500,95 @@ const EnhancedUploadTab = () => {
           </div>
 
           {/* Advanced Settings */}
-          <div className="border-t border-electric-amethyst/20 pt-6">
-            <button
-              type="button"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="flex items-center space-x-2 text-sm font-medium text-off-white/70 hover:text-off-white transition-colors"
-            >
-              <Settings className="h-4 w-4" />
-              <span>Advanced Settings</span>
-              <span className={`transform transition-transform ${showAdvanced ? 'rotate-180' : ''}`}>
-                ▼
-              </span>
-            </button>
-          </div>
-
-          {showAdvanced && (
-            <div className="space-y-4 dashboard-card animate-scale-in">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="flex items-center space-x-3">
-                  <input
-                    id="vocalSeparation"
-                    type="checkbox"
-                    {...register('vocalSeparation')}
-                    disabled={!isFeatureEnabled('audio.separation.enabled')}
-                    className="rounded border-electric-amethyst/30 disabled:opacity-50"
-                  />
-                  <label htmlFor="vocalSeparation" className={`text-sm font-medium ${!isFeatureEnabled('audio.separation.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
-                    Vocal Separation
-                    {!isFeatureEnabled('audio.separation.enabled') && (
-                      <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
-                    )}
-                  </label>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <input
-                    id="llmEnhancement"
-                    type="checkbox"
-                    {...register('llmEnhancement')}
-                    disabled={!isFeatureEnabled('llm.enhancer.enabled')}
-                    className="rounded border-electric-amethyst/30 disabled:opacity-50"
-                  />
-                  <label htmlFor="llmEnhancement" className={`text-sm font-medium ${!isFeatureEnabled('llm.enhancer.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
-                    LLM Enhancement
-                    {!isFeatureEnabled('llm.enhancer.enabled') && (
-                      <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
-                    )}
-                  </label>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <input
-                    id="translation"
-                    type="checkbox"
-                    {...register('translation')}
-                    disabled={!isFeatureEnabled('llm.translator.enabled')}
-                    className="rounded border-electric-amethyst/30 disabled:opacity-50"
-                  />
-                  <label htmlFor="translation" className={`text-sm font-medium ${!isFeatureEnabled('llm.translator.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
-                    Translation
-                    {!isFeatureEnabled('llm.translator.enabled') && (
-                      <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
-                    )}
-                  </label>
-                </div>
-
-                <div className="flex items-center space-x-3">
-                  <input
-                    id="subtitleOnly"
-                    type="checkbox"
-                    {...register('subtitleOnly')}
-                    className="rounded border-electric-amethyst/30"
-                  />
-                  <label htmlFor="subtitleOnly" className="flex items-center text-sm font-medium text-off-white">
-                    <FileText className="h-4 w-4 mr-2" />
-                    Generate Subtitle File Only
-                    <div className="group relative ml-2">
-                      <Info className="h-4 w-4 text-off-white/50 cursor-help" />
-                      <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                        No video generation, quick and fast subtitle extraction
-                      </div>
-                    </div>
-                  </label>
-                </div>
+          <div className="space-y-4 dashboard-card animate-scale-in">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="flex items-center space-x-3">
+                <input
+                  id="vocalSeparation"
+                  type="checkbox"
+                  {...register('vocalSeparation')}
+                  disabled={!isFeatureEnabled('audio.separation.enabled')}
+                  className="rounded border-electric-amethyst/30 disabled:opacity-50"
+                />
+                <label htmlFor="vocalSeparation" className={`text-sm font-medium ${!isFeatureEnabled('audio.separation.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
+                  Vocal Separation
+                  {!isFeatureEnabled('audio.separation.enabled') && (
+                    <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
+                  )}
+                </label>
               </div>
 
-              {translationEnabled && (
-                <div className="mt-4">
-                  <label htmlFor="targetLanguage" className="block text-sm font-medium mb-2 text-off-white">
-                    Target Language *
-                  </label>
-                  <select
-                    id="targetLanguage"
-                    {...register('targetLanguage')}
-                    className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
-                  >
-                    {SUPPORTED_LANGUAGES.map((lang) => (
-                      <option key={lang.value} value={lang.value}>
-                        {lang.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+              <div className="flex items-center space-x-3">
+                <input
+                  id="llmEnhancement"
+                  type="checkbox"
+                  {...register('llmEnhancement')}
+                  disabled={!isFeatureEnabled('llm.enhancer.enabled')}
+                  className="rounded border-electric-amethyst/30 disabled:opacity-50"
+                />
+                <label htmlFor="llmEnhancement" className={`text-sm font-medium ${!isFeatureEnabled('llm.enhancer.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
+                  LLM Enhancement
+                  {!isFeatureEnabled('llm.enhancer.enabled') && (
+                    <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
+                  )}
+                </label>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <input
+                  id="translation"
+                  type="checkbox"
+                  {...register('translation')}
+                  disabled={!isFeatureEnabled('llm.translator.enabled')}
+                  className="rounded border-electric-amethyst/30 disabled:opacity-50"
+                />
+                <label htmlFor="translation" className={`text-sm font-medium ${!isFeatureEnabled('llm.translator.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
+                  Translation
+                  {!isFeatureEnabled('llm.translator.enabled') && (
+                    <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
+                  )}
+                </label>
+              </div>
+
+              <div className="flex items-center space-x-3">
+                <input
+                  id="subtitleOnly"
+                  type="checkbox"
+                  {...register('subtitleOnly')}
+                  className="rounded border-electric-amethyst/30"
+                />
+                <label htmlFor="subtitleOnly" className="flex items-center text-sm font-medium text-off-white">
+                  <FileText className="h-4 w-4 mr-2" />
+                  Generate Subtitle File Only
+                  <div className="group relative ml-2">
+                    <Info className="h-4 w-4 text-off-white/50 cursor-help" />
+                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
+                      No video generation, quick and fast subtitle extraction
+                    </div>
+                  </div>
+                </label>
+              </div>
             </div>
-          )}
+
+            {translationEnabled && (
+              <div className="mt-4">
+                <label htmlFor="targetLanguage" className="block text-sm font-medium mb-2 text-off-white">
+                  Target Language *
+                </label>
+                <select
+                  id="targetLanguage"
+                  {...register('targetLanguage')}
+                  className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
+                >
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <option key={lang.value} value={lang.value}>
+                      {lang.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
 
           {/* Upload Progress */}
           {isUploading && (

@@ -11,6 +11,8 @@ import ModernDashboardPage from '@/pages/ModernDashboardPage';
 import ContactPage from '@/pages/ContactPage';
 import PrivacyPage from '@/pages/PrivacyPage';
 import TermsPage from '@/pages/TermsPage';
+import CompliancePage from '@/pages/CompliancePage';
+import AboutPage from '@/pages/AboutPage';
 
 // Components
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -45,9 +47,11 @@ function App() {
         <div className="min-h-screen bg-background">
           <Routes>
             <Route path="/" element={<LandingPage />} />
+            <Route path="/about" element={<AboutPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/compliance" element={<CompliancePage />} />
             <Route path="/auth/login" element={<LoginPage />} />
             <Route path="/auth/register" element={<RegisterPage />} />
             <Route

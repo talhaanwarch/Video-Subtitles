@@ -17,37 +17,142 @@ const TermsPage = () => {
           <section>
             <h2 className="text-2xl font-semibold mb-4">Agreement to Terms</h2>
             <p>
-              By accessing and using VideoSubtitles ("the Service"), you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service.
+              By accessing and using autovidify ("the Service"), you accept and agree to be bound by the terms and provision of this agreement. This constitutes a legally binding contract between you and autovidify. If you do not agree to abide by the above, please do not use this service.
             </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold mb-4">Use License</h2>
-            <p className="mb-4">
-              Permission is granted to temporarily use VideoSubtitles for personal, non-commercial transitory viewing only. This is the grant of a license, not a transfer of title, and under this license you may not:
-            </p>
-            <ul className="list-disc pl-6 mb-4 space-y-1">
-              <li>modify or copy the materials</li>
-              <li>use the materials for any commercial purpose or for any public display</li>
-              <li>attempt to reverse engineer any software contained on the website</li>
-              <li>remove any copyright or other proprietary notations from the materials</li>
-            </ul>
-            <p>
-              This license shall automatically terminate if you violate any of these restrictions and may be terminated by VideoSubtitles at any time. Upon terminating your viewing of these materials or upon the termination of this license, you must destroy any downloaded materials in your possession whether in electronic or printed format.
+            <p className="mt-4">
+              Creating an account or accessing our services constitutes your explicit acknowledgment, understanding, and binding agreement to all terms and conditions outlined in this Terms of Service and our Privacy Policy.
             </p>
           </section>
 
           <section>
             <h2 className="text-2xl font-semibold mb-4">Service Description</h2>
             <p>
-              VideoSubtitles provides AI-powered video and audio processing services, including but not limited to:
+              autovidify provides AI-powered video and audio processing services, including but not limited to:
             </p>
             <ul className="list-disc pl-6 mb-4 space-y-1">
-              <li>Automatic subtitle generation</li>
-              <li>Multi-language translation</li>
+              <li>Automatic subtitle generation using advanced speech-to-text technology</li>
+              <li>Multi-language translation services</li>
               <li>Audio processing and enhancement</li>
-              <li>Video format conversion</li>
-              <li>File storage and retrieval</li>
+              <li>Video format conversion with subtitle embedding</li>
+              <li>File storage and retrieval through third-party infrastructure</li>
+            </ul>
+            <p>
+              Our service utilizes external APIs and third-party providers for core functionalities, including subtitle generation and data storage.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">Data Storage and Security</h2>
+            <p className="mb-4">
+              User data and uploaded content are stored using third-party services, specifically Supabase and Amazon S3. While we implement reasonable security measures, we explicitly disclaim any warranty of uninterrupted or error-free service.
+            </p>
+            <p className="mb-4">
+              autovidify shall not be held liable for any data loss, corruption, unauthorized access, or leakage resulting from:
+            </p>
+            <ul className="list-disc pl-6 mb-4 space-y-1">
+              <li>Technical failures or system malfunctions</li>
+              <li>Security breaches of third-party service providers</li>
+              <li>Acts of third parties beyond our direct control</li>
+              <li>Force majeure events or circumstances beyond our reasonable control</li>
+              <li>Any other cause beyond our direct control</li>
+            </ul>
+            <p>
+              While we strive to maintain security standards, no method of data storage or transmission over the internet is 100% secure, and we cannot guarantee absolute security of your data.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">User Content and Responsibility</h2>
+            <p className="mb-4">
+              autovidify operates as a passive conduit for user-generated content and disclaims all responsibility for the nature, legality, or quality of data uploaded by users.
+            </p>
+            <p className="mb-4">
+              By using our service, you affirm that:
+            </p>
+            <ul className="list-disc pl-6 mb-4 space-y-1">
+              <li>You have all necessary rights, permissions, and authority to upload your content</li>
+              <li>You are solely responsible for any consequences arising from your uploaded content</li>
+              <li>Your content does not violate any applicable laws or third-party rights</li>
+            </ul>
+            <p className="mb-4 font-semibold">
+              Important Notice Regarding Sensitive Information:
+            </p>
+            <p className="mb-4">
+              We strongly prohibit the uploading of sensitive, confidential, or personally identifiable information. Users should exercise extreme caution and understand that they do so entirely at their own risk. autovidify assumes no responsibility for the protection of such information.
+            </p>
+            <p>
+              You acknowledge that autovidify does not monitor, screen, or approve user content in advance, and we are not responsible for the content uploaded by users of our service.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">Third-Party Services and Liability</h2>
+            <p className="mb-4">
+              Our service utilizes external APIs for core functionalities, such as subtitle generation. These third-party providers are essential to our service delivery.
+            </p>
+            <p className="mb-4">
+              autovidify shall not be liable for any failures, inaccuracies, interruptions, or data handling issues originating from these third-party providers. This includes but is not limited to:
+            </p>
+            <ul className="list-disc pl-6 mb-4 space-y-1">
+              <li>Inaccurate subtitle generation or translation</li>
+              <li>Service interruptions from third-party APIs</li>
+              <li>Data handling practices of third-party providers</li>
+              <li>Changes in third-party service terms or capabilities</li>
+            </ul>
+            <p>
+              Users agree that their reliance on such third-party services is at their own sole risk, and autovidify makes no representations or warranties regarding the performance or reliability of these services.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">Data Usage and Intellectual Property</h2>
+            <p className="mb-4 font-semibold">
+              Commitment Regarding Machine Learning:
+            </p>
+            <p className="mb-4">
+              We state unequivocally that user data and uploaded content will not be used for training, fine-tuning, or improving any machine learning models or internal systems. Your content is processed solely for the purpose of providing the services you request.
+            </p>
+            <p className="mb-4">
+              Regarding intellectual property:
+            </p>
+            <ul className="list-disc pl-6 mb-4 space-y-1">
+              <li>You retain ownership of your original content</li>
+              <li>You grant autovidify a limited, non-exclusive license to operate and provide the service</li>
+              <li>This license includes the right to process, store temporarily, and generate derivative works (subtitles, translations) as necessary to provide the service</li>
+              <li>We do not claim any ownership rights to your original content</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">Limitation of Liability</h2>
+            <p className="mb-4">
+              To the fullest extent permitted by law, autovidify shall not be liable for any indirect, incidental, consequential, special, or punitive damages, including but not limited to loss of profits, data, use, goodwill, or other intangible losses.
+            </p>
+            <p className="mb-4">
+              Our aggregate liability to you for all claims arising from or relating to the use of the service shall be limited to the greater of:
+            </p>
+            <ul className="list-disc pl-6 mb-4 space-y-1">
+              <li>The amount paid by you to autovidify in the preceding three (3) months, if any</li>
+              <li>A nominal fee of $100 USD if the service is provided free of charge</li>
+            </ul>
+            <p>
+              This limitation applies to all causes of action, whether based on contract, tort, statute, or any other legal theory, and whether or not autovidify has been advised of the possibility of such damages.
+            </p>
+          </section>
+
+          <section>
+            <h2 className="text-2xl font-semibold mb-4">Indemnification</h2>
+            <p className="mb-4">
+              You agree to defend, indemnify, and hold harmless autovidify, its affiliates, officers, directors, employees, and agents from and against any and all claims, damages, obligations, losses, liabilities, costs or debt, and expenses (including but not limited to attorney's fees).
+            </p>
+            <p>
+              This indemnification covers claims arising from:
+            </p>
+            <ul className="list-disc pl-6 mb-4 space-y-1">
+              <li>Your use of the service</li>
+              <li>Your violation of these terms</li>
+              <li>Your violation of any rights of a third party</li>
+              <li>Your upload or processing of content that violates any law or regulation</li>
             </ul>
           </section>
 
@@ -73,43 +178,14 @@ const TermsPage = () => {
               <li>Attempt to gain unauthorized access to our systems</li>
               <li>Use the service for any fraudulent purpose</li>
               <li>Interfere with or disrupt the service</li>
+              <li>Upload sensitive personal information about others without consent</li>
             </ul>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold mb-4">Content and Intellectual Property</h2>
-            <p className="mb-4">
-              You retain all rights to your uploaded content. However, by uploading content to our service, you grant us a limited license to:
-            </p>
-            <ul className="list-disc pl-6 mb-4 space-y-1">
-              <li>Process and analyze your content using our AI systems</li>
-              <li>Store your content temporarily for processing purposes</li>
-              <li>Generate derivative works (subtitles, translations, etc.)</li>
-              <li>Provide access to processed content through our platform</li>
-            </ul>
-            <p>
-              You are responsible for ensuring you have the right to upload and process the content you submit.
-            </p>
           </section>
 
           <section>
             <h2 className="text-2xl font-semibold mb-4">Service Availability</h2>
             <p>
-              We strive to provide reliable service, but we do not guarantee that the service will be available at all times. We may perform maintenance, updates, or experience technical difficulties that temporarily affect service availability.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold mb-4">Limitation of Liability</h2>
-            <p>
-              In no event shall VideoSubtitles or its suppliers be liable for any damages (including, without limitation, damages for loss of data or profit, or due to business interruption) arising out of the use or inability to use the materials on VideoSubtitles, even if VideoSubtitles or an authorized representative has been notified orally or in writing of the possibility of such damage.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="text-2xl font-semibold mb-4">Accuracy of Materials</h2>
-            <p>
-              The materials appearing on our website could include technical, typographical, or photographic errors. VideoSubtitles does not warrant that any of the materials on its website are accurate, complete, or current. VideoSubtitles may make changes to the materials contained on its website at any time without notice.
+              We strive to provide reliable service, but we do not guarantee that the service will be available at all times. We may perform maintenance, updates, or experience technical difficulties that temporarily affect service availability. The service is provided "as is" and "as available" without any warranties.
             </p>
           </section>
 
@@ -129,7 +205,7 @@ const TermsPage = () => {
           <section>
             <h2 className="text-2xl font-semibold mb-4">Privacy Policy</h2>
             <p>
-              Your privacy is important to us. Please review our Privacy Policy, which also governs your use of the Service, to understand our practices.
+              Your privacy is important to us. Please review our Privacy Policy, which also governs your use of the Service, to understand our practices regarding your data.
             </p>
           </section>
 
@@ -150,7 +226,7 @@ const TermsPage = () => {
           <section>
             <h2 className="text-2xl font-semibold mb-4">Changes to Terms</h2>
             <p>
-              We reserve the right, at our sole discretion, to modify or replace these Terms at any time. If a revision is material, we will try to provide at least 30 days notice prior to any new terms taking effect.
+              We reserve the right, at our sole discretion, to modify or replace these Terms at any time. If a revision is material, we will try to provide at least 30 days notice prior to any new terms taking effect. Your continued use of the service after such changes constitutes your acceptance of the new terms.
             </p>
           </section>
 
@@ -160,8 +236,7 @@ const TermsPage = () => {
               If you have any questions about these Terms of Service, please contact us:
             </p>
             <div className="mt-4 p-4 bg-muted rounded-lg">
-              <p><strong>Email:</strong> legal@autovidify.com</p>
-              <p><strong>Address:</strong> 123 Tech Street, San Francisco, CA 94105, United States</p>
+              <p><strong>Email:</strong> support@autovidify.com</p>
             </div>
           </section>
         </div>
