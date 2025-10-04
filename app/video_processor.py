@@ -45,7 +45,7 @@ class VideoProcessor:
         """Main processing pipeline"""
         video_id = request.video_id
         config = request.config
-        logger.info(f"AIConfig: {config.model_dump_json()}")
+        #logger.info(f"AIConfig: {config.model_dump_json()}")
 
         
 
