@@ -136,9 +136,9 @@ class VideoProcessor:
                 await self.artifact_service.upload_artifact(
                     srt_path, video_id, ArtifactType.SUBTITLES_SRT, execution_time
                 )
-                await self.artifact_service.upload_artifact(
-                    json_path, video_id, ArtifactType.SUBTITLES_JSON, execution_time
-                )
+                # await self.artifact_service.upload_artifact(
+                #     json_path, video_id, ArtifactType.SUBTITLES_JSON, execution_time
+                # )
             progress = progress_tracker.complete_step(ProcessingStep.GENERATE_SUBTITLES)
             
             # Generate summary once for consistency across LLM operations (if LLM processing is enabled)

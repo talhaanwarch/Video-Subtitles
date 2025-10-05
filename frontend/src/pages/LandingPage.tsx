@@ -317,9 +317,11 @@ const PricingSection = () => {
           features={[
             "Up to 15 min per video, 20 min per audio",
             "25 videos, 50 audios per month",
-            "High-accuracy AI transcription",
+            "upto 90% accuracy",
             "Professional export formats",
-            "Quality assurance checks"
+            "Basic quality assurance",
+            "Some manual tweak may require",
+            "Includes watermark"
           ]}
           isPopular={true}
           isVisible={isVisible}
@@ -331,9 +333,10 @@ const PricingSection = () => {
           features={[
             "Up to 30 min per video, 30 min per audio",
             "50 videos, 100 audios per month",
-            "Enhanced accuracy models",
-            "Priority quality processing",
-            "Advanced punctuation"
+            "Professional export formats",
+            "No watermark",
+            "upto 99% accuracy",
+            "Vocal separation from music"
           ]}
           isPopular={false}
           isVisible={isVisible}
@@ -345,9 +348,11 @@ const PricingSection = () => {
           features={[
             "Up to 60 min per video, 60 min per audio",
             "100 videos, 250 audios per month",
-            "Maximum accuracy models",
-            "Custom formatting options",
-            "Dedicated quality review"
+            "Professional export formats",
+            "No watermark",
+            "upto 99% accuracy",
+            "Vocal separation from music",
+            "Priority custom support and feedback response"
           ]}
           isPopular={false}
           isVisible={isVisible}
@@ -359,9 +364,11 @@ const PricingSection = () => {
           features={[
             "Up to 150 min per video, 150 min per audio",
             "500 videos, 500 audios per month",
-            "Bespoke accuracy models",
-            "White-glove service",
-            "Quality guarantee"
+            "Professional export formats",
+            "No watermark",
+            "upto 99% accuracy",
+            "Vocal separation from music",
+            "Custom AI model trained on your specific data"
           ]}
           isPopular={false}
           isVisible={isVisible}

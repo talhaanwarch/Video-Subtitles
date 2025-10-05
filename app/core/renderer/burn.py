@@ -11,9 +11,9 @@ from core.utils.logger import logger
 import tempfile
 import os
 
-def add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20, target_language: str = "english") -> str:
+def add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20, target_language: str = "english", logo_path: str = None) -> str:
     """
-    Burn subtitles into video with a semi-transparent background overlay.
+    Burn subtitles into video with a semi-transparent background overlay and optional logo.
 
     Args:
         input_video: Path to input video file
@@ -23,12 +23,13 @@ def add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_op
         font_name: Font family for subtitles (default "Arial")
         font_size: Font size for subtitles (default 20)
         target_language: Target language for font optimization (default "english")
+        logo_path: Path to logo image file (optional, default None)
 
     Returns:
         Path to the output video file
     """
     # Use enhanced font validation with language-specific fallbacks
-  
+    logo_path="/media/talha/work/projects/Video-Subtitles/app/core/renderer/logo.png"
     
     font_result = validate_font_for_language(font_name, target_language)
     
@@ -107,11 +108,24 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                     temp_ass.write(f"Dialogue: 0,{start_ass},{end_ass},Default,,0,0,0,,{text_with_bg}\n")
     
     try:
-        # Use the ASS file with subtitles filter
-        vf = f"ass={shlex.quote(temp_ass_path)}"
-        cmd = (
-            f"ffmpeg -y -i {shlex.quote(input_video)} -vf {vf} -c:a copy {shlex.quote(output_path)}"
-        )
+        # Build FFmpeg command based on whether logo is provided
+        if logo_path and os.path.exists(logo_path):
+            logger.info(f"Adding logo overlay from: {logo_path}")
+            # Use complex filtergraph to combine subtitle burning and logo overlay
+            # Position logo at bottom-right with 10px padding from edges
+            vf = f"[0:v]ass={shlex.quote(temp_ass_path)}[sub];[1:v]scale=100:-1[logo];[sub][logo]overlay=main_w-overlay_w-10:main_h-overlay_h-10[video]"
+            cmd = (
+                f"ffmpeg -y -i {shlex.quote(input_video)} -i {shlex.quote(logo_path)} "
+                f"-filter_complex {shlex.quote(vf)} -map [video] -map 0:a -c:a copy {shlex.quote(output_path)}"
+            )
+        else:
+            logger.info("No logo provided, processing with subtitles only")
+            # Use simple filter for subtitles only
+            vf = f"ass={shlex.quote(temp_ass_path)}"
+            cmd = (
+                f"ffmpeg -y -i {shlex.quote(input_video)} -vf {vf} -c:a copy {shlex.quote(output_path)}"
+            )
+        
         _run_cmd(cmd)
         return output_path
     finally:
