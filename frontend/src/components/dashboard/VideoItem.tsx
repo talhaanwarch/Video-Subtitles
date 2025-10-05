@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Download, RefreshCw, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
@@ -41,13 +41,23 @@ const VideoItem: React.FC<Props> = ({ video, onMonitorProgress }) => {
     staleTime: 5 * 60 * 1000, // 5 minutes
   });
 
-  const handleDownload = async (artifactId: string, artifactType: string) => {
+  const handleDownload = async (artifactId: string) => {
     try {
       const response = await api.get(`/api/video/artifact/${artifactId}/url`);
       const { url } = response.data;
 
-      // Open download URL in a new window/tab
-      window.open(url, '_blank');
+      if (!url) {
+        throw new Error('Download URL not available');
+      }
+
+      // Create a temporary anchor element to trigger download
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
 
       // Reset selection after download
       setSelectedArtifactId(null);
@@ -124,15 +134,17 @@ const VideoItem: React.FC<Props> = ({ video, onMonitorProgress }) => {
 
   return (
     <div className="border rounded-lg p-4">
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex-1">
-          <h3 className="font-medium text-lg mb-1">{video.title}</h3>
-          <p className="text-sm text-muted-foreground mb-2">{video.fileName}</p>
+      <div className="flex items-start justify-between mb-4 min-w-0">
+        <div className="flex-1 min-w-0 pr-4">
+          <h3 className="font-medium text-lg mb-1 truncate" title={video.title}>
+            {video.title.length > 60 ? `${video.title.substring(0, 60)}...` : video.title}
+          </h3>
+          <p className="text-sm text-muted-foreground mb-2 truncate" title={video.fileName}>{video.fileName}</p>
           <p className="text-xs text-muted-foreground">
             Created: {formatDate(video.createdAt)}
           </p>
         </div>
-        <div className={`flex items-center space-x-2 px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(video.status)}`}>
+        <div className={`flex items-center space-x-2 px-3 py-1 rounded-full text-sm font-medium flex-shrink-0 ${getStatusColor(video.status)}`}>
           {getStatusIcon(video.status)}
           <span>{video.status}</span>
         </div>
@@ -195,7 +207,7 @@ const VideoItem: React.FC<Props> = ({ video, onMonitorProgress }) => {
                   onClick={() => {
                     const selectedArtifact = artifacts.find((a: Artifact) => a.id === selectedArtifactId);
                     if (selectedArtifact) {
-                      handleDownload(selectedArtifact.id, selectedArtifact.type);
+                      handleDownload(selectedArtifact.id);
                     }
                   }}
                   className="w-full justify-start"

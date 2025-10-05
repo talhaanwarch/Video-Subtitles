@@ -12,7 +12,8 @@ export default defineConfig({
   server: {
     allowedHosts: [
       "subtitle.talhaanwar.com",
-      "aidemo.buzz"
+      "aidemo.buzz",
+      "autovidify.com"
     ]
   }
 })

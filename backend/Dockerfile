@@ -1,32 +1,39 @@
-FROM node:20-alpine
+FROM node:20-alpine AS builder
 
-# Set working directory
 WORKDIR /app
 
-# Copy package files
 COPY package*.json ./
 
-# Install all dependencies (including dev dependencies for building)
-RUN npm ci
+RUN npm ci --omit=optional
 
-# Copy Prisma schema
 COPY prisma ./prisma
 
-# Generate Prisma client
 RUN npx prisma generate
 
-# Copy TypeScript configuration and source code
 COPY tsconfig.json ./
 COPY . .
 
-# Build the TypeScript application
 RUN npm run build
 
-# Remove dev dependencies to reduce image size
-RUN npm ci  && npm cache clean --force
+FROM node:20-alpine AS production
 
-# Expose port
+WORKDIR /app
+
+COPY package*.json ./
+
+RUN npm ci --only=production --omit=optional && npm cache clean --force
+
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+
+RUN npx prisma generate
+
+RUN addgroup -g 1001 -S nodejs && adduser -S nestjs -u 1001
+
+RUN chown -R nestjs:nodejs /app
+USER nestjs
+
 EXPOSE 4000
 
-# Run the production application
-CMD sh -c "npm run build && npm run start"
+CMD ["npm", "run", "start"]
