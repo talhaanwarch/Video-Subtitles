@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from core.utils.logger import logger
-from core.llm.base import process_segments_with_summary, create_transcript_summary
+from core.llm.base import process_segments_with_summary
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
@@ -75,13 +75,6 @@ async def translate_with_llm(
         return []
     
     logger.info(f"Starting translation of {len(segments)} segments to {target_lang}")
-    
-    # Generate summary if not provided
-    if summary is None:
-        logger.info("Generating summary for translation context")
-        summary = await create_transcript_summary(segments, config)
-    else:
-        logger.info("Using provided summary for translation context")
 
     # Use the new simplified processing function
     system_prompt = get_translation_system_prompt(target_lang)
@@ -96,7 +89,7 @@ async def translate_with_llm(
     return translated_segments
 
 
-async def translate_subtitles_from_json(
+async def translate_subtitles_with_llm(
     json_path: Path, 
     work_dir: Path, 
     config: ProcessingConfig, 

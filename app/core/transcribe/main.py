@@ -26,4 +26,4 @@ async def generate_subtitles(audio_path: Path, work_dir: Path, config: Processin
                 subtitles_data, work_dir
             )
     
-    return json_path, srt_path
+    return json_path, srt_path,subtitles_data.get("language", None)

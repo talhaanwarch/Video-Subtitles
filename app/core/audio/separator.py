@@ -384,7 +384,7 @@ class AudioSeparator:
 
 
 
-def separate_audio_file(audio_path: Path, 
+def separate_vocals(audio_path: Path, 
                        output_dir: Optional[Path] = None,
                        model_name: str = "Roformer Model: BS-Roformer-Viperx-1297",
                        output_format: str = "WAV",

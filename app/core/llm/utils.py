@@ -105,7 +105,8 @@ def validate_ai_content_json(content: str) -> Tuple[Optional[str], Optional[str]
 def generate_transcript_summary(
     segments: List[Dict[str, Any]], 
     config: ProcessingConfig, 
-    max_summary_tokens: int = 512
+    max_summary_tokens: int = 512,
+    subtitle_language: Optional[str] = None
 ) -> Tuple[Optional[str], Optional[str]]:
     """
     Generate a summary and title of transcript segments for consistency across LLM processing.
@@ -129,10 +130,19 @@ def generate_transcript_summary(
 
     # Build system prompt with optional context
     system_base = (
-        "You will receive a transcript as JSON segments. Generate both a summary and title for the content. "
-        "Focus on: key topics, terminology, proper nouns, speaker names, acronyms, numbers, and style preferences. "
-        "Keep it factual. Do NOT invent details. Keep under the requested token budget. "
-        "Transcript can be in any language. Respond in the same language as the transcript. "
+        "You are creating a comprehensive summary of a transcript for context in subsequent processing. "
+        "Your summary will be used to help maintain consistency during enhancement and translation tasks. "
+        "\n\nFocus on:\n"
+        "- Main topics and themes discussed\n"
+        "- Key terminology, technical terms, and domain-specific language\n"
+        "- Proper nouns (names, places, organizations, products)\n"
+        "- Speaker style and tone (formal/informal, academic/casual)\n"
+        "- Important numbers, dates, or statistics mentioned\n"
+        "- Context clues that would help with ambiguous words or phrases\n"
+        "- Overall subject matter and purpose of the content\n"
+        "\nKeep the summary factual and comprehensive but concise. "
+        "Do not add information not present in the transcript. "
+        f"Write in the same language as the transcript ie {subtitle_language}."
     )
     
     # Add context if provided by user
@@ -219,7 +229,7 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str, su
         return False
 
 
-async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
+async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig,subtitle_language: Optional[str] = None) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
     """
     Generate transcript summary and title, save to file, and optionally save to backend database.
 
@@ -232,7 +242,9 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
     Returns:
         Tuple of (summary_content, title, summary_path) - all None if failed
     """
-
+    if config.video.input_language:
+        subtitle_language = config.video.input_language
+    logger.info(f"Generating summary for subtitle language: {subtitle_language}")
     try:
         # Read segments from JSON file
         segments = read_json(json_path)
@@ -241,7 +253,7 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         summary_max_tokens = getattr(config.llm, "summary_max_tokens", 512)
 
         # Generate summary and title
-        summary, title = generate_transcript_summary(segments, config, summary_max_tokens)
+        summary, title = generate_transcript_summary(segments, config, summary_max_tokens,subtitle_language)
 
         if summary and title:
             # Save summary to file (for backward compatibility)
