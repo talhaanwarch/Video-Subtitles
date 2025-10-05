@@ -8,7 +8,7 @@ const Footer = () => {
         <div className="grid md:grid-cols-4 gap-8">
           <div className="md:col-span-2">
             <div className="mb-6">
-              <Logo size="sm" />
+              <Logo size="md" />
             </div>
             <p className="text-sm text-off-white/70 mb-8 leading-relaxed max-w-md">
               AI-powered video subtitle generation and processing platform for content creators and businesses.
@@ -62,7 +62,7 @@ const Footer = () => {
         </div>
 
         <div className="border-t border-cyber-teal/20 mt-12 pt-8 text-center text-sm text-off-white/60">
-          <p>&copy; 2024 autovidify. All rights reserved.</p>
+          <p>&copy; 2025 autovidify. All rights reserved.</p>
         </div>
       </div>
     </footer>

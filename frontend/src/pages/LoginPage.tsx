@@ -8,6 +8,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import api from '@/lib/api';
 import ParticleBackground from '@/components/ParticleBackground';
+import Logo from '@/components/Logo';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -56,48 +57,7 @@ const LoginPage = () => {
         <div className="w-full max-w-md">
           {/* Logo */}
           <div className="text-center mb-8">
-            <Link to="/" className="inline-flex items-center space-x-2">
-              <div className="relative">
-                <svg
-                  viewBox="0 0 40 40"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-10 w-10"
-                >
-                  {/* Main circle background */}
-                  <circle
-                    cx="20"
-                    cy="20"
-                    r="18"
-                    fill="currentColor"
-                    className="text-electric-amethyst"
-                  />
-
-                  {/* Video play icon */}
-                  <path
-                    d="M16 12L28 20L16 28V12Z"
-                    fill="white"
-                  />
-
-                  {/* AI/tech accent elements */}
-                  <circle
-                    cx="32"
-                    cy="8"
-                    r="3"
-                    fill="white"
-                    className="opacity-80"
-                  />
-                  <circle
-                    cx="8"
-                    cy="32"
-                    r="2"
-                    fill="white"
-                    className="opacity-60"
-                  />
-                </svg>
-              </div>
-              <span className="text-3xl font-bold text-off-white">autovidify</span>
-            </Link>
+            <Logo size="xl" className="justify-center" />
           </div>
 
           {/* Login Form */}

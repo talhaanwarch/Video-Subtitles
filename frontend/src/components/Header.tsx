@@ -29,7 +29,7 @@ const Header = ({ showAuth = true, user, onLogout }: HeaderProps) => {
     <header className="sticky top-0 z-50 bg-glassmorphism border-b border-cyber-teal/20 backdrop-blur-md">
       <div className="container mx-auto px-4 py-4">
         <div className="flex items-center justify-between">
-          <Logo size="md" />
+          <Logo size="lg" />
 
           <div className="flex items-center space-x-6">
             <nav className="hidden md:flex items-center space-x-6">
