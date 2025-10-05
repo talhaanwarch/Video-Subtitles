@@ -13,6 +13,9 @@ const envSchema  = z.object({
     PORT: z.string().transform(Number).default(4000),
     NODE_ENV: z.enum(['development','production','test']).default("development"),
     PYTHON_API_URL: z.string().min(1, "Python API URL required"),
+    
+    // Processing Mode Configuration
+    USE_LOCAL_PYTHON: z.string().transform(val => val === 'true').default(false),
 
     // AWS S3 Configuration (now required)
     AWS_ACCESS_KEY_ID: z.string().min(1, "AWS Access Key ID required"),
