@@ -37,7 +37,7 @@ export class ArtifactService {
           type: artifactType,
           s3Key: path,
           fileSize: file.size,
-          executionTimeMinutes: executionTimeMinutes
+          executionTimeMinutes: executionTimeMinutes ?? null
         }
       });
 

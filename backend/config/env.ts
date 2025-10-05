@@ -7,15 +7,12 @@ const envSchema  = z.object({
     SUPABASE_URL: z.string().min(1,"Supabase URL Required"),
     SUPABASE_ANON_KEY: z.string().min(1,"Supabase Annon Key Required"),
     SUPABASE_SERVICE_KEY: z.string().min(1,"Supabase Service Key Required"),
-
     DATABASE_URL: z.string().min(1, "Database URL required"),
 
     PORT: z.string().transform(Number).default(4000),
     NODE_ENV: z.enum(['development','production','test']).default("development"),
     PYTHON_API_URL: z.string().min(1, "Python API URL required"),
-    
-    // Processing Mode Configuration
-    USE_LOCAL_PYTHON: z.string().transform(val => val === 'true').default(false),
+    FRONTEND_URL: z.string().min(1, "Frontend URL required"),
 
     // AWS S3 Configuration (now required)
     AWS_ACCESS_KEY_ID: z.string().min(1, "AWS Access Key ID required"),
@@ -23,12 +20,16 @@ const envSchema  = z.object({
     AWS_REGION: z.string().min(1, "AWS Region required"),
     AWS_S3_BUCKET_NAME: z.string().min(1, "AWS S3 Bucket Name required"),
 
+    // Redis Configuration
+    REDIS_URL: z.string().min(1, "Redis URL required"),
     // RunPod Configuration
     RUNPOD_API_KEY: z.string().min(1, "RunPod API Key required"),
     RUNPOD_ENDPOINT_URL: z.string().min(1, "RunPod Endpoint URL required"),
     
     // Internal API Configuration
     INTERNAL_API_KEY: z.string().min(1, "Internal API Key required"),
+    // Processing Mode Configuration
+    USE_LOCAL_PYTHON: z.string().transform(val => val === 'true').default(true),
     
 });
 

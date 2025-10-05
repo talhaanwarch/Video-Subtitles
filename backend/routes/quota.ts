@@ -1,13 +1,14 @@
 import { QuotaService } from "../services/quotaService.js";
 import { authMiddleware } from "../middleware/auth.js";
-import { AuthRequest } from "../types/auth.js";
+  import { AuthRequest } from "../types/auth.js";
+  import { quotaCacheMiddleware, tierFeaturesCacheMiddleware } from "../middleware/cache.js";
 import { Request, Response } from "express";
 import { Router } from "express";
 
 
 const router = Router();
 
-router.get('/usage-limits', authMiddleware, async (req: Request, res: Response) => {
+router.get('/usage-limits', authMiddleware, quotaCacheMiddleware, async (req: Request, res: Response) => {
     try {
       const { user } = req as AuthRequest;
       const quotaInfo = await QuotaService.getUserQuota(user.id);
@@ -39,7 +40,7 @@ router.get('/usage-limits', authMiddleware, async (req: Request, res: Response) 
     }
   });
   
-router.get('/tier-features', authMiddleware, async (req: Request, res: Response) => {
+router.get('/tier-features', authMiddleware, tierFeaturesCacheMiddleware, async (req: Request, res: Response) => {
 try {
     const { user } = req as AuthRequest;
     const tierFeatures = await QuotaService.getUserTierFeatures(user.id);

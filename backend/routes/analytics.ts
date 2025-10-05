@@ -1,13 +1,14 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { AuthRequest } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { analyticsFullCacheMiddleware, analyticsSummaryCacheMiddleware, analyticsRangeCacheMiddleware } from "../middleware/cache.js";
 import prisma from "../lib/prisma.js";
 import { VideoStatus } from "@prisma/client";
 
 const router = Router();
 
 // Get analytics for completed tasks for a user
-router.get("/", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.get("/", authMiddleware, analyticsFullCacheMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     // Get all completed videos for the user with their artifacts
@@ -81,7 +82,7 @@ router.get("/", authMiddleware, async (req: Request, res: Response, next: NextFu
 });
 
 // Get analytics summary only (lighter endpoint)
-router.get("/summary", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.get("/summary", authMiddleware, analyticsSummaryCacheMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     // Get aggregated data for completed videos
@@ -139,7 +140,7 @@ router.get("/summary", authMiddleware, async (req: Request, res: Response, next:
 });
 
 // Get analytics for a specific date range
-router.get("/range", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+router.get("/range", authMiddleware, analyticsRangeCacheMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
   try {
     const { startDate, endDate } = req.query;

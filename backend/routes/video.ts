@@ -3,6 +3,7 @@ import { randomUUID } from "crypto";
 import { AuthRequest } from "../types/auth.js";
 import type { MulterFilesMap } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { videoStatusCacheMiddleware, videoListCacheMiddleware, videoArtifactsCacheMiddleware } from "../middleware/cache.js";
 import { internalAuthMiddleware } from "../middleware/internalAuth.js";
 import prisma from "../lib/prisma.js";
 import { artifactUpload, getMaxBytesForMime } from "../middleware/upload.js";
@@ -13,6 +14,7 @@ import { artifactService } from "../services/artifactService.js";
 import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from "../utils/configValidation.js";
 import { VideoStatus } from "@prisma/client";
 import { QuotaService } from "../services/quotaService.js";
+import { invalidateQuota, invalidateVideoList } from "../services/cacheInvalidation.js";
 
 
 const router = Router();
@@ -140,6 +142,9 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
           : (quotaInfo ? quotaInfo.maxVideosPerMonth - quotaInfo.monthlyVideosUsed : 'unknown');
         const quotaType = isAudioUpload ? 'audio' : 'video';
         console.log(`[Quota] Successfully incremented ${quotaType} quota for user ${authReq.user.id}, ${quotaType} ${videoId} (remaining: ${remainingQuota})`);
+
+        await invalidateQuota(authReq.user.id);
+        await invalidateVideoList(authReq.user.id);
     
         // Step 2: Upload to S3 (quota already consumed)
         const uploadStart = Date.now();
@@ -314,7 +319,7 @@ router.patch('/:id/duration', internalAuthMiddleware, async (req: Request, res: 
 });
 
 // Get video status
-router.get("/status/:videoId", authMiddleware, async (req: Request, res: Response) => {
+router.get("/status/:videoId", authMiddleware, videoStatusCacheMiddleware, async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
   try {
     const { videoId } = req.params;
@@ -356,7 +361,7 @@ router.get("/status/:videoId", authMiddleware, async (req: Request, res: Respons
 });
 
 // List user videos
-router.get("/list", authMiddleware, async (req: Request, res: Response) => {
+router.get("/list", authMiddleware, videoListCacheMiddleware, async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
   try {
     const videos = await prisma.video.findMany({
@@ -389,7 +394,7 @@ router.get("/list", authMiddleware, async (req: Request, res: Response) => {
 });
 
 // Get paginated videos with artifacts
-router.get("/artifacts", authMiddleware, async (req: Request, res: Response) => {
+router.get("/artifacts", authMiddleware, videoArtifactsCacheMiddleware, async (req: Request, res: Response) => {
   const authReq = req as AuthRequest;
   try {
     const page = parseInt(req.query.page as string) || 1;

@@ -9,4 +9,11 @@ export default defineConfig({
       "@": "/src",
     },
   },
+  server: {
+    allowedHosts: [
+      "subtitle.talhaanwar.com",
+      "aidemo.buzz",
+      "autovidify.com"
+    ]
+  }
 })

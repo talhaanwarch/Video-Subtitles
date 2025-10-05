@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Play, RefreshCw } from 'lucide-react';
 import api from '@/lib/api';
@@ -18,6 +18,7 @@ interface Video {
 
 const ProcessingHistory = () => {
   const [pollingVideo, setPollingVideo] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['videos'],
@@ -40,6 +41,8 @@ const ProcessingHistory = () => {
         // Update the video in the list if status changed
         if (videoData.status === 'COMPLETED' || videoData.status === 'FAILED') {
           setPollingVideo(null);
+          // Invalidate cache to ensure all components using videos query are updated
+          queryClient.invalidateQueries({ queryKey: ['videos'] });
           refetch();
         }
       } catch (error) {
