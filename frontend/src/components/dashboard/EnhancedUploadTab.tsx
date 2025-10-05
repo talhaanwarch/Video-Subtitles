@@ -254,7 +254,7 @@ const EnhancedUploadTab = () => {
       },
       llm: {
         backend: 'openrouter',
-        model: 'google/gemini-2.0-flash-001',
+        model: 'x-ai/grok-4-fast',
         context: data.context || undefined,
         enhancer: {
           enabled: data.llmEnhancement,

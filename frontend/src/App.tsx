@@ -6,7 +6,6 @@ import { useEffect } from 'react';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
-import DashboardPage from '@/pages/DashboardPage';
 import ModernDashboardPage from '@/pages/ModernDashboardPage';
 import ContactPage from '@/pages/ContactPage';
 import PrivacyPage from '@/pages/PrivacyPage';
@@ -59,14 +58,6 @@ function App() {
               element={
                 <ProtectedRoute>
                   <ModernDashboardPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/legacy"
-              element={
-                <ProtectedRoute>
-                  <DashboardPage />
                 </ProtectedRoute>
               }
             />
