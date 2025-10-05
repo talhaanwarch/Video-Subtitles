@@ -6,9 +6,6 @@ async def cleanup_files( work_dir: Path) -> None:
     """Clean up temporary files"""
     try:
         # Debug logging to understand the logger object
-        logger.info(f"DEBUG: Logger type: {type(logger)}")
-        logger.info(f"DEBUG: Logger dir: {dir(logger)}")
-        logger.info(f"DEBUG: Has error method: {hasattr(logger, 'error')}")
 
         if work_dir.exists():
             shutil.rmtree(work_dir)

@@ -8,8 +8,6 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     fontconfig \
     && mkdir -p /usr/share/fonts/truetype/custom \
-    fontconfig \
-    && mkdir -p /usr/share/fonts/truetype/custom \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy requirements first for better caching
@@ -37,7 +35,7 @@ RUN mkdir -p /tmp/subtitle_processing
 # Expose port
 EXPOSE 8000
 
-# Run the RunPod handler
-#CMD ["python", "main.py"] # for direct run
-CMD ["python", "-u", "handler.py"] 
-# for runpod
+# Run the application
+CMD ["python", "main.py"]
+
+# CMD ["python", "-u", "handler.py"] 
