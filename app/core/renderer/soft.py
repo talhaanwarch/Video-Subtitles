@@ -1,7 +1,7 @@
 import shlex
 from core.utils import _run_cmd
 
-def _add_subtitles_soft( input_video: str, srt_file: str, 
+def add_subtitles_soft( input_video: str, srt_file: str, 
                            output_path: str, language: str = "eng") -> str:
     """Your existing subtitle embedding function"""
     cmd = (

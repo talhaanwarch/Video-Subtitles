@@ -176,11 +176,12 @@ class VideoProcessor:
                 end = time.time()
                 logger.info(f"Subtitles enhancement completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0
-                await self.artifact_service.upload_artifact(
-                    enhanced_json_path, video_id, ArtifactType.SUBTITLES_JSON_ENHANCED, execution_time
-                )
+                
                 # Convert enhanced JSON to SRT for final video
                 processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
+                await self.artifact_service.upload_artifact(
+                    processed_srt_path, video_id, ArtifactType.SUBTITLES_SRT_ENHANCED, execution_time
+                )
                 progress = progress_tracker.complete_step(ProcessingStep.ENHANCE_SUBTITLES)
                 
             if config.llm.translator.enabled and config.llm.translator.target_language:
@@ -193,14 +194,15 @@ class VideoProcessor:
                 end = time.time()
                 logger.info(f"Subtitles translation completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0
-                await self.artifact_service.upload_artifact(
-                    translated_json_path, video_id, ArtifactType.SUBTITLES_JSON_TRANSLATED, execution_time
-                )
                 # Convert translated JSON to SRT for final video (overrides enhanced if both enabled)
                 processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
+                await self.artifact_service.upload_artifact(
+                    processed_srt_path, video_id, ArtifactType.SUBTITLES_SRT_TRANSLATED, execution_time
+                )
+                
                 progress = progress_tracker.complete_step(ProcessingStep.TRANSLATE_SUBTITLES)
             #============================================================
-            # After processing subtitles (enhance/translate), read processed SRT and save AI content
+            # After processing subtitles (enhance/translate), read processed SRT and save AI content to DB
             if summary_content and title_content and processed_srt_path:
                 try:
                     async with aiofiles.open(processed_srt_path, 'r', encoding='utf-8') as f:

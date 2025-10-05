@@ -11,7 +11,7 @@ from core.utils.logger import logger
 import tempfile
 import os
 
-def _add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20, target_language: str = "english") -> str:
+def add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_opacity: float = 0.6, font_name: str = "Arial", font_size: int = 20, target_language: str = "english") -> str:
     """
     Burn subtitles into video with a semi-transparent background overlay.
 

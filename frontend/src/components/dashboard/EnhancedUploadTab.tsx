@@ -134,6 +134,7 @@ const EnhancedUploadTab = () => {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
     reset,
   } = useForm<UploadForm>({
@@ -149,6 +150,7 @@ const EnhancedUploadTab = () => {
   });
 
   const translationEnabled = watch('translation');
+  const llmEnhancementEnabled = watch('llmEnhancement');
 
   // Helper functions for tier-based feature checking
   const isFeatureEnabled = (featurePath: string): boolean => {
@@ -523,13 +525,26 @@ const EnhancedUploadTab = () => {
                   id="llmEnhancement"
                   type="checkbox"
                   {...register('llmEnhancement')}
-                  disabled={!isFeatureEnabled('llm.enhancer.enabled')}
+                  disabled={tierFeatures ? (!isFeatureEnabled('llm.enhancer.enabled') || translationEnabled) : translationEnabled}
                   className="rounded border-electric-amethyst/30 disabled:opacity-50"
+                  onChange={(e) => {
+                    if (e.target.checked && translationEnabled) {
+                      setValue('translation', false);
+                    }
+                    register('llmEnhancement').onChange(e);
+                  }}
                 />
-                <label htmlFor="llmEnhancement" className={`text-sm font-medium ${!isFeatureEnabled('llm.enhancer.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
+                <label htmlFor="llmEnhancement" className={`text-sm font-medium ${
+                  tierFeatures ?
+                    (!isFeatureEnabled('llm.enhancer.enabled') || translationEnabled ? 'text-off-white/50' : 'text-off-white') :
+                    (translationEnabled ? 'text-off-white/50' : 'text-off-white')
+                }`}>
                   LLM Enhancement
-                  {!isFeatureEnabled('llm.enhancer.enabled') && (
+                  {tierFeatures && !isFeatureEnabled('llm.enhancer.enabled') && (
                     <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
+                  )}
+                  {translationEnabled && (
+                    <span className="text-xs text-off-white/50 ml-2">(Disabled when Translation is active)</span>
                   )}
                 </label>
               </div>
@@ -539,13 +554,26 @@ const EnhancedUploadTab = () => {
                   id="translation"
                   type="checkbox"
                   {...register('translation')}
-                  disabled={!isFeatureEnabled('llm.translator.enabled')}
+                  disabled={tierFeatures ? (!isFeatureEnabled('llm.translator.enabled') || llmEnhancementEnabled) : llmEnhancementEnabled}
                   className="rounded border-electric-amethyst/30 disabled:opacity-50"
+                  onChange={(e) => {
+                    if (e.target.checked && llmEnhancementEnabled) {
+                      setValue('llmEnhancement', false);
+                    }
+                    register('translation').onChange(e);
+                  }}
                 />
-                <label htmlFor="translation" className={`text-sm font-medium ${!isFeatureEnabled('llm.translator.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
+                <label htmlFor="translation" className={`text-sm font-medium ${
+                  tierFeatures ?
+                    (!isFeatureEnabled('llm.translator.enabled') || llmEnhancementEnabled ? 'text-off-white/50' : 'text-off-white') :
+                    (llmEnhancementEnabled ? 'text-off-white/50' : 'text-off-white')
+                }`}>
                   Translation
-                  {!isFeatureEnabled('llm.translator.enabled') && (
+                  {tierFeatures && !isFeatureEnabled('llm.translator.enabled') && (
                     <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
+                  )}
+                  {llmEnhancementEnabled && (
+                    <span className="text-xs text-off-white/50 ml-2">(Disabled when LLM Enhancement is active)</span>
                   )}
                 </label>
               </div>
