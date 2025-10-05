@@ -117,8 +117,8 @@ const EnhancedUploadTab = () => {
   const [durationError, setDurationError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [availableOptions, setAvailableOptions] = useState<AvailableOptions>({
-    asrBackends: ['groq_whisper'],
-    llmModels: ['x-ai/grok-4-fast']
+    asrBackends: [],
+    llmModels: []
   });
   const queryClient = useQueryClient();
 
@@ -143,19 +143,9 @@ const EnhancedUploadTab = () => {
     refetchInterval: 60000,
   });
 
-  // Update available options when tier features are loaded
-  React.useEffect(() => {
-    if (tierFeatures?.features) {
-      const newOptions: AvailableOptions = {
-        asrBackends: tierFeatures.features.asr?.backends || ['groq_whisper'],
-        llmModels: tierFeatures.features.llm?.models || ['google/gemini-2.5-flash-lite']
-      };
-      setAvailableOptions(newOptions);
-    }
-  }, [tierFeatures]);
-
   // Create dynamic schema based on available options
   const uploadSchema = React.useMemo(() => createUploadSchema(availableOptions), [availableOptions]);
+
   const {
     register,
     handleSubmit,
@@ -175,6 +165,28 @@ const EnhancedUploadTab = () => {
       subtitleOnly: false,
     },
   });
+
+  // Update available options when tier features are loaded
+  React.useEffect(() => {
+    if (tierFeatures?.features) {
+      const newOptions: AvailableOptions = {
+        asrBackends: tierFeatures.features.asr?.backends || ['groq_whisper'],
+        llmModels: tierFeatures.features.llm?.models || ['google/gemini-2.5-flash-lite']
+      };
+      setAvailableOptions(newOptions);
+
+      // Reset form with new default values when options change
+      reset({
+        inputLanguage: 'auto',
+        vocalSeparation: false,
+        asrBackend: newOptions.asrBackends[0] || 'groq_whisper',
+        llmModel: newOptions.llmModels[0] || 'google/gemini-2.5-flash-lite',
+        llmEnhancement: false,
+        translation: false,
+        subtitleOnly: false,
+      });
+    }
+  }, [tierFeatures, reset]);
 
   const translationEnabled = watch('translation');
   const llmEnhancementEnabled = watch('llmEnhancement');
