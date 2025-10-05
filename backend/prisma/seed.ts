@@ -25,8 +25,8 @@ async function main() {
             backends: ["groq_whisper"],
           },
           llm: {
-            backends: ["groq"],
-            models: ["gpt-3.5-turbo"],
+            backends: ["openrouter"],
+            models: ["google/gemini-2.0-flash-001","google/gemini-2.5-flash-lite","x-ai/grok-4-fast"],
             enhancer: {
               enabled: true
             },
@@ -53,11 +53,10 @@ async function main() {
           },
           asr: {
             backends: ["local_whisper", "assemblyai", "groq_whisper"],
-            whisper_models: ["base", "small", "medium"]
           },
           llm: {
-            backends: ["groq", "openai"],
-            models: ["gpt-3.5-turbo", "gpt-4"],
+            backends: ["openrouter"],
+            models: ["google/gemini-2.0-flash-001","google/gemini-2.5-flash-lite","x-ai/grok-4-fast"],
             enhancer: {
               enabled: true
             },
@@ -84,11 +83,10 @@ async function main() {
           },
           asr: {
             backends: ["local_whisper", "assemblyai", "groq_whisper"],
-            whisper_models: ["base", "small", "medium", "large-v3"]
           },
           llm: {
-            backends: ["groq", "openai", "openrouter"],
-            models: ["gpt-3.5-turbo", "gpt-4", "llama-3.1-70b"],
+            backends: [ "openrouter"],
+            models:  ["google/gemini-2.0-flash-001","google/gemini-2.5-flash-lite","x-ai/grok-4-fast"],
             enhancer: {
               enabled: true
             },
@@ -115,10 +113,9 @@ async function main() {
           },
           asr: {
             backends: ["local_whisper", "assemblyai", "groq_whisper"],
-            whisper_models: ["base", "small", "medium", "large-v3"]
           },
           llm: {
-            backends: ["groq", "openai", "openrouter"],
+            backends: [ "openrouter"],
             models: ["gpt-3.5-turbo", "gpt-4", "llama-3.1-70b", "claude-3"],
             enhancer: {
               enabled: true

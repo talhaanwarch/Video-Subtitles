@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -64,6 +64,11 @@ interface TierFeatures {
   };
 }
 
+interface AvailableOptions {
+  asrBackends: string[];
+  llmModels: string[];
+}
+
 // Custom file validation
 const fileValidation = z.any().refine((files) => files && files.length > 0, 'Media file is required')
   .refine((files) => {
@@ -76,29 +81,33 @@ const fileValidation = z.any().refine((files) => files && files.length > 0, 'Med
     return isValid;
   }, `File type not supported. Allowed: ${ALLOWED_TYPES.join(', ')}`);
 
-const uploadSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string().optional(),
-  media: fileValidation,
-  inputLanguage: z.string().min(1, 'Input language is required'),
-  context: z.string().optional(),
-  vocalSeparation: z.boolean(),
-  asrBackend: z.enum(['local_whisper', 'groq_whisper', 'assemblyai']),
-  llmEnhancement: z.boolean(),
-  translation: z.boolean(),
-  targetLanguage: z.string().optional(),
-  subtitleOnly: z.boolean(),
-}).superRefine((data, ctx) => {
-  if (data.translation && !data.targetLanguage) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: 'Target language is required when translation is enabled',
-      path: ['targetLanguage'],
-    });
-  }
-});
+// Dynamic schema generator
+const createUploadSchema = (availableOptions: AvailableOptions) => {
+  return z.object({
+    title: z.string().min(1, 'Title is required'),
+    description: z.string().optional(),
+    media: fileValidation,
+    inputLanguage: z.string().min(1, 'Input language is required'),
+    context: z.string().optional(),
+    vocalSeparation: z.boolean(),
+    asrBackend: z.enum(availableOptions.asrBackends as [string, ...string[]]),
+    llmModel: z.enum(availableOptions.llmModels as [string, ...string[]]),
+    llmEnhancement: z.boolean(),
+    translation: z.boolean(),
+    targetLanguage: z.string().optional(),
+    subtitleOnly: z.boolean(),
+  }).superRefine((data, ctx) => {
+    if (data.translation && !data.targetLanguage) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Target language is required when translation is enabled',
+        path: ['targetLanguage'],
+      });
+    }
+  });
+};
 
-type UploadForm = z.infer<typeof uploadSchema>;
+type UploadForm = z.infer<ReturnType<typeof createUploadSchema>>;
 
 const EnhancedUploadTab = () => {
   const [isUploading, setIsUploading] = useState(false);
@@ -107,6 +116,10 @@ const EnhancedUploadTab = () => {
   const [fileDuration, setFileDuration] = useState<number | null>(null);
   const [durationError, setDurationError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [availableOptions, setAvailableOptions] = useState<AvailableOptions>({
+    asrBackends: ['groq_whisper'],
+    llmModels: ['x-ai/grok-4-fast']
+  });
   const queryClient = useQueryClient();
 
 
@@ -130,6 +143,19 @@ const EnhancedUploadTab = () => {
     refetchInterval: 60000,
   });
 
+  // Update available options when tier features are loaded
+  React.useEffect(() => {
+    if (tierFeatures?.features) {
+      const newOptions: AvailableOptions = {
+        asrBackends: tierFeatures.features.asr?.backends || ['groq_whisper'],
+        llmModels: tierFeatures.features.llm?.models || ['google/gemini-2.5-flash-lite']
+      };
+      setAvailableOptions(newOptions);
+    }
+  }, [tierFeatures]);
+
+  // Create dynamic schema based on available options
+  const uploadSchema = React.useMemo(() => createUploadSchema(availableOptions), [availableOptions]);
   const {
     register,
     handleSubmit,
@@ -142,7 +168,8 @@ const EnhancedUploadTab = () => {
     defaultValues: {
       inputLanguage: 'auto',
       vocalSeparation: false,
-      asrBackend: 'groq_whisper',
+      asrBackend: availableOptions.asrBackends[0] || 'groq_whisper',
+      llmModel: availableOptions.llmModels[0] || 'x-ai/grok-4-fast',
       llmEnhancement: false,
       translation: false,
       subtitleOnly: false,
@@ -256,7 +283,7 @@ const EnhancedUploadTab = () => {
       },
       llm: {
         backend: 'openrouter',
-        model: 'x-ai/grok-4-fast',
+        model: data.llmModel,
         context: data.context || undefined,
         enhancer: {
           enabled: data.llmEnhancement,
@@ -503,6 +530,46 @@ const EnhancedUploadTab = () => {
 
           {/* Advanced Settings */}
           <div className="space-y-4 dashboard-card animate-scale-in">
+            {/* ASR Backend Selection */}
+            {availableOptions.asrBackends.length > 1 && (
+              <div>
+                <label htmlFor="asrBackend" className="block text-sm font-medium mb-2 text-off-white">
+                  ASR Backend
+                </label>
+                <select
+                  id="asrBackend"
+                  {...register('asrBackend')}
+                  className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
+                >
+                  {availableOptions.asrBackends.map((backend) => (
+                    <option key={backend} value={backend}>
+                      {backend.replace('_', ' ').toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* LLM Model Selection */}
+            {availableOptions.llmModels.length > 1 && (
+              <div>
+                <label htmlFor="llmModel" className="block text-sm font-medium mb-2 text-off-white">
+                  LLM Model
+                </label>
+                <select
+                  id="llmModel"
+                  {...register('llmModel')}
+                  className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
+                >
+                  {availableOptions.llmModels.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex items-center space-x-3">
                 <input
