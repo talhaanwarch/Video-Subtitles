@@ -117,12 +117,12 @@ async def transcribe_with_local_whisper( audio_path: str, config: ProcessingConf
         word_timestamps=True,
         vad_filter=True,
         vad_parameters=dict(
-            min_silence_duration_ms=800,   # Longer pauses for dramatic effect
+            min_silence_duration_ms=600,   # Longer pauses for dramatic effect
             threshold=0.3,                 # Lower to catch quiet dialogue over music
             min_speech_duration_ms=500,    # Longer to avoid music artifacts
             max_speech_duration_s=30,      # Handle long monologues
         ),
-        temperature=0.0,
+        temperature=0.2,
         compression_ratio_threshold=2.4,
         log_prob_threshold=-0.8,           # More lenient for dialogue over music
         no_speech_threshold=0.7,           # Higher to ignore music-only sections

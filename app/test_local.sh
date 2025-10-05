@@ -10,10 +10,10 @@ curl -X POST http://localhost:8001/transcribe/path \
       "video": {"input_language": "tr"},
       "audio": {"separation": {"enabled": true}},
       "asr": {"backend": "local_whisper"},
-      "subtitles": {"enabled": true, "mode": "burn"},
+      "subtitles": {"enabled": false, "mode": "burn"},
       "llm": {
         "enhancer": {"enabled": false},
-        "translator": {"enabled": true, "target_language": "urdu"}
+        "translator": {"enabled": false, "target_language": "urdu"}
       }
     }
   }'
