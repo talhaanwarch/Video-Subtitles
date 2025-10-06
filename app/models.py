@@ -15,6 +15,7 @@ class ASRBackend(str, Enum):
     LOCAL_WHISPER = 'local_whisper'
     GROQ_WHISPER = 'groq_whisper'
     ASSEMBLYAI = 'assemblyai'
+    RUNPOD_WHISPER = 'runpod_whisper'
 
 class ASRConfig(BaseModel):
     backend: Optional[ASRBackend] = ASRBackend.LOCAL_WHISPER

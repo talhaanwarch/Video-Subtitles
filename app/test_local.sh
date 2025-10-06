@@ -8,12 +8,12 @@ curl -X POST http://localhost:8001/transcribe/path \
     "video_path": "/home/talha/Downloads/orhan_trailer.mp4",
     "config": {
       "video": {"input_language": "tr"},
-      "audio": {"separation": {"enabled": true}},
-      "asr": {"backend": "groq_whisper"},
-      "subtitles": {"enabled": true, "mode": "burn"},
+      "audio": {"separation": {"enabled": false}},
+      "asr": {"backend": "runpod_whisper"},
+      "subtitles": {"enabled": false, "mode": "burn"},
       "llm": {
         "enhancer": {"enabled": false},
-        "translator": {"enabled": true, "target_language": "urdu"}
+        "translator": {"enabled": false, "target_language": "urdu"}
       }
     }
   }'

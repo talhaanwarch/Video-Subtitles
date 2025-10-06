@@ -56,7 +56,7 @@ The AI Core implements a flexible, modular processing pipeline. Key features inc
 - **Vocal Separation**: Optional isolation of vocals from background music/noise using state-of-the-art models (e.g., MDX-Net via audio-separator). Improves transcription accuracy for music videos or noisy audio.
 - **Multi-Backend Transcription**:
   - Local Whisper: GPU-accelerated using faster-whisper (models: base, small, medium, large-v3).
-  - Cloud APIs: Groq (fast inference), AssemblyAI (high accuracy).
+  - Cloud APIs: Groq (fast inference), AssemblyAI (high accuracy), RunPod Whisper (serverless GPU transcription).
   - Supports 50+ languages with automatic language detection.
 - **LLM Enhancement**: Post-processes raw transcripts using LLMs to fix grammar, add punctuation, improve timing, and generate speaker labels. Backends: OpenAI GPT-4, Google Gemini via OpenRouter.
 - **Translation**: Translates enhanced subtitles to target languages (e.g., English to Urdu) using LLM-based translation, preserving timing and context.
@@ -149,6 +149,7 @@ The AI Core implements a flexible, modular processing pipeline. Key features inc
    - `OPENROUTER_API_KEY=sk-or-...` (for Gemini/other LLMs)
    - `GROQ_API_KEY=gsk-...` (optional, for fast Whisper)
    - `ASSEMBLYAI_API_KEY=key-...` (optional)
+   - `RUNPOD_API_KEY=...` (optional, for RunPod Whisper)
    - `TEMP_DIR=/tmp/subtitle_processing` (temporary files)
    - `MAX_CONCURRENT_JOBS=3` (limit parallel processing)
    - `PYTHON_ENV=development` (enables reload)
@@ -242,7 +243,7 @@ Per-request JSON in `config` field. Example schema (validated with Pydantic):
     "separation": {"enabled": false}  // Vocal isolation
   },
   "asr": {
-    "backend": "local_whisper",  // or "groq_whisper", "assemblyai"
+    "backend": "local_whisper",  // or "groq_whisper", "assemblyai", "runpod_whisper"
     "whisper_model": "large-v3"  // base/small/medium/large-v2/large-v3
   },
   "llm": {
