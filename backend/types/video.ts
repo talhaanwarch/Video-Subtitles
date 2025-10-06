@@ -11,7 +11,7 @@ export interface ProcessingConfig {
     };
   };
   asr?: {
-    backend?: 'local_whisper' | 'assemblyai' | 'groq_whisper';
+    backend?: 'local_whisper' | 'assemblyai' | 'groq_whisper' | 'runpod_whisper';
     whisper_model?: string;
   };
   llm?: {

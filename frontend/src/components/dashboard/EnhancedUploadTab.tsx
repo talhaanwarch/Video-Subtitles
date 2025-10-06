@@ -291,7 +291,7 @@ const EnhancedUploadTab = () => {
       },
       asr: {
         backend: data.asrBackend,
-        ...(data.asrBackend === 'local_whisper' ? { whisper_model: 'large-v3' } : {}),
+        ...(data.asrBackend === 'local_whisper' ? { whisper_model: 'turbo' } : {}),
       },
       llm: {
         backend: 'openrouter',

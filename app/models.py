@@ -19,7 +19,7 @@ class ASRBackend(str, Enum):
 
 class ASRConfig(BaseModel):
     backend: Optional[ASRBackend] = ASRBackend.LOCAL_WHISPER
-    whisper_model: Optional[str] = 'large-v3'
+    whisper_model: Optional[str] = 'turbo'
     groq_model: Optional[str] = 'whisper-large-v3-turbo'
 
 class EnhancerConfig(BaseModel):

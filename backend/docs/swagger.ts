@@ -107,7 +107,7 @@ const options = {
           properties: {
             video: { type: 'object', properties: { input_language: { type: 'string' } } },
             audio: { type: 'object', properties: { separation: { type: 'object', properties: { enabled: { type: 'boolean' } } } } },
-            asr: { type: 'object', properties: { backend: { type: 'string', enum: ['local_whisper', 'groq_whisper', 'assemblyai'] } } },
+            asr: { type: 'object', properties: { backend: { type: 'string', enum: ['local_whisper', 'groq_whisper', 'assemblyai',"runpod_whisper"] } } },
             subtitles: { type: 'object', properties: { mode: { type: 'string', enum: ['burn', 'soft'] } } },
             llm: { type: 'object', properties: { enhancer: { type: 'object', properties: { enabled: { type: 'boolean' } } }, translator: { type: 'object', properties: { enabled: { type: 'boolean' }, target_language: { type: 'string' } } } } },
           },
