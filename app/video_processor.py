@@ -103,6 +103,7 @@ class VideoProcessor:
 
             # Step 3: Separate vocals
             #===============================================================
+            audio_for_asr = audio_path  # Default to original audio
             if config.audio.separation.enabled:
                 progress = progress_tracker.get_step_progress(ProcessingStep.SEPARATE_VOCALS, 0)
                 await self.callback_service.update_progress(
@@ -112,14 +113,13 @@ class VideoProcessor:
                 vocals_path = separate_vocals(audio_path, work_dir)
                 logger.info(f"Vocals path: {vocals_path}")
                 if vocals_path:
+                    audio_for_asr = vocals_path  # Use separated vocals for ASR
                     end = time.time()
                     execution_time = (end - start) / 60.0
                     await self.artifact_service.upload_artifact(
                         vocals_path, video_id, ArtifactType.VOCALS, execution_time
                     )
                 progress = progress_tracker.complete_step(ProcessingStep.SEPARATE_VOCALS)
-            else:
-                vocals_path = audio_path
 
             # Step 4: Generate subtitles
             #===============================================================
@@ -128,7 +128,7 @@ class VideoProcessor:
                 video_id, "Generating subtitles", progress
             )
             start = time.time()
-            json_path, srt_path,subtitle_language = await generate_subtitles(audio_path, work_dir,config)
+            json_path, srt_path,subtitle_language = await generate_subtitles(audio_for_asr, work_dir,config)
             end = time.time()
             logger.info(f"Subtitles generation completed in {end - start} seconds.")
             if srt_path and json_path:
@@ -249,5 +249,6 @@ class VideoProcessor:
             
         finally:
             # Cleanup
-            await cleanup_files(work_dir)  
+            pass
+            #await cleanup_files(work_dir)  
     

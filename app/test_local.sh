@@ -9,11 +9,11 @@ curl -X POST http://localhost:8001/transcribe/path \
     "config": {
       "video": {"input_language": "tr"},
       "audio": {"separation": {"enabled": true}},
-      "asr": {"backend": "local_whisper"},
-      "subtitles": {"enabled": false, "mode": "burn"},
+      "asr": {"backend": "groq_whisper"},
+      "subtitles": {"enabled": true, "mode": "burn"},
       "llm": {
         "enhancer": {"enabled": false},
-        "translator": {"enabled": false, "target_language": "urdu"}
+        "translator": {"enabled": true, "target_language": "urdu"}
       }
     }
   }'
