@@ -249,6 +249,5 @@ class VideoProcessor:
             
         finally:
             # Cleanup
-            pass
-            #await cleanup_files(work_dir)  
+            await cleanup_files(work_dir)  
     
