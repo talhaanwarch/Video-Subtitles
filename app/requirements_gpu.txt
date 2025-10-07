@@ -102,4 +102,4 @@ triton==3.4.0
 typing-inspection==0.4.2
 typing_extensions==4.12.2
 urllib3==2.5.0
-uvicorn==0.37.0
+uvicorn==0.37.0 

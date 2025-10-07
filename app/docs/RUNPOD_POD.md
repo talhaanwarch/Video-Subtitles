@@ -35,3 +35,24 @@ docker run -d --name pyautovidify-container \
   pyautovidify:v1
 
 WE need to change NODE_API_URL=http://host.docker.internal:4000
+
+# Push Docker Image to Docker Hub
+
+
+## Step 1: Login to Docker Hub
+```bash
+docker login
+```
+Enter your Docker Hub username and password when prompted.
+
+## Step 2: Tag Your Image for Docker Hub
+Replace `yourusername` with your actual Docker Hub username:
+```bash
+docker tag pyautovidify:v1 talhaanwar/pyautovidify:v1
+```
+
+## Step 3: Push to Docker Hub
+```bash
+docker push talhaanwar/pyautovidify:v1
+```
+
