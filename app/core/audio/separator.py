@@ -136,14 +136,15 @@ class AudioSeparator:
             separator_params = {k: v for k, v in separator_params.items() if v is not None}
             model_file_dir = os.path.join(os.path.dirname(__file__), '..', '..', 'model_weights') 
             # Log the model_file_dir and check if it exists and is not empty
+            # Ensure the model directory exists; create it if it doesn't
             if not os.path.isdir(model_file_dir):
-                logger.warning(f"Model directory does not exist: {os.path.abspath(model_file_dir)}")
+                os.makedirs(model_file_dir, exist_ok=True)
+                logger.warning(f"Model directory did not exist and was created: {os.path.abspath(model_file_dir)}")
+            files_in_dir = os.listdir(model_file_dir)
+            if not files_in_dir:
+                logger.warning(f"Model directory is empty: {os.path.abspath(model_file_dir)}")
             else:
-                files_in_dir = os.listdir(model_file_dir)
-                if not files_in_dir:
-                    logger.warning(f"Model directory is empty: {os.path.abspath(model_file_dir)}")
-                else:
-                    logger.info(f"Model directory present and not empty: {os.path.abspath(model_file_dir)}")
+                logger.info(f"Model directory present and not empty: {os.path.abspath(model_file_dir)}")
             separator_params['model_file_dir'] = model_file_dir
             self.separator = Separator(**separator_params)
             
