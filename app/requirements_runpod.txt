@@ -32,3 +32,4 @@ uvicorn==0.35.0
 ctranslate2==4.4.0
 faster-whisper==1.2.0
 audio-separator[gpu]==0.39.0
+hf-transfer==0.1.9
