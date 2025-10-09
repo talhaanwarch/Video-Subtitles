@@ -34,21 +34,24 @@ const LoginPage = () => {
   });
 
   const onSubmit = async (data: LoginForm) => {
-    setIsLoading(true);
-    setError('');
-
-    try {
-      const response = await api.post('/api/auth/login', data);
-      const { user, accessToken, refreshToken } = response.data.response;
-
-      login(user, accessToken, refreshToken);
-      navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
-  };
+      setIsLoading(true);
+      setError('');
+  
+      try {
+        console.log('Attempting login with data:', data);
+        const response = await api.post('/api/auth/login', data);
+        console.log('Login response:', response);
+        const { user, accessToken, refreshToken } = response.data.response;
+  
+        login(user, accessToken, refreshToken);
+        navigate('/dashboard');
+      } catch (err: any) {
+        console.error('Login error:', err);
+        setError(err.response?.data?.message || 'Login failed. Please try again.');
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);

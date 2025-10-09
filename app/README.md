@@ -243,7 +243,7 @@ Per-request JSON in `config` field. Example schema (validated with Pydantic):
     "separation": {"enabled": false}  // Vocal isolation
   },
   "asr": {
-    "backend": "local_whisper",  // or "groq_whisper", "assemblyai", "runpod_whisper"
+    "backend": "local_whisper",  // or "groq_whisper", "assemblyai", "cloud_whisper"
     "whisper_model": "large-v3"  // base/small/medium/large-v2/large-v3
   },
   "llm": {

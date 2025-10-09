@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { ProcessingConfigInternal } from '../types/video.js';
 import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
+import { selectApiUrl } from '../utils/apiUrlSelector.js';
 
 export class VideoProcessor {
   private storageService: StorageService;
@@ -40,28 +41,8 @@ export class VideoProcessor {
       // Generate signed URL for processing service access
       const signedUrl = await this.storageService.getSignedUrl(video.s3Key);
 
-      // Try to use the preferred external URL, fallback to env.PYTHON_API_URL if not accessible
-      const preferredUrl = 'https://5f5ced04cce04d12-autovidify.runsync.novita.dev';
-      let processingApiUrl = env.PYTHON_API_URL;
-
-      try {
-        // Check if preferred URL is accessible (GET request, since HEAD is not allowed)
-        console.log(`🔍 Checking preferred API accessibility: ${preferredUrl}/health`);
-        await axios.get(`${preferredUrl}/health`, {
-          timeout: 5000,
-          validateStatus: function (status) {
-            return status >= 200 && status < 300;
-          }
-        });
-        processingApiUrl = preferredUrl;
-        console.log(`✅ Using preferred processing API: ${processingApiUrl}`);
-      } catch (checkErr) {
-        console.warn(`⚠️ Preferred processing API not accessible, falling back to env.PYTHON_API_URL: ${env.PYTHON_API_URL}`);
-        console.warn(`❌ Check error details:`, checkErr instanceof Error ? checkErr.message : String(checkErr));
-        if (axios.isAxiosError(checkErr)) {
-          console.warn(`❌ Error code: ${checkErr.code}, Status: ${checkErr.response?.status}`);
-        }
-      }
+      // Determine API URL and modify config based on ASR backend
+      const { apiUrl: processingApiUrl, config: modifiedConfig } = await selectApiUrl(config);
 
       try {
         const response = await axios.post(
@@ -69,7 +50,7 @@ export class VideoProcessor {
           {
             video_id: videoId,
             video_url: signedUrl,
-            config: config
+            config: modifiedConfig
           },
           {
             headers: {
