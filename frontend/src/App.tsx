@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
+import OAuthCallbackPage from '@/pages/OAuthCallbackPage';
 import ModernDashboardPage from '@/pages/ModernDashboardPage';
 import ContactPage from '@/pages/ContactPage';
 import PrivacyPage from '@/pages/PrivacyPage';
@@ -53,6 +54,7 @@ function App() {
             <Route path="/compliance" element={<CompliancePage />} />
             <Route path="/auth/login" element={<LoginPage />} />
             <Route path="/auth/register" element={<RegisterPage />} />
+            <Route path="/auth/callback" element={<OAuthCallbackPage />} />
             <Route
               path="/dashboard"
               element={

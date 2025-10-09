@@ -43,8 +43,17 @@ npm install
 Create a `.env` file in the frontend directory:
 
 ```env
+# Backend API URL
 VITE_API_URL=http://localhost:4000
+
+# Supabase Configuration (for OAuth - optional, required only for Google login)
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 ```
+
+**Note:** The Supabase configuration is only required if you want to enable Google OAuth login. For basic email/password authentication, only `VITE_API_URL` is needed.
+
+For detailed Google OAuth setup instructions, see [docs/GOOGLE_AUTH_SETUP.md](../docs/GOOGLE_AUTH_SETUP.md)
 
 ### 3. Start the Backend Server
 
@@ -121,10 +130,12 @@ frontend/
 ## 🎯 Key Features
 
 ### Authentication
-- User registration and login
+- User registration and login with email/password
+- **Google OAuth** - Sign in with Google account
 - JWT token-based authentication
 - Protected routes with automatic redirects
 - Persistent login state
+- Seamless token exchange for OAuth users
 
 ### Media Processing
 - **Upload Form**: Supports both video and audio file uploads with metadata
@@ -159,6 +170,7 @@ The frontend integrates with the Video Subtitles API endpoints:
 ### Authentication
 - `POST /auth/register` - User registration
 - `POST /auth/login` - User login
+- `POST /auth/oauth/callback` - OAuth callback (Google, etc.)
 - `POST /auth/logout` - User logout
 - `GET /auth/me` - Get current user
 

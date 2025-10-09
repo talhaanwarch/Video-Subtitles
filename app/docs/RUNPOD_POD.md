@@ -1,5 +1,5 @@
 # Create docker image
-docker build -f Dockerfile.runpod -t pyautovidify:v1 .
+docker build -f Dockerfile.gpu -t pyautovidify .
 
 
 docker run -d --name pyautovidify-container \
@@ -32,7 +32,7 @@ docker run -d --name pyautovidify-container \
   --add-host=host.docker.internal:host-gateway \
   --env-file .env \
   -p 8000:8000 \
-  pyautovidify:v1
+  pyautovidify:v4
 
 WE need to change NODE_API_URL=http://host.docker.internal:4000
 
