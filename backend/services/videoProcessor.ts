@@ -57,7 +57,7 @@ export class VideoProcessor {
               'Content-Type': 'application/json',
               'X-Internal-API-Key': env.INTERNAL_API_KEY
             },
-            timeout: 30000
+            timeout: 30000 // 5 minutes
           }
         );
 

@@ -12,7 +12,7 @@ export interface ApiUrlResult {
  * and modifies config accordingly for specific backends
  */
 export async function selectApiUrl(config: ProcessingConfigInternal): Promise<ApiUrlResult> {
-  const asrBackend = config.asr?.backend;
+  let asrBackend = config.asr?.backend;
   let apiUrl = env.PYTHON_API_URL;
   let modifiedConfig = { ...config };
 
@@ -23,7 +23,7 @@ export async function selectApiUrl(config: ProcessingConfigInternal): Promise<Ap
     try {
       console.log(`🔍 Checking preferred API accessibility for cloud_whisper: ${preferredUrl}/health`);
       await axios.get(`${preferredUrl}/health`, {
-        timeout: 5000,
+        timeout: 5000*60, // 5 minutes
         validateStatus: function (status) {
           return status >= 200 && status < 300;
         }
@@ -32,11 +32,15 @@ export async function selectApiUrl(config: ProcessingConfigInternal): Promise<Ap
       apiUrl = preferredUrl;
       console.log(`✅ Using preferred processing API for cloud_whisper: ${apiUrl}`);
     } catch (checkErr) {
-      console.warn(`⚠️ Preferred processing API not accessible for cloud_whisper, falling back to env.PYTHON_API_URL: ${env.PYTHON_API_URL}`);
+      console.warn(`⚠️ Preferred processing API not accessible for cloud_whisper, falling back to groq_whisper`);
       console.warn(`❌ Check error details:`, checkErr instanceof Error ? checkErr.message : String(checkErr));
       if (axios.isAxiosError(checkErr)) {
         console.warn(`❌ Error code: ${checkErr.code}, Status: ${checkErr.response?.status}`);
       }
+      
+      // Fallback to groq_whisper
+      asrBackend = 'groq_whisper';
+      modifiedConfig.asr = { ...modifiedConfig.asr, backend: 'groq_whisper' };
       apiUrl = env.PYTHON_API_URL;
     }
   } else {
