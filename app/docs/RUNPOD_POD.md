@@ -48,7 +48,7 @@ Enter your Docker Hub username and password when prompted.
 ## Step 2: Tag Your Image for Docker Hub
 Replace `yourusername` with your actual Docker Hub username:
 ```bash
-docker tag pyautovidify:v1 talhaanwar/pyautovidify:v1
+docker tag pyautovidify:latest talhaanwar/pyautovidify:v1
 ```
 
 ## Step 3: Push to Docker Hub

@@ -4,7 +4,6 @@ import { env } from '../config/env.js';
 import { ProcessingConfigInternal } from '../types/video.js';
 import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
-import { runpodService, RunPodRequest } from './runpodService.js';
 
 export class VideoProcessor {
   private storageService: StorageService;
@@ -41,61 +40,54 @@ export class VideoProcessor {
       // Generate signed URL for processing service access
       const signedUrl = await this.storageService.getSignedUrl(video.s3Key);
 
-      if (env.USE_LOCAL_PYTHON) {
-        // Use local Python service
-        console.log('🐍 Using Local Python Service');
-        
-        try {
-          const response = await axios.post(
-            `${env.PYTHON_API_URL}/process/video`,
-            {
-              video_id: videoId,
-              video_url: signedUrl,
-              config: config
-            },
-            {
-              headers: {
-                'Content-Type': 'application/json',
-                'X-Internal-API-Key': env.INTERNAL_API_KEY
-              },
-              timeout: 30000
-            }
-          );
+      // Try to use the preferred external URL, fallback to env.PYTHON_API_URL if not accessible
+      const preferredUrl = 'https://5f5ced04cce04d12-autovidify.runsync.novita.dev';
+      let processingApiUrl = env.PYTHON_API_URL;
 
-          console.log(`Local Python processing initiated for video: ${videoId}`);
-          console.log(`Response: ${response.data}`);
-        } catch (error) {
-          console.error(`Local Python API error for video ${videoId}:`, error);
-          if (axios.isAxiosError(error)) {
-            throw new Error(`Local Python API request failed: ${error.response?.data?.error || error.message}`);
+      try {
+        // Check if preferred URL is accessible (GET request, since HEAD is not allowed)
+        console.log(`🔍 Checking preferred API accessibility: ${preferredUrl}/health`);
+        await axios.get(`${preferredUrl}/health`, {
+          timeout: 5000,
+          validateStatus: function (status) {
+            return status >= 200 && status < 300;
           }
-          throw new Error(`Local Python service error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        });
+        processingApiUrl = preferredUrl;
+        console.log(`✅ Using preferred processing API: ${processingApiUrl}`);
+      } catch (checkErr) {
+        console.warn(`⚠️ Preferred processing API not accessible, falling back to env.PYTHON_API_URL: ${env.PYTHON_API_URL}`);
+        console.warn(`❌ Check error details:`, checkErr instanceof Error ? checkErr.message : String(checkErr));
+        if (axios.isAxiosError(checkErr)) {
+          console.warn(`❌ Error code: ${checkErr.code}, Status: ${checkErr.response?.status}`);
         }
-      } else {
-        // Use RunPod service
-        console.log('☁️ Using RunPod Service');
-        
-        // Prepare RunPod request
-        const runpodRequest: RunPodRequest = {
-          input: {
+      }
+
+      try {
+        const response = await axios.post(
+          `${processingApiUrl}/process/video`,
+          {
             video_id: videoId,
             video_url: signedUrl,
-            config: config,
+            config: config
           },
-          options: {
+          {
             headers: {
+              'Content-Type': 'application/json',
               'X-Internal-API-Key': env.INTERNAL_API_KEY
             },
-            timeout: 60000 // 60s timeout for the initial call
+            timeout: 30000
           }
-        };
+        );
 
-        // Call RunPod API to start processing
-        const runpodResponse = await runpodService.processVideo(runpodRequest);
-
-        console.log(`RunPod processing initiated for video: ${videoId}`);
-        console.log(`RunPod job ID: ${runpodResponse.id}`);
-        console.log(`RunPod job status: ${runpodResponse.status}`);
+        console.log(`Processing initiated for video: ${videoId} via ${processingApiUrl}`);
+        console.log(`Response: ${response.data}`);
+      } catch (error) {
+        console.error(`Processing API error for video ${videoId}:`, error);
+        if (axios.isAxiosError(error)) {
+          throw new Error(`Processing API request failed: ${error.response?.data?.error || error.message}`);
+        }
+        throw new Error(`Processing service error: ${error instanceof Error ? error.message : 'Unknown error'}`);
       }
 
     } catch (error) {

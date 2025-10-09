@@ -29,7 +29,6 @@ const envSchema  = z.object({
     // Internal API Configuration
     INTERNAL_API_KEY: z.string().min(1, "Internal API Key required"),
     // Processing Mode Configuration
-    USE_LOCAL_PYTHON: z.string().transform(val => val === 'true').default(true),
     
 });
 
