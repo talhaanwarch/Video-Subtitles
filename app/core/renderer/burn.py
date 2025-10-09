@@ -29,7 +29,11 @@ def add_subtitles_burn(input_video: str, srt_file: str, output_path: str, box_op
         Path to the output video file
     """
     # Use enhanced font validation with language-specific fallbacks
-    logo_path="/media/talha/work/projects/Video-Subtitles/app/core/renderer/logo.png"
+    # Ensure logo_path is set to the correct relative path if not provided
+    # Assume the logo is in the same directory as this script
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    logo_path = os.path.join(current_dir, "logo.png")
+    logger.info(f"Logo path: {logo_path}")
     
     font_result = validate_font_for_language(font_name, target_language)
     
