@@ -30,11 +30,11 @@ const OAuthCallbackPage = () => {
           return;
         }
 
-        console.log('OAuth session found:', {
-          hasAccessToken: !!session.access_token,
-          hasRefreshToken: !!session.refresh_token,
-          user: session.user?.email
-        });
+        // console.log('OAuth session found:', {
+        //   hasAccessToken: !!session.access_token,
+        //   hasRefreshToken: !!session.refresh_token,
+        //   user: session.user?.email
+        // });
 
         // Exchange Supabase tokens for our backend tokens
         const response = await api.post('/api/auth/oauth/callback', {
@@ -42,7 +42,6 @@ const OAuthCallbackPage = () => {
           refresh_token: session.refresh_token,
         });
 
-        console.log('Backend token exchange response:', response.data);
 
         const { user, accessToken, refreshToken } = response.data.response;
 
