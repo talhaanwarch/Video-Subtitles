@@ -134,41 +134,52 @@ async def transcribe_with_local_whisper( audio_path: str, config: ProcessingConf
         segments_iter, info = model.transcribe(
         audio_path,
         language=language if language else None,
-        beam_size=15,  # Lower is fine for dialogue
-        best_of=5,    # Reduce for speed since dialogue is usually clear
+        beam_size=15,  # Higher for better accuracy
+        best_of=5,    # Higher for better accuracy
         word_timestamps=True,
         vad_filter=True,
         vad_parameters=dict(
-            min_silence_duration_ms=300,   # Shorter pauses to catch more speech
-            threshold=0.2,                 # Lower threshold to catch quiet speech
-            min_speech_duration_ms=300,    # Shorter minimum speech duration
-            max_speech_duration_s=60,      # Longer to handle extended speech
+            min_silence_duration_ms=250,   # Even shorter pauses for quiet speech
+            threshold=0.15,                # Lower threshold for very quiet speech
+            min_speech_duration_ms=200,    # Shorter minimum speech duration
+            max_speech_duration_s=45,      # Balanced duration
+            speech_pad_ms=100,             # Add padding to speech segments
         ),
-        temperature=0.2,
-        compression_ratio_threshold=2.4,
+        temperature=(0.0, 0.2, 0.4, 0.6, 0.8, 1.0),  # Temperature sampling for diversity
+        compression_ratio_threshold=2.0,   # Lower threshold to catch more content
         log_prob_threshold=-1.0,           # More lenient for various content
-        no_speech_threshold=0.6,           # Lower to include more potential speech
-        condition_on_previous_text=False,   # Helps with consistency
+        no_speech_threshold=0.5,           # Even lower to include more potential speech
+        condition_on_previous_text=True,   # Critical for continuity between segments
+        initial_prompt="",                 # Empty prompt to avoid bias
+        suppress_tokens=[-1],              # Suppress only special tokens
     )
 
         # Extract word-level data from segments and convert to sentences
         all_words: List[Dict[str, Any]] = []
+        segment_count = 0
+        total_duration = 0.0
 
         for seg in segments_iter:
+            segment_count += 1
+            seg_duration = (seg.end or 0) - (seg.start or 0)
+            total_duration += seg_duration
+            
             # Check if segment has word-level data
             if hasattr(seg, 'words') and seg.words:
                 # Process words from this segment
                 segment_words = process_word_items(seg.words)
                 all_words.extend(segment_words)
+                logger.debug(f"Segment {segment_count}: {len(segment_words)} words, duration: {seg_duration:.2f}s")
             else:
                 # Fallback: if no word data, use the segment text directly
-                # This shouldn't happen with word_timestamps=True, but just in case
-                logger.warning("No word-level data found in segment, using segment text directly")
+                logger.warning(f"No word-level data found in segment {segment_count}, using segment text directly")
                 all_words.append({
                     "start": float(seg.start or 0.0),
                     "end": float(seg.end or (seg.start or 0.0)),
                     "text": (seg.text or "").strip(),
                 })
+
+        logger.info(f"Processed {segment_count} segments with total duration {total_duration:.2f}s")
 
         # Convert words to sentences
         segments = words_to_sentences(all_words)
