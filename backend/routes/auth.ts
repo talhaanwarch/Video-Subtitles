@@ -193,5 +193,86 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
     });
   });
 
+// OAuth callback endpoint for Google/other providers
+router.post("/oauth/callback", async (req: Request, res: Response) => {
+    const { access_token, refresh_token } = req.body;
+
+    if (!access_token || !refresh_token) {
+        return res.status(400).json({ message: "Missing required tokens" });
+    }
+
+    try {
+        // Set the session using the provided tokens
+        const { data: { user: supabaseUser }, error: userError } = await supabase.auth.setSession({
+            access_token,
+            refresh_token
+        });
+
+        if (userError || !supabaseUser) {
+            console.error('Supabase user error:', userError);
+            return res.status(401).json({ message: "Invalid token" });
+        }
+
+        // Get the user to verify the token is valid
+        const { data: { user: verifiedUser }, error: verifyError } = await supabase.auth.getUser();
+
+        if (verifyError || !verifiedUser) {
+            console.error('Token verification error:', verifyError);
+            return res.status(401).json({ message: "Token verification failed" });
+        }
+
+        // Check if user exists in our database
+        let user = await prisma.user.findUnique({ where: { id: verifiedUser.id } });
+
+        // If user doesn't exist, create them (OAuth user)
+        if (!user) {
+            console.log('Creating new OAuth user in database');
+            try {
+                user = await prisma.user.create({
+                    data: {
+                        id: verifiedUser.id,
+                        email: verifiedUser.email!,
+                        name: verifiedUser.user_metadata?.name ||
+                              verifiedUser.user_metadata?.full_name ||
+                              verifiedUser.email?.split('@')[0] ||
+                              'User',
+                        userQuota: {
+                            create: {
+                                tier: 'FREE', // Default to FREE tier
+                            }
+                        }
+                    },
+                    include: {
+                        userQuota: true,
+                    }
+                });
+            } catch (error) {
+                console.error('Database error creating OAuth user:', error);
+                return res.status(500).json({ message: "Failed to create user in database" });
+            }
+        }
+
+        const response: AuthResponse = {
+            user: user,
+            accessToken: access_token,
+            refreshToken: refresh_token,
+        };
+
+        // Cache auth data for the session
+        const cacheSetStart = performance.now();
+        const cacheKey = getAuthKey(access_token);
+        const cacheData = {
+            supabaseUser: verifiedUser,
+            dbUser: user
+        };
+        await redisClient.setEx(cacheKey, 3600, JSON.stringify(cacheData));
+        console.log(`OAuth callback auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+
+        return res.status(200).json({ response });
+    } catch (error) {
+        console.error('OAuth callback error:', error);
+        return res.status(500).json({ message: "Failed to process OAuth callback" });
+    }
+});
 
 export default router;

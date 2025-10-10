@@ -15,10 +15,11 @@ class ASRBackend(str, Enum):
     LOCAL_WHISPER = 'local_whisper'
     GROQ_WHISPER = 'groq_whisper'
     ASSEMBLYAI = 'assemblyai'
+    CLOUD_WHISPER = 'cloud_whisper'
 
 class ASRConfig(BaseModel):
     backend: Optional[ASRBackend] = ASRBackend.LOCAL_WHISPER
-    whisper_model: Optional[str] = 'large-v3'
+    whisper_model: Optional[str] = 'turbo'
     groq_model: Optional[str] = 'whisper-large-v3-turbo'
 
 class EnhancerConfig(BaseModel):

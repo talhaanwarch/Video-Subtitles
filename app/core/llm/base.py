@@ -16,69 +16,7 @@ def _num_tokens_from_string(string: str) -> int:
     encoding = tiktoken.get_encoding("cl100k_base")
     return len(encoding.encode(string))
 
-
-async def create_transcript_summary(segments: List[Dict[str, Any]], config: ProcessingConfig) -> str:
-    """
-    Generate a comprehensive summary of the entire transcript without batching.
-    This summary will be used to provide context for enhancement and translation.
-    """
-    if not segments:
-        return ""
-    
-    api_key, base_url = resolve_llm_credentials(config)
-    if not api_key:
-        logger.warning("No API key available for summary generation")
-        return ""
-    
-    client = AsyncOpenAI(base_url=base_url, api_key=api_key)
-
-    # Create full transcript text for summary
-    full_text = " ".join(seg.get("text", "") for seg in segments)
-
-    system_prompt = (
-        "You are creating a comprehensive summary of a transcript for context in subsequent processing. "
-        "Your summary will be used to help maintain consistency during enhancement and translation tasks. "
-        "\n\nFocus on:\n"
-        "- Main topics and themes discussed\n"
-        "- Key terminology, technical terms, and domain-specific language\n"
-        "- Proper nouns (names, places, organizations, products)\n"
-        "- Speaker style and tone (formal/informal, academic/casual)\n"
-        "- Important numbers, dates, or statistics mentioned\n"
-        "- Context clues that would help with ambiguous words or phrases\n"
-        "- Overall subject matter and purpose of the content\n"
-        "\nKeep the summary factual and comprehensive but concise. "
-        "Do not add information not present in the transcript. "
-        "Write in the same language as the transcript."
-    )
-
-    try:
-        logger.info("Generating transcript summary...")
-        start_time = time.time()
-
-        completion = await client.chat.completions.create(
-            model=config.llm.model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": f"Transcript to summarize:\n\n{full_text}"}
-            ],
-            temperature=0.3,
-            max_tokens=1000  # Allow more tokens for comprehensive summary
-        )
-        
-        end_time = time.time()
-        logger.info(f"Summary generation completed in {end_time - start_time:.2f} seconds")
-        
-        if completion.choices:
-            summary = completion.choices[0].message.content or ""
-            logger.info(f"Generated summary ({len(summary)} characters)")
-            return summary
-        else:
-            logger.warning("No summary generated from LLM response")
-            return ""
-            
-    except Exception as e:
-        logger.error(f"Failed to generate transcript summary: {e}")
-        return ""
+ 
 
 
 def split_segments_by_token_limit(
@@ -204,12 +142,9 @@ async def process_segments_with_summary(
     if not segments:
         return []
     
-    # Generate summary if not provided
-    if summary is None:
-        summary = await create_transcript_summary(segments, config)
     
     # Get configuration values
-    batch_size = getattr(config.llm, "batch_token_limit", 1500)
+    batch_size = getattr(config.llm, "batch_token_limit", 3000)
     max_workers = getattr(config.llm, "workers", 4)
     
     # Split into batches on segment boundaries

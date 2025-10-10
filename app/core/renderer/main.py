@@ -1,6 +1,6 @@
 from pathlib import Path
-from core.renderer.soft import _add_subtitles_soft
-from core.renderer.burn import _add_subtitles_burn
+from core.renderer.soft import add_subtitles_soft
+from core.renderer.burn import add_subtitles_burn
 from models import ProcessingConfig
 from core.utils.logger import logger
 async def create_final_video(video_output_format: str, video_path: Path, srt_path: Path, 
@@ -33,13 +33,13 @@ async def create_final_video(video_output_format: str, video_path: Path, srt_pat
             # Passing None allows the validator to auto-select the best font for the language
     
     if video_output_format == "soft":
-        _add_subtitles_soft(
+        add_subtitles_soft(
         str(video_path), 
         str(srt_path), 
         str(final_video_path)
     )
     elif video_output_format == "burn":
-        _add_subtitles_burn(
+        add_subtitles_burn(
             str(video_path), 
             str(srt_path), 
             str(final_video_path),

@@ -20,7 +20,6 @@ async def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig
         api_key=api_key,
         timeout=httpx.Timeout(60.0, connect=10.0)  # 60s total, 10s connect
     )
-    logger.info(f"language groq whisper {config.video.input_language}")
     timestamp_granularities="word"
 
     # Use async file reading to avoid blocking the event loop with proper error handling

@@ -13,7 +13,7 @@ async def generate_subtitles(audio_path: Path, work_dir: Path, config: Processin
     # Normalize backend to string value (handle Enum or str)
     backend = getattr(config.asr.backend, 'value', config.asr.backend)
     logger.info(f"Generating subtitles with backend: {backend}")
-    if backend == 'local_whisper':
+    if backend == 'local_whisper' or backend == 'cloud_whisper':
         subtitles_data = await transcribe_with_local_whisper(str(audio_path), config)
     elif backend == 'groq_whisper':
         subtitles_data = await transcribe_with_groq_whisper(str(audio_path), config)
@@ -26,4 +26,4 @@ async def generate_subtitles(audio_path: Path, work_dir: Path, config: Processin
                 subtitles_data, work_dir
             )
     
-    return json_path, srt_path
+    return json_path, srt_path,subtitles_data.get("language", None)

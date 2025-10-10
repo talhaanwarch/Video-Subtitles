@@ -10,10 +10,10 @@ from dotenv import load_dotenv
 from models import TranscribeVideoPathRequest, ProcessingConfig
 from core.utils.logger import logger
 from core.audio.extract import extract_audio
-from core.audio.separator import separate_audio_file
+from core.audio.separator import separate_vocals
 from core.transcribe import generate_subtitles, convert_json_to_srt
-from core.llm.enhance import enhance_subtitles_from_json
-from core.llm.translate import translate_subtitles_from_json
+from core.llm.enhance import enhance_subtitles_with_llm
+from core.llm.translate import translate_subtitles_with_llm
 from core.llm.utils import generate_and_save_summary
 from core.renderer import create_final_video
 from core.utils.video_info import get_video_duration
@@ -93,7 +93,7 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
             audio_for_asr = audio_path
             try:
                 if getattr(config.audio.separation, 'enabled', False):
-                    vocals_path = separate_audio_file(audio_path, work_dir)
+                    vocals_path = separate_vocals(audio_path, work_dir)
                     if vocals_path:
                         audio_for_asr = Path(vocals_path)
             except Exception:
@@ -101,7 +101,7 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
                 pass
 
             # 3) Transcribe
-            json_path, srt_path = await generate_subtitles(audio_for_asr, work_dir, config)
+            json_path, srt_path, language = await generate_subtitles(audio_for_asr, work_dir, config)
 
             # 4) Optional LLM processing (summary/enhance/translate)
             processed_srt_path = srt_path
@@ -111,20 +111,20 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
             try:
                 if (getattr(config.llm.enhancer, 'enabled', False) or
                     (getattr(config.llm.translator, 'enabled', False) and getattr(config.llm.translator, 'target_language', None))):
-                    summary_content, title_content, _ = await generate_and_save_summary(str(json_path), work_dir, config)
+                    summary_content, title_content, _ = await generate_and_save_summary(str(json_path), work_dir, config, language)
             except Exception:
                 pass
 
             if getattr(config.llm.enhancer, 'enabled', False):
                 try:
-                    enhanced_json_path = await enhance_subtitles_from_json(json_path, work_dir, config, summary_content)
+                    enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content)
                     processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
                 except Exception:
                     pass
 
             if getattr(config.llm.translator, 'enabled', False) and getattr(config.llm.translator, 'target_language', None):
                 try:
-                    translated_json_path = await translate_subtitles_from_json(json_path, work_dir, config, summary_content)
+                    translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content)
                     processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
                 except Exception:
                     pass

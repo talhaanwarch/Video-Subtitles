@@ -1,0 +1,11 @@
+node_modules
+npm-debug.log
+.DS_Store
+.git
+.gitignore
+.editorconfig
+.vscode
+*.log
+*.md
+Dockerfile
+docker-compose.yml

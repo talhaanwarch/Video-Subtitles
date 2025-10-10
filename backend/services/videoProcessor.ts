@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import { ProcessingConfigInternal } from '../types/video.js';
 import { VideoStatus } from '@prisma/client';
 import { StorageService } from './storage.js';
+import { selectApiUrl } from '../utils/apiUrlSelector.js';
 
 export class VideoProcessor {
   private storageService: StorageService;
@@ -37,26 +38,38 @@ export class VideoProcessor {
       console.log(`Starting processing for video: ${videoId}`);
       console.log(`Config: ${JSON.stringify(config)}`);
 
-      // Generate signed URL for Python API access
+      // Generate signed URL for processing service access
       const signedUrl = await this.storageService.getSignedUrl(video.s3Key);
 
-      // Call Python API to start processing
-      const response = await axios.post(
-        `${env.PYTHON_API_URL}/process/video`,
-        {
-          video_id: videoId,
-          video_url: signedUrl,
-          config: config,
-        },
-        {
-          headers: {
-            'X-Internal-API-Key': env.INTERNAL_API_KEY
-          },
-          timeout: 60000 // 60s timeout for the initial call
-        }
-      );
+      // Determine API URL and modify config based on ASR backend
+      const { apiUrl: processingApiUrl, config: modifiedConfig } = await selectApiUrl(config);
 
-      console.log(`Processing initiated for video: ${videoId}`);
+      try {
+        const response = await axios.post(
+          `${processingApiUrl}/process/video`,
+          {
+            video_id: videoId,
+            video_url: signedUrl,
+            config: modifiedConfig
+          },
+          {
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Internal-API-Key': env.INTERNAL_API_KEY
+            },
+            timeout: 30000 // 5 minutes
+          }
+        );
+
+        console.log(`Processing initiated for video: ${videoId} via ${processingApiUrl}`);
+        console.log(`Response: ${response.data}`);
+      } catch (error) {
+        console.error(`Processing API error for video ${videoId}:`, error);
+        if (axios.isAxiosError(error)) {
+          throw new Error(`Processing API request failed: ${error.response?.data?.error || error.message}`);
+        }
+        throw new Error(`Processing service error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
 
     } catch (error) {
       console.error(`Failed to start processing for video ${videoId}:`, error);
