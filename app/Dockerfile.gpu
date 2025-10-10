@@ -22,6 +22,10 @@ COPY requirements_gpu.txt .
 # Install Python dependencies
 RUN pip install -r requirements_gpu.txt
 
+# Unable to find cuda executer, this will fix the issue
+RUN pip uninstall onnxruntime onnxruntime-gpu
+RUN pip install onnxruntime-gpu
+
 # Copy fonts directory and then install the specific font
 COPY fonts/ /tmp/fonts/
 RUN cp "/tmp/fonts/Jameel Noori Nastaleeq Regular.ttf" /usr/share/fonts/truetype/custom/ && rm -rf /tmp/fonts
