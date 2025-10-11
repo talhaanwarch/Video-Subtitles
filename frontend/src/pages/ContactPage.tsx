@@ -4,7 +4,9 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { Mail, Clock } from 'lucide-react';
+import api from '@/lib/api';
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({
@@ -13,19 +15,32 @@ const ContactPage = () => {
     subject: '',
     message: ''
   });
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate CAPTCHA
+    if (!captchaToken) {
+      setCaptchaError('Please complete the security check');
+      return;
+    }
+
     setIsSubmitting(true);
+    setCaptchaError(null);
+    setError(null);
 
     try {
-      // TODO: Integrate with backend contact endpoint when available
-      // await api.post('/api/contact', formData);
+      // Send contact form with CAPTCHA verification
+      await api.post('/api/contact', { ...formData, captchaToken });
       setSubmitted(true);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to submit contact form:', error);
+      setError(error.response?.data?.message || 'Failed to send message. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -72,6 +87,12 @@ const ContactPage = () => {
           {/* Contact Form */}
           <div className="bg-card border rounded-lg p-8">
             <h2 className="text-2xl font-semibold mb-6">Send us a Message</h2>
+
+            {error && (
+              <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-md mb-6">
+                {error}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
@@ -134,10 +155,19 @@ const ContactPage = () => {
                 />
               </div>
 
+              {/* CAPTCHA */}
+              <div className="mb-4">
+                <TurnstileCaptcha
+                  onTokenChange={setCaptchaToken}
+                  onError={setCaptchaError}
+                  resetTrigger={submitted ? 1 : 0}
+                />
+              </div>
+
               <Button
                 type="submit"
                 className="w-full"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !captchaToken}
               >
                 {isSubmitting ? (
                   <>

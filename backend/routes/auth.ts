@@ -5,14 +5,29 @@ import prisma from "../lib/prisma.js";
 import { supabase } from "../config/supabase.js";
 import redisClient from "../lib/redis.js";
 import { getAuthKey } from "../utils/cacheKeys.js";
+import { CaptchaService } from "../services/captchaService.js";
 
 const router = Router();
 
 router.post("/register", async (req: Request, res: Response) => {
-    const { email, password, name }: RegisterRequest = req.body;
-    
+    const { email, password, name, captchaToken }: RegisterRequest & { captchaToken?: string } = req.body;
+
     if (!email || !password || !name) {
         return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    // Verify CAPTCHA token
+    if (!captchaToken) {
+        return res.status(400).json({ message: "CAPTCHA verification required" });
+    }
+
+    const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
+        captchaToken,
+        req.ip || req.connection.remoteAddress || 'unknown'
+    );
+    if (!captchaValidation.isValid) {
+        // Return a generic error message to avoid leaking implementation details
+        return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
     }
 
     // check if user already exists
@@ -113,10 +128,24 @@ router.post("/register", async (req: Request, res: Response) => {
 });
 
 router.post("/login", async (req: Request, res: Response) => {
-    const { email, password }: LoginRequest = req.body;
+    const { email, password, captchaToken }: LoginRequest & { captchaToken?: string } = req.body;
 
     if (!email || !password) {
         return res.status(400).json({ message: "Missing required fields" });
+    }
+
+    // Verify CAPTCHA token
+    if (!captchaToken) {
+        return res.status(400).json({ message: "CAPTCHA verification required" });
+    }
+
+    const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
+        captchaToken,
+        req.ip || req.connection.remoteAddress || 'unknown'
+    );
+    if (!captchaValidation.isValid) {
+        // Return a generic error message to avoid leaking implementation details
+        return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
     }
 
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -195,10 +224,23 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
 
 // OAuth callback endpoint for Google/other providers
 router.post("/oauth/callback", async (req: Request, res: Response) => {
-    const { access_token, refresh_token } = req.body;
+    const { access_token, refresh_token, captchaToken } = req.body;
 
     if (!access_token || !refresh_token) {
         return res.status(400).json({ message: "Missing required tokens" });
+    }
+
+    // Verify CAPTCHA token for OAuth flow as well
+    if (!captchaToken) {
+        return res.status(400).json({ message: "CAPTCHA verification required" });
+    }
+
+    const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
+        captchaToken,
+        req.ip || req.connection.remoteAddress || 'unknown'
+    );
+    if (!captchaValidation.isValid) {
+        return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
     }
 
     try {

@@ -30,26 +30,16 @@ const OAuthCallbackPage = () => {
           return;
         }
 
-        // console.log('OAuth session found:', {
-        //   hasAccessToken: !!session.access_token,
-        //   hasRefreshToken: !!session.refresh_token,
-        //   user: session.user?.email
-        // });
-
-        // Exchange Supabase tokens for our backend tokens
-        const response = await api.post('/api/auth/oauth/callback', {
+        // Store the OAuth session data for the CAPTCHA verification page
+        window.sessionStorage.setItem('oauth_session', JSON.stringify({
           access_token: session.access_token,
           refresh_token: session.refresh_token,
-        });
+        }));
 
-
-        const { user, accessToken, refreshToken } = response.data.response;
-
-        // Log the user in with our backend tokens
-        login(user, accessToken, refreshToken);
-
-        // Redirect to dashboard
-        navigate('/dashboard');
+        // Redirect to CAPTCHA verification page
+        const urlParams = new URLSearchParams(window.location.search);
+        const provider = urlParams.get('provider') || 'google';
+        navigate(`/auth/oauth-captcha?provider=${provider}`);
       } catch (err: any) {
         console.error('OAuth callback error:', err);
         console.error('Error details:', {

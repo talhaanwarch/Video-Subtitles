@@ -10,6 +10,7 @@ import videoRoutes from './routes/video.js';
 import callbackRoutes from './routes/callback.js';
 import analyticsRoutes from './routes/analytics.js';
 import quotaRoutes from './routes/quota.js';
+import contactRoutes from './routes/contact.js';
 import { QuotaService } from './services/quotaService.js';
 import { initializeQuotaScheduler } from './schedulers/quotaScheduler.js';
 import { connectRedis, disconnectRedis } from './lib/redis.js';
@@ -52,6 +53,7 @@ app.use('/api/video', videoRoutes);
 app.use('/api/callback', callbackRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/quota', quotaRoutes);
+app.use('/api/contact', contactRoutes);
 // 404 handler
 app.use((req: Request, res: Response) => {
     res.status(404).json({
