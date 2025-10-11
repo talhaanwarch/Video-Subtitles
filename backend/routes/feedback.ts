@@ -1,4 +1,4 @@
-import { Router, Response, NextFunction } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import { AuthRequest } from "../types/auth.js";
 import { authMiddleware } from "../middleware/auth.js";
 import prisma from "../lib/prisma.js";
@@ -6,9 +6,15 @@ import prisma from "../lib/prisma.js";
 const router = Router();
 
 // Submit feedback for a video
-router.post("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Response, next: NextFunction) => {
+router.post("/video/:videoId", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
   try {
     const { videoId } = req.params;
+
+    // Validate video ID
+    if (!videoId) {
+      return res.status(400).json({ message: "Video ID is required" });
+    }
     const {
       subtitleRating,
       subtitleComment,
@@ -20,16 +26,11 @@ router.post("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Res
       overallComment
     } = req.body;
 
-    // Validate video ID
-    if (!videoId) {
-      return res.status(400).json({ message: "Video ID is required" });
-    }
-
     // Validate that the video exists and belongs to the user
     const video = await prisma.video.findFirst({
       where: {
         id: videoId,
-        userId: req.user.id
+        userId: authReq.user.id
       }
     });
 
@@ -78,7 +79,7 @@ router.post("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Res
     const existingFeedback = await prisma.feedback.findFirst({
       where: {
         videoId,
-        userId: req.user.id
+        userId: authReq.user.id
       }
     });
 
@@ -92,7 +93,7 @@ router.post("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Res
     const feedback = await prisma.feedback.create({
       data: {
         videoId,
-        userId: req.user.id,
+        userId: authReq.user.id,
         subtitleRating,
         subtitleComment: subtitleComment || null,
         translationRating,
@@ -104,7 +105,7 @@ router.post("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Res
       }
     });
 
-    console.log(`[Feedback] User ${req.user.id} submitted feedback for video ${videoId}`);
+    console.log(`[Feedback] User ${authReq.user.id} submitted feedback for video ${videoId}`);
 
     res.status(201).json({
       success: true,
@@ -122,15 +123,21 @@ router.post("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Res
 });
 
 // Get feedback for a video (for analytics/admin purposes)
-router.get("/video/:videoId", authMiddleware, async (req: AuthRequest, res: Response, next: NextFunction) => {
+router.get("/video/:videoId", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
   try {
     const { videoId } = req.params;
+
+    // Validate video ID
+    if (!videoId) {
+      return res.status(400).json({ message: "Video ID is required" });
+    }
 
     // Validate that the video exists and belongs to the user
     const video = await prisma.video.findFirst({
       where: {
         id: videoId,
-        userId: req.user.id
+        userId: authReq.user.id
       }
     });
 

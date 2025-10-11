@@ -102,7 +102,7 @@ const FeedbackModal = ({ isOpen, onClose, videoId, videoTitle }: FeedbackModalPr
 
     setIsSubmitting(true);
     try {
-      const response = await api.post<FeedbackResponse>(`/api/feedback/video/${videoId}`, feedbackData);
+      await api.post<FeedbackResponse>(`/api/feedback/video/${videoId}`, feedbackData);
       
       toast({
         title: "Success!",
