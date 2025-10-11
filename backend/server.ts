@@ -1,3 +1,6 @@
+// Import Sentry initialization FIRST (before any other imports)
+import './utils/sentry.js';
+
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -16,8 +19,7 @@ import { QuotaService } from './services/quotaService.js';
 import { initializeQuotaScheduler } from './schedulers/quotaScheduler.js';
 import { connectRedis, disconnectRedis } from './lib/redis.js';
 
-// Import Sentry configuration (only initializes in production)
-import { Sentry } from './utils/sentry.js';
+// Sentry is already imported and initialized above
 
 const app = express();
 
@@ -62,10 +64,7 @@ app.use('/api/feedback', feedbackRoutes);
 
 
 
-// Setup Sentry error handler only in production
-if (env.NODE_ENV === 'production') {
-  Sentry.setupExpressErrorHandler(app);
-}
+// Sentry Express error handler is now automatically set up via expressIntegration in utils/sentry.ts
 
 // 404 handler
 app.use((req: Request, res: Response) => {

@@ -1,4 +1,5 @@
-// Import Sentry for error logging and monitoring (Production Only)
+// Import and initialize Sentry BEFORE any other imports
+// This file must be imported at the very top of server.ts before Express
 import * as Sentry from "@sentry/node";
 import { env } from '../config/env.js';
 
@@ -10,7 +11,7 @@ if (env.NODE_ENV === 'production' && env.SENTRY_DSN) {
 
     // Send structured logs to Sentry
     enableLogs: true,
-    
+
     // Setting this option to true will send default PII data to Sentry.
     // For example, automatic IP address collection on events
     sendDefaultPii: true,
@@ -20,6 +21,8 @@ if (env.NODE_ENV === 'production' && env.SENTRY_DSN) {
 
     // Capture uncaught exceptions and unhandled rejections
     integrations: [
+      // Add Express integration for automatic error tracking
+      Sentry.expressIntegration(),
       Sentry.captureConsoleIntegration({ levels: ['error'] }),
     ],
 
@@ -29,7 +32,7 @@ if (env.NODE_ENV === 'production' && env.SENTRY_DSN) {
 
   // Use proper logging instead of console.log
   if (typeof console !== 'undefined') {
-    console.log('🔍 Sentry initialized for production error monitoring');
+    console.log('🔍 Sentry initialized for production.');
   }
 } else if (env.NODE_ENV === 'production') {
   // Warning for production without Sentry DSN
@@ -42,5 +45,5 @@ if (env.NODE_ENV === 'production' && env.SENTRY_DSN) {
   }
 }
 
-// Export Sentry instance for conditional usage
+// Export Sentry instance for conditional usage throughout the app
 export { Sentry };
