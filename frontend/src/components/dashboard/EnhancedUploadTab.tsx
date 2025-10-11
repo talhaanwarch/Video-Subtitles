@@ -3,21 +3,21 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
-import { 
-  Upload, 
-  Play, 
-  AlertCircle, 
-  Crown, 
+import {
+  Upload,
+  Play,
+  AlertCircle,
+  Crown,
   FileVideo,
   Mic,
   Zap,
   CheckCircle,
-  Clock,
-  FileText,
-  Info
+  Clock
 } from 'lucide-react';
 import api from '@/lib/api';
 import { SUPPORTED_LANGUAGES } from '@/constants/languages';
+import SubtitleOptions from './SubtitleOptions';
+import EnhancementOptions from './EnhancementOptions';
 
 // File validation constants
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
@@ -95,7 +95,7 @@ const createUploadSchema = (availableOptions: AvailableOptions) => {
     llmEnhancement: z.boolean(),
     translation: z.boolean(),
     targetLanguage: z.string().optional(),
-    subtitleOnly: z.boolean(),
+    subtitleMode: z.enum(['export', 'soft', 'burn']),
   }).superRefine((data, ctx) => {
     if (data.translation && !data.targetLanguage) {
       ctx.addIssue({
@@ -108,6 +108,33 @@ const createUploadSchema = (availableOptions: AvailableOptions) => {
 };
 
 type UploadForm = z.infer<ReturnType<typeof createUploadSchema>>;
+
+// Helper function to get subtitle configuration based on selected mode
+const getSubtitleConfig = (subtitleMode: string) => {
+  switch (subtitleMode) {
+    case 'export':
+      return {
+        enabled: false
+      };
+    case 'soft':
+      return {
+        enabled: true,
+        mode: 'soft' as const,
+        box_opacity: 0.8,
+        font_name: 'Arial',
+        font_size: 30,
+      };
+    case 'burn':
+    default:
+      return {
+        enabled: true,
+        mode: 'burn' as const,
+        box_opacity: 0.8,
+        font_name: 'Arial',
+        font_size: 30,
+      };
+  }
+};
 
 const EnhancedUploadTab = () => {
   const [isUploading, setIsUploading] = useState(false);
@@ -162,7 +189,7 @@ const EnhancedUploadTab = () => {
       llmModel: availableOptions.llmModels[0] || 'x-ai/grok-4-fast',
       llmEnhancement: false,
       translation: false,
-      subtitleOnly: false,
+      subtitleMode: 'burn',
     },
   });
 
@@ -183,13 +210,12 @@ const EnhancedUploadTab = () => {
         llmModel: newOptions.llmModels[0] || 'google/gemini-2.5-flash-lite',
         llmEnhancement: false,
         translation: false,
-        subtitleOnly: false,
+        subtitleMode: 'burn',
       });
     }
   }, [tierFeatures, reset]);
 
   const translationEnabled = watch('translation');
-  const llmEnhancementEnabled = watch('llmEnhancement');
 
   // Helper functions for tier-based feature checking
   const isFeatureEnabled = (featurePath: string): boolean => {
@@ -305,13 +331,7 @@ const EnhancedUploadTab = () => {
           target_language: data.translation ? (data.targetLanguage || 'en') : undefined,
         },
       },
-      subtitles: {
-        enabled: !data.subtitleOnly, // If subtitleOnly is true, disable subtitle burning
-        mode: 'burn',
-        box_opacity: 0.8,
-        font_name: 'Arial',
-        font_size: 30,
-      },
+      subtitles: getSubtitleConfig(data.subtitleMode),
     };
 
     formData.append('config', JSON.stringify(config));
@@ -541,7 +561,7 @@ const EnhancedUploadTab = () => {
           </div>
 
           {/* Advanced Settings */}
-          <div className="space-y-4 dashboard-card animate-scale-in">
+          <div className="space-y-6 dashboard-card animate-scale-in">
             {/* ASR Backend Selection */}
             {availableOptions.asrBackends.length > 1 && (
               <div>
@@ -582,100 +602,23 @@ const EnhancedUploadTab = () => {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex items-center space-x-3">
-                <input
-                  id="vocalSeparation"
-                  type="checkbox"
-                  {...register('vocalSeparation')}
-                  disabled={!isFeatureEnabled('audio.separation.enabled')}
-                  className="rounded border-electric-amethyst/30 disabled:opacity-50"
-                />
-                <label htmlFor="vocalSeparation" className={`text-sm font-medium ${!isFeatureEnabled('audio.separation.enabled') ? 'text-off-white/50' : 'text-off-white'}`}>
-                  Vocal Separation
-                  {!isFeatureEnabled('audio.separation.enabled') && (
-                    <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
-                  )}
-                </label>
-              </div>
+            {/* Processing Enhancements */}
+            <EnhancementOptions
+              vocalSeparation={watch('vocalSeparation') || false}
+              llmEnhancement={watch('llmEnhancement') || false}
+              translation={watch('translation') || false}
+              onVocalSeparationChange={(value) => setValue('vocalSeparation', value)}
+              onLlmEnhancementChange={(value) => setValue('llmEnhancement', value)}
+              onTranslationChange={(value) => setValue('translation', value)}
+              isFeatureEnabled={isFeatureEnabled}
+              tierFeatures={tierFeatures}
+            />
 
-              <div className="flex items-center space-x-3">
-                <input
-                  id="llmEnhancement"
-                  type="checkbox"
-                  {...register('llmEnhancement')}
-                  disabled={tierFeatures ? (!isFeatureEnabled('llm.enhancer.enabled') || translationEnabled) : translationEnabled}
-                  className="rounded border-electric-amethyst/30 disabled:opacity-50"
-                  onChange={(e) => {
-                    if (e.target.checked && translationEnabled) {
-                      setValue('translation', false);
-                    }
-                    register('llmEnhancement').onChange(e);
-                  }}
-                />
-                <label htmlFor="llmEnhancement" className={`text-sm font-medium ${
-                  tierFeatures ?
-                    (!isFeatureEnabled('llm.enhancer.enabled') || translationEnabled ? 'text-off-white/50' : 'text-off-white') :
-                    (translationEnabled ? 'text-off-white/50' : 'text-off-white')
-                }`}>
-                  LLM Enhancement
-                  {tierFeatures && !isFeatureEnabled('llm.enhancer.enabled') && (
-                    <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
-                  )}
-                  {translationEnabled && (
-                    <span className="text-xs text-off-white/50 ml-2">(Disabled when Translation is active)</span>
-                  )}
-                </label>
-              </div>
-
-              <div className="flex items-center space-x-3">
-                <input
-                  id="translation"
-                  type="checkbox"
-                  {...register('translation')}
-                  disabled={tierFeatures ? (!isFeatureEnabled('llm.translator.enabled') || llmEnhancementEnabled) : llmEnhancementEnabled}
-                  className="rounded border-electric-amethyst/30 disabled:opacity-50"
-                  onChange={(e) => {
-                    if (e.target.checked && llmEnhancementEnabled) {
-                      setValue('llmEnhancement', false);
-                    }
-                    register('translation').onChange(e);
-                  }}
-                />
-                <label htmlFor="translation" className={`text-sm font-medium ${
-                  tierFeatures ?
-                    (!isFeatureEnabled('llm.translator.enabled') || llmEnhancementEnabled ? 'text-off-white/50' : 'text-off-white') :
-                    (llmEnhancementEnabled ? 'text-off-white/50' : 'text-off-white')
-                }`}>
-                  Translation
-                  {tierFeatures && !isFeatureEnabled('llm.translator.enabled') && (
-                    <span className="text-xs text-off-white/50 ml-2">(Premium)</span>
-                  )}
-                  {llmEnhancementEnabled && (
-                    <span className="text-xs text-off-white/50 ml-2">(Disabled when LLM Enhancement is active)</span>
-                  )}
-                </label>
-              </div>
-
-              <div className="flex items-center space-x-3">
-                <input
-                  id="subtitleOnly"
-                  type="checkbox"
-                  {...register('subtitleOnly')}
-                  className="rounded border-electric-amethyst/30"
-                />
-                <label htmlFor="subtitleOnly" className="flex items-center text-sm font-medium text-off-white">
-                  <FileText className="h-4 w-4 mr-2" />
-                  Generate Subtitle File Only
-                  <div className="group relative ml-2">
-                    <Info className="h-4 w-4 text-off-white/50 cursor-help" />
-                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap z-10">
-                      No video generation, quick and fast subtitle extraction
-                    </div>
-                  </div>
-                </label>
-              </div>
-            </div>
+            {/* Subtitle Rendering Options */}
+            <SubtitleOptions
+              value={watch('subtitleMode') || 'burn'}
+              onChange={(value: 'export' | 'soft' | 'burn') => setValue('subtitleMode', value)}
+            />
 
             {translationEnabled && (
               <div className="mt-4">
