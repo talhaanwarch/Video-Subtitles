@@ -21,6 +21,7 @@
   "devDependencies": {
     "@aws-sdk/s3-request-presigner": "^3.879.0",
     "@prisma/client": "^6.15.0",
+    "@sentry/types": "^10.19.0",
     "@supabase/supabase-js": "^2.56.1",
     "@types/cors": "^2.8.19",
     "@types/dotenv": "^6.1.1",
@@ -47,6 +48,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.879.0",
     "@aws-sdk/client-ses": "^3.908.0",
+    "@sentry/node": "^10.19.0",
     "node-cron": "^4.2.1",
     "redis": "^5.8.2"
   }

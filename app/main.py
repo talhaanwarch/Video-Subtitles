@@ -12,6 +12,13 @@ from video_processor import VideoProcessor
 from callback import CallbackService
 from artifacts import ArtifactService
 
+# Import Sentry for error reporting (only initializes in production)
+try:
+    import sentry_sdk
+    SENTRY_AVAILABLE = True
+except ImportError:
+    SENTRY_AVAILABLE = False
+
 # Load environment variables
 load_dotenv()
 
@@ -98,8 +105,14 @@ async def process_video(
         except Exception as e:
             logger.error(f"Background task failed for video {request.video_id}: {e}")
             logger.exception(e)
-            # Note: In a production system, you might want to send this error to a monitoring service
-            # or retry mechanism here
+            
+            # Report error to Sentry if available and in production
+            if SENTRY_AVAILABLE and os.getenv('PYTHON_ENV') == 'production':
+                try:
+                    sentry_sdk.capture_exception(e)
+                    logger.info(f"Error reported to Sentry for video {request.video_id}")
+                except Exception as sentry_error:
+                    logger.error(f"Failed to report error to Sentry: {sentry_error}")
 
     # Run async pipeline directly in main event loop using background tasks
     background_tasks.add_task(process_with_error_handling)
