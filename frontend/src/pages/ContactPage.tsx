@@ -7,6 +7,7 @@ import Footer from '@/components/Footer';
 import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { Mail, Clock } from 'lucide-react';
 import api from '@/lib/api';
+import { useDynamicEmail } from '@/hooks/useDynamicEmail';
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({
@@ -19,6 +20,10 @@ const ContactPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Dynamically set email addresses to prevent scraping
+  useDynamicEmail('[data-email-link]', 'support@autovidify.com', true);
+  useDynamicEmail('[data-email-display]');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,7 +60,7 @@ const ContactPage = () => {
   if (submitted) {
     return (
       <div className="min-h-screen bg-background">
-        <Header showAuth={false} />
+        <Header showAuth={true} />
 
         <div className="container mx-auto px-4 py-20">
           <div className="max-w-2xl mx-auto text-center">
@@ -85,8 +90,7 @@ const ContactPage = () => {
 
                 <div className="text-sm text-muted-foreground">
                   <p>Need immediate assistance?</p>
-                  <a href="mailto:support@autovidify.com" className="text-primary hover:underline">
-                    support@autovidify.com
+                  <a data-email-link className="text-primary hover:underline">
                   </a>
                 </div>
               </div>
@@ -101,7 +105,7 @@ const ContactPage = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <Header showAuth={false} />
+      <Header showAuth={true} />
 
       <div className="container mx-auto px-4 py-12">
         <div className="grid lg:grid-cols-2 gap-12 max-w-6xl mx-auto">
@@ -215,7 +219,7 @@ const ContactPage = () => {
                   </div>
                   <div>
                     <h3 className="font-medium mb-1">Email</h3>
-                    <p className="text-muted-foreground">support@autovidify.com</p>
+                    <p data-email-display className="text-muted-foreground"></p>
                     <p className="text-sm text-muted-foreground mt-1">
                       We typically respond within 24 hours
                     </p>

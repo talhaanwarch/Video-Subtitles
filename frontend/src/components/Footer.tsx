@@ -55,7 +55,6 @@ const Footer = () => {
             <ul className="space-y-3 text-sm">
               <li><Link to="/privacy" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">Privacy Policy</Link></li>
               <li><Link to="/terms" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">Terms of Service</Link></li>
-              <li><a href="#" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">Security</a></li>
               <li><Link to="/compliance" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">Compliance</Link></li>
             </ul>
           </div>

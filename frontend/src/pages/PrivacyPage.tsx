@@ -1,10 +1,14 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
+import { useDynamicEmail } from '@/hooks/useDynamicEmail';
 
 const PrivacyPage = () => {
+  // Dynamically set email addresses to prevent scraping
+  useDynamicEmail();
+
   return (
     <div className="min-h-screen bg-background">
-      <Header showAuth={false} />
+      <Header showAuth={true} />
       <div className="container mx-auto px-4 py-16 max-w-4xl">
         <div className="mb-12">
           <h1 className="text-4xl font-bold mb-4">Privacy Policy</h1>
@@ -223,7 +227,7 @@ const PrivacyPage = () => {
               If you have any questions about this Privacy Policy or our privacy practices, please contact us:
             </p>
             <div className="mt-4 p-4 bg-muted rounded-lg">
-              <p><strong>Email:</strong> support@autovidify.com</p>
+              <p><strong>Email:</strong> <span data-email-display></span></p>
             </div>
           </section>
         </div>

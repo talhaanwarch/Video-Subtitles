@@ -11,6 +11,8 @@ interface HeaderProps {
 const Header = ({ showAuth = true, user, onLogout }: HeaderProps) => {
   const location = useLocation();
   const isDashboard = location.pathname === '/dashboard';
+  // Show navigation links only on landing page
+  const showNavigation = location.pathname === '/' || location.pathname === '';
 
   const handleNavigation = (anchor: string) => {
     if (isDashboard) {
@@ -32,28 +34,30 @@ const Header = ({ showAuth = true, user, onLogout }: HeaderProps) => {
           <Logo size="lg" />
 
           <div className="flex items-center space-x-6">
-            <nav className="hidden md:flex items-center space-x-6">
-              <button
-                onClick={() => handleNavigation('#features')}
-                className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
-              >
-                Features
-              </button>
-              <button
-                onClick={() => handleNavigation('#pricing')}
-                className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
-              >
-                Pricing
-              </button>
-              <button
-                onClick={() => handleNavigation('#how-it-works')}
-                className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
-              >
-                How It Works
-              </button>
-            </nav>
-
-            <div className="flex items-center space-x-4">
+                      {showNavigation && (
+                        <nav className="hidden md:flex items-center space-x-6">
+                          <button
+                            onClick={() => handleNavigation('#features')}
+                            className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+                          >
+                            Features
+                          </button>
+                          <button
+                            onClick={() => handleNavigation('#pricing')}
+                            className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+                          >
+                            Pricing
+                          </button>
+                          <button
+                            onClick={() => handleNavigation('#how-it-works')}
+                            className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+                          >
+                            How It Works
+                          </button>
+                        </nav>
+                      )}
+          
+                      <div className="flex items-center space-x-4">
               {showAuth && (
                 <>
                   {user ? (
