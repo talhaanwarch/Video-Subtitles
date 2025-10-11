@@ -129,7 +129,7 @@ const options = {
             totalFileSize: { type: 'integer', format: 'int64' },
             totalDuration: { type: 'number', format: 'float' },
             totalDurationFormatted: { type: 'string' },
-            averageTaskDuration: { type: 'number', format: 'float' },
+            averageDuration: { type: 'number', format: 'float' },
             averageFileSize: { type: 'integer', format: 'int64' },
             totalArtifacts: { type: 'integer' },
           },

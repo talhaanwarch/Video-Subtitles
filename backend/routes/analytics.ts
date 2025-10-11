@@ -68,7 +68,7 @@ router.get("/", authMiddleware, analyticsFullCacheMiddleware, async (req: Reques
         totalFileSize: totalVideoFileSize + totalArtifactFileSize,
         totalDuration, // in seconds
         totalDurationFormatted: formatDuration(totalDuration),
-        averageTaskDuration: completedVideos.length > 0 ? Math.round(totalDuration / completedVideos.length) : 0,
+        averageDuration: completedVideos.length > 0 ? Math.round(totalDuration / completedVideos.length) : 0,
         averageFileSize: completedVideos.length > 0 ? Math.round((totalVideoFileSize + totalArtifactFileSize) / completedVideos.length) : 0,
         totalArtifacts: completedVideos.reduce((sum, video) => sum + video.artifacts.length, 0)
       },
@@ -100,6 +100,27 @@ router.get("/summary", authMiddleware, analyticsSummaryCacheMiddleware, async (r
       }
     });
 
+    // Get videos with progress=100 to calculate average processing time
+    const completedVideos = await prisma.video.findMany({
+      where: {
+        userId: authReq.user.id,
+        progress: 100
+      },
+      select: {
+        createdAt: true,
+        updatedAt: true,
+        fileSize: true,
+        duration: true
+      }
+    });
+
+    // Calculate average processing time for videos with progress=100
+    let totalProcessingTime = 0;
+    for (const video of completedVideos) {
+      totalProcessingTime += video.updatedAt.getTime() - video.createdAt.getTime();
+    }
+    const averageProcessingTime = completedVideos.length > 0 ? Math.round(totalProcessingTime / completedVideos.length) : 0;
+
     // Get total artifact file size
     const artifactResult = await prisma.artifact.aggregate({
       where: {
@@ -128,8 +149,9 @@ router.get("/summary", authMiddleware, analyticsSummaryCacheMiddleware, async (r
       totalFileSize: totalVideoFileSize + totalArtifactFileSize,
       totalDuration,
       totalDurationFormatted: formatDuration(totalDuration),
-      averageTaskDuration: totalTasks > 0 ? Math.round(totalDuration / totalTasks) : 0,
+      averageDuration: totalTasks > 0 ? Math.round(totalDuration / totalTasks) : 0,
       averageFileSize: totalTasks > 0 ? Math.round((totalVideoFileSize + totalArtifactFileSize) / totalTasks) : 0,
+      averageProcessingTime, // in milliseconds
       totalArtifacts: artifactResult._count.id
     };
 

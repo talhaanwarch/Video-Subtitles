@@ -16,18 +16,22 @@ router.post("/register", async (req: Request, res: Response) => {
         return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // Verify CAPTCHA token
-    if (!captchaToken) {
-        return res.status(400).json({ message: "CAPTCHA verification required" });
-    }
+    // Skip CAPTCHA verification in development environment
+    const skipCaptcha = process.env.NODE_ENV === 'dev';
+    if (!skipCaptcha) {
+        // Verify CAPTCHA token
+        if (!captchaToken) {
+            return res.status(400).json({ message: "CAPTCHA verification required" });
+        }
 
-    const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
-        captchaToken,
-        req.ip || req.connection.remoteAddress || 'unknown'
-    );
-    if (!captchaValidation.isValid) {
-        // Return a generic error message to avoid leaking implementation details
-        return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
+        const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
+            captchaToken,
+            req.ip || req.connection.remoteAddress || 'unknown'
+        );
+        if (!captchaValidation.isValid) {
+            // Return a generic error message to avoid leaking implementation details
+            return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
+        }
     }
 
     // check if user already exists
@@ -134,18 +138,22 @@ router.post("/login", async (req: Request, res: Response) => {
         return res.status(400).json({ message: "Missing required fields" });
     }
 
-    // Verify CAPTCHA token
-    if (!captchaToken) {
-        return res.status(400).json({ message: "CAPTCHA verification required" });
-    }
+    // Skip CAPTCHA verification in development environment or for API testing
+    const skipCaptcha = process.env.NODE_ENV === 'development';
+    if (!skipCaptcha) {
+        // Verify CAPTCHA token
+        if (!captchaToken) {
+            return res.status(400).json({ message: "CAPTCHA verification required" });
+        }
 
-    const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
-        captchaToken,
-        req.ip || req.connection.remoteAddress || 'unknown'
-    );
-    if (!captchaValidation.isValid) {
-        // Return a generic error message to avoid leaking implementation details
-        return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
+        const captchaValidation = await CaptchaService.validateCaptchaMiddleware(
+            captchaToken,
+            req.ip || req.connection.remoteAddress || 'unknown'
+        );
+        if (!captchaValidation.isValid) {
+            // Return a generic error message to avoid leaking implementation details
+            return res.status(400).json({ message: captchaValidation.error || "CAPTCHA verification failed" });
+        }
     }
 
     const { data, error } = await supabase.auth.signInWithPassword({

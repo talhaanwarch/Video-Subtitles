@@ -343,7 +343,7 @@ class TestE2EWorkflow:
             "totalFileSize",
             "totalDuration",
             "totalDurationFormatted",
-            "averageTaskDuration",
+            "averageDuration",
             "averageFileSize",
             "totalArtifacts",
         ]
@@ -402,7 +402,7 @@ class TestE2EWorkflow:
         required_summary_fields = [
             "totalCompletedTasks", "totalVideoFileSize", "totalArtifactFileSize",
             "totalFileSize", "totalDuration", "totalDurationFormatted",
-            "averageTaskDuration", "averageFileSize", "totalArtifacts"
+            "averageDuration", "averageFileSize", "totalArtifacts"
         ]
         for field in required_summary_fields:
             assert field in summary, f"Analytics summary response must contain '{field}' field (missing from API response)"
@@ -414,7 +414,7 @@ class TestE2EWorkflow:
         assert isinstance(summary["totalFileSize"], int) and summary["totalFileSize"] >= 0
         assert isinstance(summary["totalDuration"], int) and summary["totalDuration"] >= 0
         assert isinstance(summary["totalDurationFormatted"], str)
-        assert isinstance(summary["averageTaskDuration"], (int, float)) and summary["averageTaskDuration"] >= 0
+        assert isinstance(summary["averageDuration"], (int, float)) and summary["averageDuration"] >= 0
         assert isinstance(summary["averageFileSize"], (int, float)) and summary["averageFileSize"] >= 0
         assert isinstance(summary["totalArtifacts"], int) and summary["totalArtifacts"] >= 0
 
@@ -506,8 +506,8 @@ class TestE2EWorkflow:
             assert isinstance(summary["totalDuration"], int) and summary["totalDuration"] >= 0
         if "totalDurationFormatted" in summary:
             assert isinstance(summary["totalDurationFormatted"], str)
-        if "averageTaskDuration" in summary:
-            assert isinstance(summary["averageTaskDuration"], (int, float)) and summary["averageTaskDuration"] >= 0
+        if "averageDuration" in summary:
+            assert isinstance(summary["averageDuration"], (int, float)) and summary["averageDuration"] >= 0
         if "averageFileSize" in summary:
             assert isinstance(summary["averageFileSize"], (int, float)) and summary["averageFileSize"] >= 0
         if "totalArtifacts" in summary:

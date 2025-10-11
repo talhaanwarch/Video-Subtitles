@@ -605,7 +605,7 @@ Authorization: Bearer <access_token> (required)
   "totalFileSize": "number (bytes)",
   "totalDuration": "number (seconds)",
   "totalDurationFormatted": "string (e.g., '2h 30m 45s')",
-  "averageTaskDuration": "number (seconds)",
+  "averageDuration": "number (seconds)",
   "averageFileSize": "number (bytes)",
   "totalArtifacts": "number"
 }
@@ -652,7 +652,7 @@ Authorization: Bearer <access_token> (required)
     "totalFileSize": "number (bytes)",
     "totalDuration": "number (seconds)",
     "totalDurationFormatted": "string",
-    "averageTaskDuration": "number (seconds)",
+    "averageDuration": "number (seconds)",
     "averageFileSize": "number (bytes)",
     "totalArtifacts": "number"
   },
@@ -723,7 +723,7 @@ Authorization: Bearer <access_token> (required)
     "totalFileSize": "number (bytes)",
     "totalDuration": "number (seconds)",
     "totalDurationFormatted": "string",
-    "averageTaskDuration": "number (seconds)",
+    "averageDuration": "number (seconds)",
     "averageFileSize": "number (bytes)",
     "totalArtifacts": "number"
   }

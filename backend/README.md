@@ -325,7 +325,7 @@ Auth required.
         "totalFileSize": 534773760,
         "totalDuration": 1200.5,
         "totalDurationFormatted": "20h 0m",
-        "averageTaskDuration": 120.05,
+        "averageDuration": 120.05,
         "averageFileSize": 53477376,
         "totalArtifacts": 50
       }

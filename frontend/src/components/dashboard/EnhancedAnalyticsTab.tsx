@@ -7,12 +7,9 @@ import {
   FileText,
   Crown,
   AlertTriangle,
-  Globe,
   Headphones,
   Activity,
-  PieChart,
-  Calendar,
-  Download
+  PieChart
 } from 'lucide-react';
 import api from '@/lib/api';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
@@ -24,8 +21,9 @@ interface AnalyticsData {
   totalFileSize: number;
   totalDuration: number;
   totalDurationFormatted: string;
-  averageTaskDuration: number;
+  averageDuration: number;
   averageFileSize: number;
+  averageProcessingTime: number;
   totalArtifacts: number;
   processingTrend?: {
     daily: Array<{ date: string; count: number }>;
@@ -91,13 +89,30 @@ const EnhancedAnalyticsTab = () => {
     const hours = Math.floor(seconds / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
     const secs = Math.floor(seconds % 60);
-    
+
     if (hours > 0) {
       return `${hours}h ${minutes}m`;
     } else if (minutes > 0) {
       return `${minutes}m ${secs}s`;
     } else {
       return `${secs}s`;
+    }
+  };
+
+  const formatProcessingTime = (milliseconds: number) => {
+    if (milliseconds === 0) return "0s";
+
+    const totalSeconds = Math.floor(milliseconds / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    } else if (minutes > 0) {
+      return `${minutes}m ${seconds}s`;
+    } else {
+      return `${seconds}s`;
     }
   };
 
@@ -161,16 +176,6 @@ const EnhancedAnalyticsTab = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <h2 className="text-2xl font-bold text-glow-amethyst">Analytics Overview</h2>
-        <div className="flex items-center space-x-4">
-          <button className="px-4 py-2 bg-glassmorphism border border-electric-amethyst/20 rounded-lg hover:bg-electric-amethyst/10 transition-colors flex items-center space-x-2">
-            <Calendar className="h-4 w-4" />
-            <span>Last 30 Days</span>
-          </button>
-          <button className="px-4 py-2 bg-glassmorphism border border-electric-amethyst/20 rounded-lg hover:bg-electric-amethyst/10 transition-colors flex items-center space-x-2">
-            <Download className="h-4 w-4" />
-            <span>Export</span>
-          </button>
-        </div>
       </div>
 
       {/* Key Metrics */}
@@ -314,23 +319,23 @@ const EnhancedAnalyticsTab = () => {
       )}
 
       {/* Performance Metrics */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div className="dashboard-card">
           <div className="flex items-center space-x-3 mb-4">
             <Activity className="h-5 w-5 text-electric-amethyst" />
             <h4 className="font-semibold">Performance</h4>
           </div>
           <div className="space-y-3">
-            <div>
-              <p className="text-xs text-off-white/70">Avg. Duration</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-off-white/70">Avg. Duration</p>
               <p className="text-lg font-bold text-gradient">
-                {formatDuration(data?.averageTaskDuration || 0)}
+                {formatDuration(data?.averageDuration || 0)}
               </p>
             </div>
-            <div>
-              <p className="text-xs text-off-white/70">Avg. File Size</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-off-white/70">Avg. Processing Time</p>
               <p className="text-lg font-bold text-gradient">
-                {formatFileSize(data?.averageFileSize || 0)}
+                {formatProcessingTime(data?.averageProcessingTime || 0)}
               </p>
             </div>
           </div>
@@ -342,34 +347,23 @@ const EnhancedAnalyticsTab = () => {
             <h4 className="font-semibold">Storage Breakdown</h4>
           </div>
           <div className="space-y-3">
-            <div>
-              <p className="text-xs text-off-white/70">Video Files</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-off-white/70">Video Files</p>
               <p className="text-lg font-bold text-gradient">
                 {formatFileSize(data?.totalVideoFileSize || 0)}
               </p>
             </div>
-            <div>
-              <p className="text-xs text-off-white/70">Artifacts</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-off-white/70">Artifacts</p>
               <p className="text-lg font-bold text-gradient">
                 {formatFileSize(data?.totalArtifactFileSize || 0)}
               </p>
             </div>
-          </div>
-        </div>
-
-        <div className="dashboard-card">
-          <div className="flex items-center space-x-3 mb-4">
-            <Globe className="h-5 w-5 text-electric-amethyst" />
-            <h4 className="font-semibold">Global Reach</h4>
-          </div>
-          <div className="space-y-3">
-            <div>
-              <p className="text-xs text-off-white/70">Languages Supported</p>
-              <p className="text-lg font-bold text-gradient">50+</p>
-            </div>
-            <div>
-              <p className="text-xs text-off-white/70">Accuracy Rate</p>
-              <p className="text-lg font-bold text-gradient">99.9%</p>
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-off-white/70">Avg. File Size</p>
+              <p className="text-lg font-bold text-gradient">
+                {formatFileSize(data?.averageFileSize || 0)}
+              </p>
             </div>
           </div>
         </div>

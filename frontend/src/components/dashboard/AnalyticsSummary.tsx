@@ -9,7 +9,7 @@ interface AnalyticsData {
   totalFileSize: number;
   totalDuration: number;
   totalDurationFormatted: string;
-  averageTaskDuration: number;
+  averageDuration: number;
   averageFileSize: number;
   totalArtifacts: number;
 }
