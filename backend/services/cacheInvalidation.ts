@@ -15,7 +15,7 @@ export const invalidateQuota = async (userId: string): Promise<void> => {
   try {
     const key = getQuotaKey(userId);
     await redisClient.del(key);
-    console.log(`Invalidated quota cache for user: ${userId}`);
+    // log commented for production: console.log(`Invalidated quota cache for user: ${userId}`);
   } catch (error) {
     console.error(`Error invalidating quota cache for user ${userId}:`, error);
   }
@@ -29,7 +29,7 @@ export const invalidateVideoStatus = async (videoId: string): Promise<void> => {
   try {
     const key = getVideoStatusKey(videoId);
     await redisClient.del(key);
-    console.log(`Invalidated video status cache for video: ${videoId}`);
+    // log commented for production: console.log(`Invalidated video status cache for video: ${videoId}`);
   } catch (error) {
     console.error(`Error invalidating video status cache for video ${videoId}:`, error);
   }
@@ -43,7 +43,7 @@ export const invalidateVideoList = async (userId: string): Promise<void> => {
   try {
     const key = getVideoListKey(userId);
     await redisClient.del(key);
-    console.log(`Invalidated video list cache for user: ${userId}`);
+    // log commented for production: console.log(`Invalidated video list cache for user: ${userId}`);
   } catch (error) {
     console.error(`Error invalidating video list cache for user ${userId}:`, error);
   }
@@ -58,7 +58,7 @@ export const invalidateVideoArtifacts = async (userId: string): Promise<void> =>
   try {
     // Since paginated, could use KEYS pattern, but to avoid, invalidate list as proxy or assume invalidation on list suffices for now.
     await invalidateVideoList(userId);
-    console.log(`Invalidated video artifacts cache for user: ${userId}`);
+    // log commented for production: console.log(`Invalidated video artifacts cache for user: ${userId}`);
   } catch (error) {
     console.error(`Error invalidating video artifacts cache for user ${userId}:`, error);
   }
@@ -73,7 +73,7 @@ export const invalidateAnalytics = async (userId: string): Promise<void> => {
     const fullKey = getAnalyticsFullKey(userId);
     const summaryKey = getAnalyticsSummaryKey(userId);
     await Promise.all([redisClient.del(fullKey), redisClient.del(summaryKey)]);
-    console.log(`Invalidated analytics caches for user: ${userId}`);
+    // log commented for production: console.log(`Invalidated analytics caches for user: ${userId}`);
   } catch (error) {
     console.error(`Error invalidating analytics cache for user ${userId}:`, error);
   }

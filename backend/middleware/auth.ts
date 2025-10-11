@@ -29,15 +29,15 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
         const cacheTime = performance.now() - cacheCheckStart;
 
         if (cached) {
-            console.log(`auth cache hit execution time: ${Math.round(cacheTime)}ms`);
+            // log commented for production: console.log(`auth cache hit execution time: ${Math.round(cacheTime)}ms`);
             const { dbUser } = JSON.parse(cached);
             (req as AuthRequest).user = dbUser;
             const totalTime = performance.now() - authStart;
-            console.log(`auth total execution time: ${Math.round(totalTime)}ms (cached)`);
+            // log commented for production: console.log(`auth total execution time: ${Math.round(totalTime)}ms (cached)`);
             return next();
         }
 
-        console.log(`auth cache miss execution time: ${Math.round(cacheTime)}ms`);
+        // log commented for production: console.log(`auth cache miss execution time: ${Math.round(cacheTime)}ms`);
 
         // Cache miss: Try local JWT verification first for sub-sec latency without Supabase API hit
         // Rationale: Direct Supabase calls on every request introduce latency/vuln; local sig check + cached JWKS ensures security/speed.
@@ -143,7 +143,7 @@ export async function authMiddleware(req: Request, res: Response, next: NextFunc
             dbUser
         };
         await redisClient.setEx(cacheKey, cacheTTL, JSON.stringify(cacheData));
-        console.log(`Auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+        // log commented for production: console.log(`Auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
 
         const authTime = performance.now() - authStart;
         console.log(`auth execution time: ${Math.round(authTime)}ms`);

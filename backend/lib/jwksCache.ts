@@ -27,24 +27,24 @@ export async function getJWKS(): Promise<any> {
   if (cachedJson) {
     const cached = JSON.parse(cachedJson);
     if (now < cached.expiry) {
-      console.log("JWKS cache hit");
+      // log commented for production: console.log("JWKS cache hit");
       return cached.keys;
     }
   }
 
-  console.log("JWKS cache miss - fetching fresh JWKS");
+  // log commented for production: console.log("JWKS cache miss - fetching fresh JWKS");
   const jwks = await fetchJWKS();
   const expiry = now + (TTL_SECONDS * 1000);
   await redisClient.set(key, JSON.stringify({ keys: jwks, expiry }), { EX: TTL_SECONDS });
 
-  console.log(`JWKS cached with TTL: ${TTL_SECONDS}s`);
+  // log commented for production: console.log(`JWKS cached with TTL: ${TTL_SECONDS}s`);
   return jwks;
 }
 
 // Function to invalidate cache manually (e.g., on demand)
 export async function invalidateJWKS() {
   await redisClient.del("jwks");
-  console.log("JWKS cache invalidated");
+  // log commented for production: console.log("JWKS cache invalidated");
 }
 
 // Function to check if cache is valid

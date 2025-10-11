@@ -58,7 +58,8 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
       const getTime = performance.now() - getStart;
       const label = getCacheLabel(key);
       if (cached) {
-        console.log(`${label} hit execution time: ${Math.round(getTime)}ms`);
+        // console.log(`${label} hit execution time: ${Math.round(getTime)}ms`);
+        // log commented for production:
         res.json(JSON.parse(cached));
         return;
       }
@@ -70,7 +71,8 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
 
       res.json = function (data: any) {
         const handlerTime = performance.now() - handlerStart;
-        console.log(`${label} miss execution time: ${Math.round(handlerTime)}ms`);
+        // console.log(`${label} miss execution time: ${Math.round(handlerTime)}ms`);
+        // log commented for production:
         responseData = data;
         return originalJson(data);
       };
@@ -85,7 +87,7 @@ export const createCacheMiddleware = (options: CacheMiddlewareOptions) => {
           try {
             await redisClient.setEx(key, ttl, JSON.stringify(responseData));
             const setTime = performance.now() - setStart;
-            console.log(`Cached data for key: ${key} with TTL ${ttl}s execution time: ${Math.round(setTime)}ms`);
+            // log commented for production: console.log(`Cached data for key: ${key} with TTL ${ttl}s execution time: ${Math.round(setTime)}ms`);
           } catch (cacheError) {
             console.error(`Redis cache set error for key ${key}:`, cacheError);
           }

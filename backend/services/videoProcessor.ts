@@ -62,7 +62,6 @@ export class VideoProcessor {
         );
 
         console.log(`Processing initiated for video: ${videoId} via ${processingApiUrl}`);
-        console.log(`Response: ${response.data}`);
       } catch (error) {
         console.error(`Processing API error for video ${videoId}:`, error);
         if (axios.isAxiosError(error)) {

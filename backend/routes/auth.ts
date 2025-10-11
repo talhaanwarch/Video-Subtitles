@@ -110,7 +110,7 @@ router.post("/register", async (req: Request, res: Response) => {
             dbUser: newUser
         };
         await redisClient.setEx(cacheKey, 3600, JSON.stringify(cacheData));
-        console.log(`Register auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+        // log commented for production: console.log(`Register auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
 
         return res.status(201).json({ response });
     } else {
@@ -182,7 +182,7 @@ router.post("/login", async (req: Request, res: Response) => {
         dbUser: user
     };
     await redisClient.setEx(cacheKey, 3600, JSON.stringify(cacheData));
-    console.log(`Login auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+    // log commented for production: console.log(`Login auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
 
     return res.status(200).json({ response });
 });
@@ -199,7 +199,7 @@ router.post("/logout",authMiddleware, async (req: Request, res: Response) => {
     const cacheDelStart = performance.now();
     const cacheKey = getAuthKey(token);
     await redisClient.del(cacheKey);
-    console.log(`Logout auth cache delete execution time: ${Math.round(performance.now() - cacheDelStart)}ms`);
+    // log commented for production: console.log(`Logout auth cache delete execution time: ${Math.round(performance.now() - cacheDelStart)}ms`);
 
     const { error } = await supabase.auth.signOut();
 
@@ -308,7 +308,7 @@ router.post("/oauth/callback", async (req: Request, res: Response) => {
             dbUser: user
         };
         await redisClient.setEx(cacheKey, 3600, JSON.stringify(cacheData));
-        console.log(`OAuth callback auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
+        // log commented for production: console.log(`OAuth callback auth cache set execution time: ${Math.round(performance.now() - cacheSetStart)}ms`);
 
         return res.status(200).json({ response });
     } catch (error) {
