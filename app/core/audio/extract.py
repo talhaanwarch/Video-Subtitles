@@ -14,7 +14,7 @@ def _extract_audio_ffmpeg(input_video_path: str, output_audio_path: str,
     _run_cmd(cmd)
     return output_audio_path
 
-async def extract_audio( video_path: Path, work_dir: Path) -> Path:
+async def extract_audio( video_path: Path, work_dir: Path, backend_asr: str) -> Path:
     """Extract audio from video using FLAC format with size validation"""
     audio_path = work_dir / "audio.flac"
     
@@ -24,7 +24,7 @@ async def extract_audio( video_path: Path, work_dir: Path) -> Path:
     # Check if audio file size is greater than 25MB
     file_size_mb = audio_path.stat().st_size / (1024 * 1024)
     print(f"Audio file size: {file_size_mb:.1f}MB")
-    if file_size_mb > 25:
+    if file_size_mb > 25 and backend_asr == 'groq_whisper':
         raise ValueError(f"Audio file size ({file_size_mb:.1f}MB) exceeds 25MB limit. Compression may have failed.")
     
     return audio_path

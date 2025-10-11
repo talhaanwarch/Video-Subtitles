@@ -36,7 +36,7 @@ class VideoProcessor:
         video_id = request.video_id
         config = request.config
         logger.info(f"AIConfig: {config.model_dump_json()}")
-
+        backend_asr = config.asr.backend
         
 
         is_audio_upload, mime_type, extension = audio_source_info(request.video_url, config)
@@ -92,7 +92,7 @@ class VideoProcessor:
                     video_id, "Extracting audio", progress
                 )   
                 start = time.time()
-                audio_path = await extract_audio(video_path, work_dir)
+                audio_path = await extract_audio(video_path, work_dir, backend_asr)
                 end = time.time()
                 logger.info(f"Audio extraction completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0
