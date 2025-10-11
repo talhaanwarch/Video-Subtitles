@@ -39,14 +39,15 @@ const OAuthCallbackPage = () => {
         const urlParams = new URLSearchParams(window.location.search);
         const provider = urlParams.get('provider') || 'google';
         navigate(`/auth/oauth-captcha?provider=${provider}`);
-      } catch (err: { response?: { data?: { message?: string }; status?: number }; message?: string }) {
+      } catch (err: unknown) {
         console.error('OAuth callback error:', err);
+        const error = err as { message?: string; response?: { data?: { message?: string }; status?: number } };
         console.error('Error details:', {
-          message: err.message,
-          response: err.response?.data,
-          status: err.response?.status
+          message: error.message,
+          response: error.response?.data,
+          status: error.response?.status
         });
-        setError(err.response?.data?.message || err.message || 'Authentication failed. Please try again.');
+        setError(error.response?.data?.message || error.message || 'Authentication failed. Please try again.');
         setTimeout(() => navigate('/auth/login'), 3000);
       }
     };

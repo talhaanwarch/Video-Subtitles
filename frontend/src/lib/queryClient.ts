@@ -1,19 +1,14 @@
 import { QueryClient } from '@tanstack/react-query';
 
-interface QueryError {
-  response?: {
-    status: number;
-  };
-}
-
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 0, // Always consider data stale to ensure fresh data on mount
       gcTime: 1000 * 60 * 10, // Keep in cache for 10 minutes (formerly cacheTime)
-      retry: (failureCount, error: QueryError) => {
+      retry: (failureCount, error) => {
         // Don't retry on 4xx errors
-        if (error?.response?.status >= 400 && error?.response?.status < 500) {
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status && status >= 400 && status < 500) {
           return false;
         }
         return failureCount < 3;

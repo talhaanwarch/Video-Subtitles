@@ -54,9 +54,10 @@ const LoginPage = () => {
 
       login(user, accessToken, refreshToken);
       navigate('/dashboard');
-    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
+    } catch (err: unknown) {
       console.error('Login error:', err);
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(message || 'Login failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -77,8 +78,9 @@ const LoginPage = () => {
       if (error) {
         throw error;
       }
-    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
-      setError(err.message || 'Google login failed. Please try again.');
+    } catch (err: unknown) {
+      const message = (err as { message?: string })?.message;
+      setError(message || 'Google login failed. Please try again.');
       setIsLoading(false);
     }
   };

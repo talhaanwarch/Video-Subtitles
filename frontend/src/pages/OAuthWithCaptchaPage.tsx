@@ -86,9 +86,10 @@ const OAuthWithCaptchaPage = () => {
 
       // Redirect to dashboard
       navigate('/dashboard');
-    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
+    } catch (err: unknown) {
       console.error('OAuth callback error:', err);
-      setError(err.response?.data?.message || err.message || 'Authentication failed. Please try again.');
+      const message = (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message || (err as { message?: string })?.message;
+      setError(message || 'Authentication failed. Please try again.');
     } finally {
       setIsLoading(false);
     }

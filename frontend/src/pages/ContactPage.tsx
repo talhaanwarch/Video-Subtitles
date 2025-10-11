@@ -36,9 +36,10 @@ const ContactPage = () => {
       // Send contact form with CAPTCHA verification
       await api.post('/api/contact', { ...formData, captchaToken });
       setSubmitted(true);
-    } catch (error: { response?: { data?: { message?: string } } }) {
+    } catch (error: unknown) {
       console.error('Failed to submit contact form:', error);
-      setError(error.response?.data?.message || 'Failed to send message. Please try again.');
+      const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(message || 'Failed to send message. Please try again.');
     } finally {
       setIsSubmitting(false);
     }

@@ -66,9 +66,10 @@ const RegisterPage = () => {
         // Could show a success message or redirect to login
         navigate('/auth/login?message=check-email');
       }
-    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
+    } catch (err: unknown) {
       console.error('Registration error:', err);
-      setError(err.response?.data?.message || 'Registration failed. Please try again.');
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(message || 'Registration failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -89,8 +90,9 @@ const RegisterPage = () => {
       if (error) {
         throw error;
       }
-    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
-      setError(err.message || 'Google sign up failed. Please try again.');
+    } catch (err: unknown) {
+      const message = (err as { message?: string })?.message;
+      setError(message || 'Google sign up failed. Please try again.');
       setIsLoading(false);
     }
   };

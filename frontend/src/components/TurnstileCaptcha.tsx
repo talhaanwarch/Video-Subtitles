@@ -10,7 +10,7 @@ interface TurnstileCaptchaProps {
 interface TurnstileConfig {
   sitekey: string;
   callback: (token: string) => void;
-  'error-callback'?: () => void;
+  'error-callback'?: (error: string) => void;
   'expired-callback'?: () => void;
   theme?: 'light' | 'dark' | 'auto';
   size?: 'normal' | 'compact';
