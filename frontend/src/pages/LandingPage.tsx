@@ -315,8 +315,8 @@ const PricingSection = () => {
           plan="Free"
           description="Perfect for getting started"
           features={[
-            "Up to 15 min per video, 20 min per audio",
-            "25 videos, 50 audios per month",
+            "Up to 15 min per video/audio",
+            "25 videos, 25 audios per month",
             "upto 90% accuracy",
             "Professional export formats",
             "Basic quality assurance",
@@ -331,7 +331,7 @@ const PricingSection = () => {
           plan="Standard"
           description="For regular creators"
           features={[
-            "Up to 30 min per video, 30 min per audio",
+            "Up to 30 min per video/audio",
             "50 videos, 100 audios per month",
             "Professional export formats",
             "No watermark",
@@ -346,7 +346,7 @@ const PricingSection = () => {
           plan="Premium"
           description="For professional use"
           features={[
-            "Up to 60 min per video, 60 min per audio",
+            "Up to 60 min per video/audio",
             "100 videos, 250 audios per month",
             "Professional export formats",
             "No watermark",
@@ -362,7 +362,7 @@ const PricingSection = () => {
           plan="Enterprise"
           description="For large organizations"
           features={[
-            "Up to 150 min per video, 150 min per audio",
+            "Up to 150 min per video/audio",
             "500 videos, 500 audios per month",
             "Professional export formats",
             "No watermark",

@@ -166,6 +166,6 @@ if __name__ == "__main__":
         "local_main:app",
         host="0.0.0.0",
         port=8001,
-        reload=True if os.getenv('PYTHON_ENV') == 'development' else False
+        reload=True
     )
 
