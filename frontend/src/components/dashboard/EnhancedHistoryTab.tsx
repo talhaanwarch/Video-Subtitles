@@ -366,9 +366,11 @@ const EnhancedHistoryTab = () => {
                   onClick={onToggleExpand}
                   className="bg-cyber-teal/20 text-cyber-teal border-cyber-teal/30 hover:bg-cyber-teal/30 whitespace-nowrap"
                 >
-                  <Download className="h-4 w-4 mr-2" />
-                  Download ({artifacts.length})
-                  <ChevronDown className={`h-4 w-4 ml-2 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+                  <Download className="h-4 w-4 md:mr-2" />
+                  <span className="hidden md:inline">
+                    Download ({artifacts.length})
+                  </span>
+                  <ChevronDown className={`h-4 w-4 md:ml-2 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
                 </Button>
               </>
             )}
