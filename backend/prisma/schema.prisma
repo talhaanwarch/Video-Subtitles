@@ -17,6 +17,7 @@ model User {
   // Relations
   videos     Video[]
   userQuota  UserQuota?
+  feedbacks  Feedback[]
 
   @@map("users")
 }
@@ -47,6 +48,7 @@ model Video {
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   artifacts       Artifact[]
   aiContent       VideoAiContent?
+  feedbacks       Feedback[]
 
   @@map("videos")
 }
@@ -144,4 +146,26 @@ model UserQuota {
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("user_quotas")
+}
+
+model Feedback {
+  id                             String   @id @default(uuid())
+  videoId                        String   @map("video_id")
+  userId                         String   @map("user_id")
+  subtitleRating     Int      @map("subtitle__rating")
+  subtitleComment    String?  @map("subtitle__comment")
+  translationRating  Int      @map("translation__rating")
+  translationComment String?  @map("translation__comment")
+  fontRenderingRating Int     @map("font_rendering__rating")
+  fontRenderingComment String? @map("font_rendering__comment")
+  overallRating      Int      @map("overall__rating")
+  overallComment     String?  @map("overall__comment")
+  createdAt                      DateTime @default(now()) @map("created_at")
+  updatedAt                      DateTime @updatedAt @map("updated_at")
+  
+  // Relations
+  video                          Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user                           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("feedbacks")
 }
