@@ -23,7 +23,7 @@ export async function selectApiUrl(config: ProcessingConfigInternal): Promise<Ap
     try {
       console.log(`🔍 Checking preferred API accessibility for cloud_whisper: ${preferredUrl}/health`);
       await axios.get(`${preferredUrl}/health`, {
-        timeout: 5000*60, // 5 minutes
+        timeout: 30,
         validateStatus: function (status) {
           return status >= 200 && status < 300;
         }

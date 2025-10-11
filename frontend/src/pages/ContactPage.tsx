@@ -88,11 +88,7 @@ const ContactPage = () => {
                   Send Another Message
                 </Button>
 
-                <div className="text-sm text-muted-foreground">
-                  <p>Need immediate assistance?</p>
-                  <a data-email-link className="text-primary hover:underline">
-                  </a>
-                </div>
+              
               </div>
             </div>
           </div>
