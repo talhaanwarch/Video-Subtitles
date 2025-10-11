@@ -16,7 +16,6 @@ const ContactPage = () => {
     message: ''
   });
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,19 +25,18 @@ const ContactPage = () => {
 
     // Validate CAPTCHA
     if (!captchaToken) {
-      setCaptchaError('Please complete the security check');
+      setError('Please complete the security check');
       return;
     }
 
     setIsSubmitting(true);
-    setCaptchaError(null);
     setError(null);
 
     try {
       // Send contact form with CAPTCHA verification
       await api.post('/api/contact', { ...formData, captchaToken });
       setSubmitted(true);
-    } catch (error: any) {
+    } catch (error: { response?: { data?: { message?: string } } }) {
       console.error('Failed to submit contact form:', error);
       setError(error.response?.data?.message || 'Failed to send message. Please try again.');
     } finally {
@@ -159,7 +157,6 @@ const ContactPage = () => {
               <div className="mb-4">
                 <TurnstileCaptcha
                   onTokenChange={setCaptchaToken}
-                  onError={setCaptchaError}
                   resetTrigger={submitted ? 1 : 0}
                 />
               </div>

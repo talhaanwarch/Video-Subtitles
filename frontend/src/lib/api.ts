@@ -18,15 +18,6 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    // Log all API requests
-    console.log('API Request:', {
-      url: config.url,
-      method: config.method,
-      baseURL: config.baseURL,
-      headers: config.headers,
-      fullURL: `${config.baseURL}${config.url}`
-    });
-
     return config;
   },
   (error) => {

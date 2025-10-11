@@ -25,7 +25,6 @@ const RegisterPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { login } = useAuthStore();
 
@@ -40,21 +39,18 @@ const RegisterPage = () => {
   const onSubmit = async (data: RegisterForm) => {
     // Validate CAPTCHA
     if (!captchaToken) {
-      setCaptchaError('Please complete the security check');
+      setError('Please complete the security check');
       return;
     }
 
     setIsLoading(true);
     setError('');
-    setCaptchaError(null);
 
     try {
-      console.log('Sending registration request:', data);
       const response = await api.post('/api/auth/register', {
         ...data,
         captchaToken
       });
-      console.log('Registration response:', response.data);
 
       // Check if response has session (no email confirmation) or just user (email confirmation required)
       if (response.data.response) {
@@ -70,7 +66,7 @@ const RegisterPage = () => {
         // Could show a success message or redirect to login
         navigate('/auth/login?message=check-email');
       }
-    } catch (err: any) {
+    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
       console.error('Registration error:', err);
       setError(err.response?.data?.message || 'Registration failed. Please try again.');
     } finally {
@@ -93,7 +89,7 @@ const RegisterPage = () => {
       if (error) {
         throw error;
       }
-    } catch (err: any) {
+    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
       setError(err.message || 'Google sign up failed. Please try again.');
       setIsLoading(false);
     }
@@ -186,7 +182,6 @@ const RegisterPage = () => {
             <div className="mb-4">
               <TurnstileCaptcha
                 onTokenChange={setCaptchaToken}
-                onError={setCaptchaError}
               />
             </div>
 

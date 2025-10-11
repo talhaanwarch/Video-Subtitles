@@ -7,10 +7,19 @@ interface TurnstileCaptchaProps {
   className?: string;
 }
 
+interface TurnstileConfig {
+  sitekey: string;
+  callback: (token: string) => void;
+  'error-callback'?: () => void;
+  'expired-callback'?: () => void;
+  theme?: 'light' | 'dark' | 'auto';
+  size?: 'normal' | 'compact';
+}
+
 declare global {
   interface Window {
     turnstile: {
-      render: (element: string | HTMLElement, config: any) => string;
+      render: (element: string | HTMLElement, config: TurnstileConfig) => string;
       reset: (widgetId: string) => void;
       getResponse: (widgetId: string) => string;
     };

@@ -195,10 +195,10 @@ const EnhancedUploadTab = () => {
   const isFeatureEnabled = (featurePath: string): boolean => {
     if (!tierFeatures?.features) return false;
     const pathParts = featurePath.split('.');
-    let current: any = tierFeatures.features;
+    let current: unknown = tierFeatures.features;
     for (const part of pathParts) {
-      if (current && typeof current === 'object' && part in current) {
-        current = current[part];
+      if (current && typeof current === 'object' && current !== null && part in current) {
+        current = (current as Record<string, unknown>)[part];
       } else {
         return false;
       }
@@ -262,7 +262,7 @@ const EnhancedUploadTab = () => {
       setIsUploading(false);
       setSelectedFile(null);
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       console.error('Upload error:', error);
       setIsUploading(false);
       setUploadProgress(0);

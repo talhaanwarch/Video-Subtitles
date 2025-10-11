@@ -11,7 +11,6 @@ import api from '@/lib/api';
 const OAuthWithCaptchaPage = () => {
   const [searchParams] = useSearchParams();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
@@ -54,13 +53,12 @@ const OAuthWithCaptchaPage = () => {
 
   const handleCaptchaVerification = async () => {
     if (!captchaToken) {
-      setCaptchaError('Please complete the security check');
+      setError('Please complete the security check');
       return;
     }
 
     setIsLoading(true);
     setError('');
-    setCaptchaError(null);
 
     try {
       // Get the stored OAuth session data
@@ -88,7 +86,7 @@ const OAuthWithCaptchaPage = () => {
 
       // Redirect to dashboard
       navigate('/dashboard');
-    } catch (err: any) {
+    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
       console.error('OAuth callback error:', err);
       setError(err.response?.data?.message || err.message || 'Authentication failed. Please try again.');
     } finally {
@@ -128,7 +126,6 @@ const OAuthWithCaptchaPage = () => {
             <div className="mb-6">
               <TurnstileCaptcha
                 onTokenChange={setCaptchaToken}
-                onError={setCaptchaError}
               />
             </div>
 

@@ -24,7 +24,6 @@ const LoginPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { login } = useAuthStore();
 
@@ -39,26 +38,23 @@ const LoginPage = () => {
   const onSubmit = async (data: LoginForm) => {
     // Validate CAPTCHA
     if (!captchaToken) {
-      setCaptchaError('Please complete the security check');
+      setError('Please complete the security check');
       return;
     }
 
     setIsLoading(true);
     setError('');
-    setCaptchaError(null);
 
     try {
-      console.log('Attempting login with data:', data);
       const response = await api.post('/api/auth/login', {
         ...data,
         captchaToken
       });
-      console.log('Login response:', response);
       const { user, accessToken, refreshToken } = response.data.response;
 
       login(user, accessToken, refreshToken);
       navigate('/dashboard');
-    } catch (err: any) {
+    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
       console.error('Login error:', err);
       setError(err.response?.data?.message || 'Login failed. Please try again.');
     } finally {
@@ -81,7 +77,7 @@ const LoginPage = () => {
       if (error) {
         throw error;
       }
-    } catch (err: any) {
+    } catch (err: { response?: { data?: { message?: string } }; message?: string }) {
       setError(err.message || 'Google login failed. Please try again.');
       setIsLoading(false);
     }
@@ -158,7 +154,6 @@ const LoginPage = () => {
             <div className="mb-4">
               <TurnstileCaptcha
                 onTokenChange={setCaptchaToken}
-                onError={setCaptchaError}
               />
             </div>
 

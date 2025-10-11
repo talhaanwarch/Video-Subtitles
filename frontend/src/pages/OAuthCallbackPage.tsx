@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
-import api from '@/lib/api';
 import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
 
@@ -40,7 +39,7 @@ const OAuthCallbackPage = () => {
         const urlParams = new URLSearchParams(window.location.search);
         const provider = urlParams.get('provider') || 'google';
         navigate(`/auth/oauth-captcha?provider=${provider}`);
-      } catch (err: any) {
+      } catch (err: { response?: { data?: { message?: string }; status?: number }; message?: string }) {
         console.error('OAuth callback error:', err);
         console.error('Error details:', {
           message: err.message,
