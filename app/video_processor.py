@@ -243,10 +243,8 @@ class VideoProcessor:
             
         except Exception as e:
             error_msg = f"Processing failed: {str(e)}"
-            logger.error(f"Error processing video {video_id}: {error_msg}")
-            logger.exception(e)
+            logger.error(f"Error processing video {video_id}: {error_msg}",exc_info=True)
             await self.callback_service.update_error(video_id, error_msg)
-            
         finally:
             # Cleanup
             await cleanup_files(work_dir)  

@@ -11,13 +11,7 @@ from core.utils.logger import logger
 from video_processor import VideoProcessor
 from callback import CallbackService
 from artifacts import ArtifactService
-
-# Import Sentry for error reporting (only initializes in production)
-try:
-    import sentry_sdk
-    SENTRY_AVAILABLE = True
-except ImportError:
-    SENTRY_AVAILABLE = False
+import sentry
 
 # Load environment variables
 load_dotenv()
@@ -50,7 +44,7 @@ async def lifespan(app: FastAPI):
     # Startup
     logger.info("🚀 Python AI Core starting up…")
     logger.info(f"Node API URL: {os.getenv('NODE_API_URL')}")
-
+    sentry.sentry_init()
     # Ensure temp directory exists
     temp_dir = os.getenv('TEMP_DIR', '/tmp/subtitle_processing')
     os.makedirs(temp_dir, exist_ok=True)
@@ -103,17 +97,8 @@ async def process_video(
         try:
             await video_processor.process_video(request)
         except Exception as e:
-            logger.error(f"Background task failed for video {request.video_id}: {e}")
-            logger.exception(e)
+            logger.error(f"Background task failed for video {request.video_id}: {e}",exc_info=True)
             
-            # Report error to Sentry if available and in production
-            if SENTRY_AVAILABLE and os.getenv('PYTHON_ENV') == 'production':
-                try:
-                    sentry_sdk.capture_exception(e)
-                    logger.info(f"Error reported to Sentry for video {request.video_id}")
-                except Exception as sentry_error:
-                    logger.error(f"Failed to report error to Sentry: {sentry_error}")
-
     # Run async pipeline directly in main event loop using background tasks
     background_tasks.add_task(process_with_error_handling)
 
