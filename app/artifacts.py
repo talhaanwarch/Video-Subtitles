@@ -72,7 +72,7 @@ class ArtifactService:
                     logger.error(f"Network error uploading artifact {artifact_type.value} after {max_retries} attempts: {e}")
                     raise
             except Exception as e:
-                logger.error(f"Error uploading artifact {artifact_type.value}: {e}")
+                logger.error(f"Error uploading artifact {artifact_type.value}: {e}",exc_info=True)
                 raise
     
     def _get_content_type(self, artifact_type: ArtifactType) -> str:

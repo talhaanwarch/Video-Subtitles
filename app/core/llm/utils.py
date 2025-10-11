@@ -147,7 +147,6 @@ def generate_transcript_summary(
     
     # Add context if provided by user
     user_context = getattr(config.llm, 'context', None)
-    logger.info(f"User context: {user_context}")
     if user_context and user_context.strip():
         system_base += (
             f"\n\nAdditional context provided by the user: {user_context.strip()}\n"
@@ -218,7 +217,6 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str, su
         
             if response.status_code == 200:
                 result = response.json()
-                logger.info(f"Successfully saved AI content for video {video_id}: {result}")
                 return True
             else:
                 logger.error(f"Failed to save AI content for video {video_id}: {response.status_code} - {response.text}")

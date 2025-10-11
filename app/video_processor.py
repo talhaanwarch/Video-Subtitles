@@ -36,7 +36,7 @@ class VideoProcessor:
         video_id = request.video_id
         config = request.config
         logger.info(f"AIConfig: {config.model_dump_json()}")
-
+        backend_asr = config.asr.backend
         
 
         is_audio_upload, mime_type, extension = audio_source_info(request.video_url, config)
@@ -92,7 +92,7 @@ class VideoProcessor:
                     video_id, "Extracting audio", progress
                 )   
                 start = time.time()
-                audio_path = await extract_audio(video_path, work_dir)
+                audio_path = await extract_audio(video_path, work_dir, backend_asr)
                 end = time.time()
                 logger.info(f"Audio extraction completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0
@@ -243,10 +243,8 @@ class VideoProcessor:
             
         except Exception as e:
             error_msg = f"Processing failed: {str(e)}"
-            logger.error(f"Error processing video {video_id}: {error_msg}")
-            logger.exception(e)
+            logger.error(f"Error processing video {video_id}: {error_msg}",exc_info=True)
             await self.callback_service.update_error(video_id, error_msg)
-            
         finally:
             # Cleanup
             await cleanup_files(work_dir)  

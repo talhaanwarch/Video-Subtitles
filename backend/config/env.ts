@@ -34,6 +34,9 @@ const envSchema  = z.object({
 
     // Email Configuration
     SUPPORT_EMAIL: z.string().email().optional().default("support@autovidify.com"),
+    
+    // Sentry Configuration
+    SENTRY_DSN: z.string().optional(),
 });
 
 export const env = envSchema.parse(process.env);

@@ -1,3 +1,6 @@
+// Import Sentry initialization FIRST (before any other imports)
+import './utils/sentry.js';
+
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -15,6 +18,8 @@ import feedbackRoutes from './routes/feedback.js';
 import { QuotaService } from './services/quotaService.js';
 import { initializeQuotaScheduler } from './schedulers/quotaScheduler.js';
 import { connectRedis, disconnectRedis } from './lib/redis.js';
+
+// Sentry is already imported and initialized above
 
 const app = express();
 
@@ -56,6 +61,11 @@ app.use('/api/analytics', analyticsRoutes);
 app.use('/api/quota', quotaRoutes);
 app.use('/api/contact', contactRoutes);
 app.use('/api/feedback', feedbackRoutes);
+
+
+
+// Sentry Express error handler is now automatically set up via expressIntegration in utils/sentry.ts
+
 // 404 handler
 app.use((req: Request, res: Response) => {
     res.status(404).json({
@@ -66,12 +76,21 @@ app.use((req: Request, res: Response) => {
     });
 });
 
-// Error handler
+// Error handler (with optional Sentry integration in production)
 app.use((err: any, req: Request, res: Response, next: any) => {
     console.error('Server error:', err);
+    
+    // The error id is attached to `res.sentry` to be returned (only in production with Sentry)
+    // Use type guard to safely access the sentry property
+    let errorId: string | undefined;
+    if (env.NODE_ENV === 'production' && res && typeof res === 'object' && 'sentry' in res) {
+        errorId = (res as { sentry?: string }).sentry;
+    }
+    
     res.status(500).json({
         error: "Internal Server Error",
-        message: env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
+        message: env.NODE_ENV === 'development' ? err.message : 'Something went wrong',
+        ...(errorId && { errorId })
     });
 });
 
