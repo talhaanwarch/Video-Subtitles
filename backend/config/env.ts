@@ -30,7 +30,9 @@ const envSchema  = z.object({
     // Internal API Configuration
     INTERNAL_API_KEY: z.string().min(1, "Internal API Key required"),
     // Processing Mode Configuration
-    
+
+    // Email Configuration
+    SUPPORT_EMAIL: z.string().email().optional().default("support@autovidify.com"),
 });
 
 export const env = envSchema.parse(process.env);
