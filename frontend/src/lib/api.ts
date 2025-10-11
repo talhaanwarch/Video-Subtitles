@@ -1,8 +1,5 @@
 import axios from 'axios';
 
-// Debug logs to check environment variables
-console.log('VITE_API_URL from env:', import.meta.env.VITE_API_URL);
-console.log('Full import.meta.env:', import.meta.env);
 
 // Create axios instance with base configuration
 const api = axios.create({
@@ -12,8 +9,6 @@ const api = axios.create({
   },
 });
 
-// Additional debug log to check final base URL
-console.log('API base URL set to:', api.defaults.baseURL);
 
 // Request interceptor to add auth token and log requests
 api.interceptors.request.use(

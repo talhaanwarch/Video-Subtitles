@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/auth';
 import api from '@/lib/api';
 import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
+import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { supabase } from '@/lib/supabase';
 
 const loginSchema = z.object({
@@ -22,6 +23,8 @@ const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { login } = useAuthStore();
 
@@ -34,24 +37,34 @@ const LoginPage = () => {
   });
 
   const onSubmit = async (data: LoginForm) => {
-      setIsLoading(true);
-      setError('');
-  
-      try {
-        console.log('Attempting login with data:', data);
-        const response = await api.post('/api/auth/login', data);
-        console.log('Login response:', response);
-        const { user, accessToken, refreshToken } = response.data.response;
-  
-        login(user, accessToken, refreshToken);
-        navigate('/dashboard');
-      } catch (err: any) {
-        console.error('Login error:', err);
-        setError(err.response?.data?.message || 'Login failed. Please try again.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    // Validate CAPTCHA
+    if (!captchaToken) {
+      setCaptchaError('Please complete the security check');
+      return;
+    }
+
+    setIsLoading(true);
+    setError('');
+    setCaptchaError(null);
+
+    try {
+      console.log('Attempting login with data:', data);
+      const response = await api.post('/api/auth/login', {
+        ...data,
+        captchaToken
+      });
+      console.log('Login response:', response);
+      const { user, accessToken, refreshToken } = response.data.response;
+
+      login(user, accessToken, refreshToken);
+      navigate('/dashboard');
+    } catch (err: any) {
+      console.error('Login error:', err);
+      setError(err.response?.data?.message || 'Login failed. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleGoogleLogin = async () => {
     setIsLoading(true);
@@ -141,10 +154,18 @@ const LoginPage = () => {
               )}
             </div>
 
+            {/* CAPTCHA */}
+            <div className="mb-4">
+              <TurnstileCaptcha
+                onTokenChange={setCaptchaToken}
+                onError={setCaptchaError}
+              />
+            </div>
+
             <Button
               type="submit"
               className="w-full bg-electric-amethyst hover:bg-electric-amethyst/90 text-white border-0 rounded-full hover-lift hover-glow"
-              disabled={isLoading}
+              disabled={isLoading || !captchaToken}
             >
               {isLoading ? 'Signing in...' : 'Sign In'}
             </Button>

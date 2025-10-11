@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/auth';
 import api from '@/lib/api';
 import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
+import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { supabase } from '@/lib/supabase';
 
 const registerSchema = z.object({
@@ -23,6 +24,8 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaError, setCaptchaError] = useState<string | null>(null);
   const navigate = useNavigate();
   const { login } = useAuthStore();
 
@@ -35,12 +38,22 @@ const RegisterPage = () => {
   });
 
   const onSubmit = async (data: RegisterForm) => {
+    // Validate CAPTCHA
+    if (!captchaToken) {
+      setCaptchaError('Please complete the security check');
+      return;
+    }
+
     setIsLoading(true);
     setError('');
+    setCaptchaError(null);
 
     try {
       console.log('Sending registration request:', data);
-      const response = await api.post('/api/auth/register', data);
+      const response = await api.post('/api/auth/register', {
+        ...data,
+        captchaToken
+      });
       console.log('Registration response:', response.data);
 
       // Check if response has session (no email confirmation) or just user (email confirmation required)
@@ -169,10 +182,18 @@ const RegisterPage = () => {
               )}
             </div>
 
+            {/* CAPTCHA */}
+            <div className="mb-4">
+              <TurnstileCaptcha
+                onTokenChange={setCaptchaToken}
+                onError={setCaptchaError}
+              />
+            </div>
+
             <Button
               type="submit"
               className="w-full bg-electric-amethyst hover:bg-electric-amethyst/90 text-white border-0 rounded-full hover-lift hover-glow"
-              disabled={isLoading}
+              disabled={isLoading || !captchaToken}
             >
               {isLoading ? 'Creating account...' : 'Create Account'}
             </Button>
