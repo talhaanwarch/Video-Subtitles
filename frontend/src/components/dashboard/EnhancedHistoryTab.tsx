@@ -19,6 +19,8 @@ import {
 import api from '@/lib/api';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import { Button } from '@/components/ui/button';
+import FeedbackModal from '@/components/feedback/FeedbackModal';
+import FeedbackButton from '@/components/feedback/FeedbackButton';
 
 interface Video {
   id: string;
@@ -49,6 +51,8 @@ const EnhancedHistoryTab = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [expandedVideos, setExpandedVideos] = useState<Set<string>>(new Set());
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [selectedVideo, setSelectedVideo] = useState<{ id: string; title: string } | null>(null);
   const { ref, isVisible } = useScrollAnimation({ threshold: 0.1 });
 
 
@@ -228,6 +232,18 @@ const EnhancedHistoryTab = () => {
     setExpandedVideos(newExpanded);
   };
 
+  const openFeedbackModal = (videoId: string, videoTitle: string) => {
+    console.log('openFeedbackModal called with:', { videoId, videoTitle });
+    setSelectedVideo({ id: videoId, title: videoTitle });
+    setFeedbackModalOpen(true);
+    console.log('Modal state set to open:', { selectedVideo: { id: videoId, title: videoTitle }, feedbackModalOpen: true });
+  };
+
+  const closeFeedbackModal = () => {
+    setFeedbackModalOpen(false);
+    setSelectedVideo(null);
+  };
+
   // VideoListItem component for list-style display
   const VideoListItem: React.FC<{
     video: Video;
@@ -236,6 +252,7 @@ const EnhancedHistoryTab = () => {
     onToggleExpand: () => void;
     onDownload: (artifactId: string) => void;
     onPoll: (id: string) => void;
+    onFeedback: (id: string, title: string) => void;
     getStatusIcon: (status: string) => React.ReactNode;
     getStatusBadge: (status: string) => string;
     formatDate: (date: string) => string;
@@ -250,6 +267,7 @@ const EnhancedHistoryTab = () => {
     onToggleExpand,
     onDownload,
     onPoll,
+    onFeedback,
     getStatusIcon,
     getStatusBadge,
     formatDate,
@@ -338,16 +356,21 @@ const EnhancedHistoryTab = () => {
           {/* Actions */}
           <div className="flex items-center space-x-2 ml-4 flex-shrink-0">
             {video.status === 'COMPLETED' && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onToggleExpand}
-                className="bg-cyber-teal/20 text-cyber-teal border-cyber-teal/30 hover:bg-cyber-teal/30 whitespace-nowrap"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Download ({artifacts.length})
-                <ChevronDown className={`h-4 w-4 ml-2 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
-              </Button>
+              <>
+                <FeedbackButton
+                  onClick={() => onFeedback(video.id, video.title)}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={onToggleExpand}
+                  className="bg-cyber-teal/20 text-cyber-teal border-cyber-teal/30 hover:bg-cyber-teal/30 whitespace-nowrap"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Download ({artifacts.length})
+                  <ChevronDown className={`h-4 w-4 ml-2 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+                </Button>
+              </>
             )}
             
             {video.status === 'PROCESSING' && (
@@ -574,6 +597,7 @@ const EnhancedHistoryTab = () => {
                 onToggleExpand={() => toggleVideoExpansion(video.id)}
                 onDownload={handleDownload}
                 onPoll={(id: string) => setPollingVideo(id)}
+                onFeedback={openFeedbackModal}
                 getStatusIcon={getStatusIcon}
                 getStatusBadge={getStatusBadge}
                 formatDate={formatDate}
@@ -585,6 +609,16 @@ const EnhancedHistoryTab = () => {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Feedback Modal */}
+      {selectedVideo && (
+        <FeedbackModal
+          isOpen={feedbackModalOpen}
+          onClose={closeFeedbackModal}
+          videoId={selectedVideo.id}
+          videoTitle={selectedVideo.title}
+        />
       )}
     </div>
   );
