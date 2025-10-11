@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { CaptchaService } from "../services/captchaService.js";
+import { EmailService } from "../services/emailService.js";
 
 const router = Router();
 
@@ -39,16 +40,25 @@ router.post("/", async (req: Request, res: Response) => {
   }
 
   try {
-    // TODO: Implement actual contact form processing
-    // This could include:
-    // - Sending an email to support
-    // - Storing the message in a database
-    // - Creating a ticket in a support system
-    // - Sending a notification to Slack/Discord
-    
-    // For now, we'll just log the message and return success
+    // Send notification email to support team
+    await EmailService.sendContactEmail({
+      name,
+      email,
+      subject,
+      message
+    });
+
+    // Send confirmation email to user
+    await EmailService.sendUserConfirmationEmail({
+      name,
+      email,
+      subject,
+      message
+    });
+
+    // Log successful submission
     if (process.env.NODE_ENV !== 'production') {
-      console.log('Contact form submission:', {
+      console.log('Contact form submission processed successfully:', {
         name,
         email,
         subject,
@@ -57,12 +67,8 @@ router.post("/", async (req: Request, res: Response) => {
       });
     }
 
-    // In a real implementation, you would do something like:
-    // await emailService.sendContactNotification({ name, email, subject, message });
-    // await contactRepository.save({ name, email, subject, message });
-
-    return res.status(200).json({ 
-      message: "Message sent successfully. We'll get back to you within 24 hours." 
+    return res.status(200).json({
+      message: "Message sent successfully. Check your email for confirmation. We'll get back to you within 24 hours."
     });
   } catch (error) {
     console.error('Error processing contact form:', error);

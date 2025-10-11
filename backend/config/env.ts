@@ -18,7 +18,8 @@ const envSchema  = z.object({
     // AWS S3 Configuration (now required)
     AWS_ACCESS_KEY_ID: z.string().min(1, "AWS Access Key ID required"),
     AWS_SECRET_ACCESS_KEY: z.string().min(1, "AWS Secret Access Key required"),
-    AWS_REGION: z.string().min(1, "AWS Region required"),
+    S3_AWS_REGION: z.string().min(1, "AWS Region required",).default("us-east-1"),
+    SES_AWS_REGION: z.string().min(1, "AWS Region required",).default("eu-north-1"),
     AWS_S3_BUCKET_NAME: z.string().min(1, "AWS S3 Bucket Name required"),
 
     // Redis Configuration
@@ -30,7 +31,9 @@ const envSchema  = z.object({
     // Internal API Configuration
     INTERNAL_API_KEY: z.string().min(1, "Internal API Key required"),
     // Processing Mode Configuration
-    
+
+    // Email Configuration
+    SUPPORT_EMAIL: z.string().email().optional().default("support@autovidify.com"),
 });
 
 export const env = envSchema.parse(process.env);

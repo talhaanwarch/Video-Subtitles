@@ -54,25 +54,47 @@ const ContactPage = () => {
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-background py-20">
-        <div className="container mx-auto px-4">
+      <div className="min-h-screen bg-background">
+        <Header showAuth={false} />
+
+        <div className="container mx-auto px-4 py-20">
           <div className="max-w-2xl mx-auto text-center">
-            <div className="mb-8">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <svg className="h-8 w-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
+            {/* Success Message */}
+            <div className="bg-card border rounded-lg p-12">
+              <div className="mb-8">
+                <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <h1 className="text-4xl font-bold mb-4 text-green-600">Message Sent!</h1>
+                <p className="text-lg text-muted-foreground mb-8">
+                  Thank you for reaching out. We'll get back to you within 24 hours.
+                </p>
               </div>
-              <h1 className="text-3xl font-bold mb-4">Message Sent!</h1>
-              <p className="text-muted-foreground">
-                Thank you for reaching out. We'll get back to you within 24 hours.
-              </p>
+
+              <div className="space-y-4">
+                <Button
+                  onClick={() => setSubmitted(false)}
+                  variant="outline"
+                  size="lg"
+                  className="px-8"
+                >
+                  Send Another Message
+                </Button>
+
+                <div className="text-sm text-muted-foreground">
+                  <p>Need immediate assistance?</p>
+                  <a href="mailto:support@autovidify.com" className="text-primary hover:underline">
+                    support@autovidify.com
+                  </a>
+                </div>
+              </div>
             </div>
-            <Button onClick={() => setSubmitted(false)} variant="outline">
-              Send Another Message
-            </Button>
           </div>
         </div>
+
+        <Footer />
       </div>
     );
   }
