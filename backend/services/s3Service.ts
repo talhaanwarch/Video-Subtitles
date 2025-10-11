@@ -7,13 +7,13 @@ export class S3Service {
   private bucketName: string;
 
   constructor() {
-    if (!env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY || !env.AWS_REGION || !env.AWS_S3_BUCKET_NAME) {
+    if (!env.AWS_ACCESS_KEY_ID || !env.AWS_SECRET_ACCESS_KEY || !env.S3_AWS_REGION || !env.AWS_S3_BUCKET_NAME) {
       throw new Error('AWS S3 configuration is required: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION, AWS_S3_BUCKET_NAME');
     }
 
     this.bucketName = env.AWS_S3_BUCKET_NAME;
     this.client = new S3Client({
-      region: env.AWS_REGION,
+      region: env.S3_AWS_REGION,
       credentials: {
         accessKeyId: env.AWS_ACCESS_KEY_ID,
         secretAccessKey: env.AWS_SECRET_ACCESS_KEY,
