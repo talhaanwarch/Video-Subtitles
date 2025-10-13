@@ -53,43 +53,35 @@ LANGUAGE_FONT_MAPPING: Dict[str, List[str]] = {
     # Non-Latin Script Languages
     
     # Arabic Script
-    "arabic": ["Arial Unicode MS", "Tahoma", "Traditional Arabic", "Noto Sans Arabic"],
-    "persian": ["Arial Unicode MS", "Tahoma", "Iranian Sans", "Noto Sans Arabic"],
-    "urdu": ["Arial Unicode MS", "Tahoma", "Jameel Noori Nastaleeq", "Noto Sans Urdu"],
+    "arabic": ["Noto Sans Arabic", "Noto Naskh Arabic", "Arial Unicode MS", "Tahoma", "Traditional Arabic"],
+    "persian": ["Noto Sans Arabic", "Noto Naskh Arabic", "Arial Unicode MS", "Tahoma", "Iranian Sans"],
+    "urdu": ["Noto Sans Arabic", "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Arial Unicode MS", "Tahoma"],
 
     # East Asian Languages
-    "chinese_simplified": ["SimSun", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC"],
-    "chinese_traditional": ["MingLiU", "Microsoft JhengHei", "PingFang TC", "Noto Sans CJK TC"],
-    "japanese": ["MS Gothic", "Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP"],
-    "korean": ["Malgun Gothic", "Dotum", "Apple Gothic", "Noto Sans CJK KR"],
+    "chinese_simplified": ["Noto Sans CJK SC", "Noto Serif CJK SC", "SimSun", "Microsoft YaHei", "PingFang SC"],
+    "chinese_traditional": ["Noto Sans CJK TC", "Noto Serif CJK TC", "MingLiU", "Microsoft JhengHei", "PingFang TC"],
+    "japanese": ["Noto Sans CJK JP", "Noto Serif CJK JP", "MS Gothic", "Hiragino Sans", "Yu Gothic"],
+    "korean": ["Noto Sans CJK KR", "Noto Serif CJK KR", "Malgun Gothic", "Dotum", "Apple Gothic"],
 
     # Indic Languages
-    "hindi": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
-    "kannada": ["Tunga", "Noto Sans Kannada", "Arial Unicode MS"],
-    "marathi": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
-    "nepali": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
-    "tamil": ["Latha", "Noto Sans Tamil", "Arial Unicode MS"],
+    "hindi": ["Noto Sans Devanagari", "Noto Serif Devanagari", "Mangal", "Arial Unicode MS"],
+    "kannada": ["Noto Sans Kannada", "Noto Serif Kannada", "Tunga", "Arial Unicode MS"],
+    "marathi": ["Noto Sans Devanagari", "Noto Serif Devanagari", "Mangal", "Arial Unicode MS"],
+    "nepali": ["Noto Sans Devanagari", "Noto Serif Devanagari", "Mangal", "Arial Unicode MS"],
+    "tamil": ["Noto Sans Tamil", "Noto Serif Tamil", "Latha", "Arial Unicode MS"],
 
     # Other Script Systems
-    "armenian": ["Arial Armenian", "Noto Sans Armenian", "Arial Unicode MS"],
-    "azerbaijani": ["Arial", "Times New Roman", "Arial Unicode MS"],  # Latin/Cyrillic mixed
-    "greek": ["Arial", "Times New Roman", "Calibri", "Noto Sans Greek"],
-    "hebrew": ["Arial", "Tahoma", "David", "Noto Sans Hebrew"],
-    "kazakh": ["Arial", "Times New Roman", "Calibri"],  # Latin/Cyrillic mixed
-    "maori": ["Arial", "Helvetica", "Times New Roman"],
-    "thai": ["Tahoma", "Arial Unicode MS", "Noto Sans Thai"],
-    "turkish": ["Arial", "Helvetica", "Times New Roman"],
-    "vietnamese": ["Arial", "Times New Roman", "Tahoma"],
-    # Additional languages from unified config
-    "azerbaijani": ["Arial", "Times New Roman", "Arial Unicode MS"],
-    "bosnian": ["Arial", "Helvetica", "Times New Roman"],
-    "georgian": ["Arial", "Times New Roman", "Arial Unicode MS"],
-    "kannada": ["Tunga", "Noto Sans Kannada", "Arial Unicode MS"],
-    "marathi": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
-    "nepali": ["Mangal", "Noto Sans Devanagari", "Arial Unicode MS"],
-    "tamil": ["Latha", "Noto Sans Tamil", "Arial Unicode MS"],
-    "tagalog": ["Arial", "Helvetica", "Times New Roman"],
-    "maori": ["Arial", "Helvetica", "Times New Roman"],
+    "armenian": ["Noto Sans Armenian", "Noto Serif Armenian", "Arial Armenian", "Arial Unicode MS"],
+    "azerbaijani": ["Noto Sans", "Arial", "Times New Roman", "Arial Unicode MS"],  # Latin/Cyrillic mixed
+    "greek": ["Noto Sans Greek", "Noto Serif Greek", "Arial", "Times New Roman", "Calibri"],
+    "hebrew": ["Noto Sans Hebrew", "Noto Serif Hebrew", "Arial", "Tahoma", "David"],
+    "kazakh": ["Noto Sans", "Arial", "Times New Roman", "Calibri"],  # Latin/Cyrillic mixed
+    "maori": ["Noto Sans", "Arial", "Helvetica", "Times New Roman"],
+    "thai": ["Noto Sans Thai", "Noto Serif Thai", "Tahoma", "Arial Unicode MS"],
+    "turkish": ["Noto Sans", "Arial", "Helvetica", "Times New Roman"],
+    "vietnamese": ["Noto Sans", "Arial", "Times New Roman", "Tahoma"],
+    # Additional languages from unified config  
+    "georgian": ["Noto Sans Georgian", "Noto Serif Georgian", "Arial", "Times New Roman", "Arial Unicode MS"],
 }
 
 # Import unified language configuration
@@ -106,6 +98,8 @@ for lang in SUPPORTED_LANGUAGES:
 
 # Universal fallback fonts that work across most systems
 UNIVERSAL_FALLBACK_FONTS = [
+    "Noto Sans",
+    "Noto Serif", 
     "Arial",
     "Helvetica", 
     "Times New Roman",

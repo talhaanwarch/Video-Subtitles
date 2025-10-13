@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     fontconfig \
     build-essential \
+    wget \
+    unzip \
     && mkdir -p /usr/share/fonts/truetype/custom \
     && rm -rf /var/lib/apt/lists/*
 
@@ -26,9 +28,10 @@ RUN pip install -r requirements_gpu.txt
 RUN pip uninstall -y onnxruntime onnxruntime-gpu
 RUN pip install onnxruntime-gpu
 
-# Copy fonts directory and then install the specific font
-COPY fonts/ /tmp/fonts/
-RUN cp "/tmp/fonts/Jameel Noori Nastaleeq Regular.ttf" /usr/share/fonts/truetype/custom/ && rm -rf /tmp/fonts
+# Copy fonts directory and font download script
+COPY fonts/ /app/fonts/
+COPY scripts/download_fonts.sh /tmp/download_fonts.sh
+RUN chmod +x /tmp/download_fonts.sh && /tmp/download_fonts.sh
 
 # Copy application code
 COPY . .
@@ -38,6 +41,8 @@ RUN fc-cache -fv
 
 # Verify font installation
 RUN fc-list | grep -i "jameel.*noori.*nastaleeq" || echo "Font verification: Jameel Noori Nastaleeq font should be available"
+RUN fc-list | grep -i "mangal" || echo "Font verification: Mangal font should be available"
+RUN fc-list | grep -i "noto" | head -5 || echo "Noto fonts verification: Noto fonts should be available"
 
 # Create temp directory
 RUN mkdir -p /tmp/subtitle_processing

@@ -1,5 +1,5 @@
 # Create docker image
-docker build -f Dockerfile.gpu -t pyautovidify .
+docker build -f Dockerfile -t pyautovidifycpu .
 
 
 docker run -d --name pyautovidify-container \
