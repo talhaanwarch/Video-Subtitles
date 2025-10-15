@@ -80,7 +80,7 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
                 logger.warning(f"Failed to determine input video duration: {e}")
 
        
-            audio_path = await extract_audio(Path(video_path), work_dir)
+            audio_path = await extract_audio(Path(video_path), work_dir,config.asr.backend)
 
             # 1.1) Log extracted audio duration
             try:

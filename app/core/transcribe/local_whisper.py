@@ -34,6 +34,29 @@ def process_word_items(words) -> List[Dict[str, Any]]:
     return processed_words
 
 
+def process_segment_items(segments) -> List[Dict[str, Any]]:
+    """Process segment-level data from faster_whisper"""
+    processed_segments: List[Dict[str, Any]] = []
+    
+    for segment in segments:
+        # Skip segments with high no_speech_prob (similar to groq_whisper)
+        if hasattr(segment, 'no_speech_prob') and segment.no_speech_prob > 0.9:
+            logger.info(f"no_speech_prob is {segment.no_speech_prob} for segment {segment}")
+            continue
+            
+        start = float(segment.start) if hasattr(segment, 'start') and segment.start is not None else 0.0
+        end = float(segment.end) if hasattr(segment, 'end') and segment.end is not None else start
+        text = str(segment.text).strip() if hasattr(segment, 'text') else ""
+        
+        # Skip empty segments
+        if not text:
+            continue
+            
+        processed_segments.append({"start": start, "end": end, "text": text})
+        
+    return processed_segments
+
+
 def words_to_sentences(
     words: List[Dict[str, Any]],
     pause_threshold: float = 0.8,
@@ -123,8 +146,20 @@ def words_to_sentences(
     return sentences
 
 
-async def transcribe_with_local_whisper( audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
-    """Your existing transcription function - now runs in thread pool to avoid blocking event loop"""
+async def transcribe_with_local_whisper(audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
+    """
+    Transcribe audio using local Whisper model with configurable timestamp granularities.
+    
+    Args:
+        audio_path: Path to the audio file to transcribe
+        config: Processing configuration containing model and language settings
+    
+    Returns:
+        Dict containing language and segments with timestamps and text
+        
+    Note: Runs in thread pool to avoid blocking the event loop
+    """
+    timestamp_granularities: str = "segment"
     def _transcribe_sync():
         """Synchronous transcription logic to run in thread pool"""
         model_name = config.asr.whisper_model or "large-v3"
@@ -154,35 +189,48 @@ async def transcribe_with_local_whisper( audio_path: str, config: ProcessingConf
         suppress_tokens=[-1],              # Suppress only special tokens
     )
 
-        # Extract word-level data from segments and convert to sentences
-        all_words: List[Dict[str, Any]] = []
-        segment_count = 0
-        total_duration = 0.0
-
-        for seg in segments_iter:
-            segment_count += 1
-            seg_duration = (seg.end or 0) - (seg.start or 0)
-            total_duration += seg_duration
+        # Process segments based on timestamp_granularities
+        segments: List[Dict[str, Any]] = []
+        
+        if timestamp_granularities == "segment":
+            # Use segment-level processing (similar to groq_whisper)
+            segments_list = list(segments_iter)  # Convert iterator to list
+            segments = process_segment_items(segments_list)
+            logger.info(f"Processed {len(segments)} segments using segment-level granularity")
             
-            # Check if segment has word-level data
-            if hasattr(seg, 'words') and seg.words:
-                # Process words from this segment
-                segment_words = process_word_items(seg.words)
-                all_words.extend(segment_words)
-                logger.debug(f"Segment {segment_count}: {len(segment_words)} words, duration: {seg_duration:.2f}s")
-            else:
-                # Fallback: if no word data, use the segment text directly
-                logger.warning(f"No word-level data found in segment {segment_count}, using segment text directly")
-                all_words.append({
-                    "start": float(seg.start or 0.0),
-                    "end": float(seg.end or (seg.start or 0.0)),
-                    "text": (seg.text or "").strip(),
-                })
+        elif timestamp_granularities == "word":
+            # Use word-level processing and convert to sentences (existing approach)
+            all_words: List[Dict[str, Any]] = []
+            segment_count = 0
+            total_duration = 0.0
 
-        logger.info(f"Processed {segment_count} segments with total duration {total_duration:.2f}s")
+            for seg in segments_iter:
+                segment_count += 1
+                seg_duration = (seg.end or 0) - (seg.start or 0)
+                total_duration += seg_duration
+                
+                # Check if segment has word-level data
+                if hasattr(seg, 'words') and seg.words:
+                    # Process words from this segment
+                    segment_words = process_word_items(seg.words)
+                    all_words.extend(segment_words)
+                    logger.debug(f"Segment {segment_count}: {len(segment_words)} words, duration: {seg_duration:.2f}s")
+                else:
+                    # Fallback: if no word data, use the segment text directly
+                    logger.warning(f"No word-level data found in segment {segment_count}, using segment text directly")
+                    all_words.append({
+                        "start": float(seg.start or 0.0),
+                        "end": float(seg.end or (seg.start or 0.0)),
+                        "text": (seg.text or "").strip(),
+                    })
 
-        # Convert words to sentences
-        segments = words_to_sentences(all_words)
+            logger.info(f"Processed {segment_count} segments with total duration {total_duration:.2f}s")
+
+            # Convert words to sentences
+            segments = words_to_sentences(all_words)
+            
+        else:
+            raise ValueError(f"Unsupported timestamp granularity: {timestamp_granularities}")
 
         language = getattr(info, "language", None)
         return {"language": language, "segments": segments}
