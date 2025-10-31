@@ -1,10 +1,10 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, CheckCircle2, X } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import api from '@/lib/api';
 import ParticleBackground from '@/components/ParticleBackground';
@@ -24,6 +24,8 @@ const LoginPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [showVerifiedBanner, setShowVerifiedBanner] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { login } = useAuthStore();
 
@@ -31,9 +33,38 @@ const LoginPage = () => {
     register,
     handleSubmit,
     formState: { errors },
+    setValue,
   } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
   });
+
+  useEffect(() => {
+    // Check if user is coming from email verification
+    const verified = searchParams.get('verified');
+    const email = searchParams.get('email');
+
+    if (verified === 'true') {
+      setShowVerifiedBanner(true);
+      
+      // Pre-fill email if provided
+      if (email) {
+        setValue('email', email);
+      }
+
+      // Auto-dismiss banner after 8 seconds
+      const timer = setTimeout(() => {
+        setShowVerifiedBanner(false);
+      }, 8000);
+
+      // Clean URL parameters
+      const newSearchParams = new URLSearchParams(searchParams);
+      newSearchParams.delete('verified');
+      newSearchParams.delete('email');
+      setSearchParams(newSearchParams, { replace: true });
+
+      return () => clearTimeout(timer);
+    }
+  }, [searchParams, setSearchParams, setValue]);
 
   const onSubmit = async (data: LoginForm) => {
     // Validate CAPTCHA
@@ -99,6 +130,23 @@ const LoginPage = () => {
           {/* Login Form */}
           <div className="bg-glassmorphism rounded-2xl p-8 border border-cyber-teal/20 backdrop-blur-md">
             <h1 className="text-2xl font-bold text-center mb-6 text-glow-amethyst">Welcome Back</h1>
+
+          {/* Email Verified Success Banner */}
+          {showVerifiedBanner && (
+            <div className="bg-green-500/10 border border-green-500/30 text-green-400 px-4 py-3 rounded-md mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 flex-shrink-0" />
+                <span>Your email has been verified! Please sign in.</span>
+              </div>
+              <button
+                onClick={() => setShowVerifiedBanner(false)}
+                className="ml-4 hover:bg-green-500/20 rounded-full p-1 transition-colors"
+                aria-label="Dismiss"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          )}
 
           {error && (
             <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-md mb-6">

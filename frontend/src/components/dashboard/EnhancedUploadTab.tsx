@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -148,6 +148,7 @@ const EnhancedUploadTab = () => {
     llmModels: []
   });
   const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
 
   // Fetch user quota
@@ -432,22 +433,38 @@ const EnhancedUploadTab = () => {
               id="media"
               type="file"
               accept="video/*,audio/*"
-              {...register('media')}
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                setSelectedFile(file || null);
-                setFileDuration(null);
-                setDurationError(null);
-                if (file) {
-                  checkFileDuration(file);
-                }
-                register('media').onChange(e);
-              }}
+              {...(() => {
+                const registration = register('media', {
+                  onChange: (e) => {
+                    const file = e.target.files?.[0];
+                    setSelectedFile(file || null);
+                    setFileDuration(null);
+                    setDurationError(null);
+                    if (file) {
+                      checkFileDuration(file);
+                    }
+                  }
+                });
+                return {
+                  ...registration,
+                  ref: (e: HTMLInputElement | null) => {
+                    fileInputRef.current = e;
+                    if (typeof registration.ref === 'function') {
+                      registration.ref(e);
+                    } else if (registration.ref) {
+                      registration.ref.current = e;
+                    }
+                  }
+                };
+              })()}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
             />
             
             <div className="space-y-4">
-              <div className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mx-auto animate-float">
+              <div 
+                className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mx-auto animate-float cursor-pointer hover:scale-110 transition-transform"
+                onClick={() => fileInputRef.current?.click()}
+              >
                 <Upload className="h-8 w-8 text-white" />
               </div>
               <div>
