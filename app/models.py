@@ -32,7 +32,7 @@ class TranslatorConfig(BaseModel):
  
 class LLMConfig(BaseModel):
     backend: Optional[str] = 'openrouter'
-    model: Optional[str] = 'google/gemini-2.0-flash-001'
+    model: Optional[str] = 'google/gemini-2.5-flash-lite'
     enhancer: Optional[EnhancerConfig] = EnhancerConfig()
     translator: Optional[TranslatorConfig] = TranslatorConfig()
     context: Optional[str] = None  # User-provided context for summarization only (not used in enhancement/translation)

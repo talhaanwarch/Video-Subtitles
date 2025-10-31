@@ -83,7 +83,7 @@ async def process_batch_with_llm(
         },
         {"role": "user", "content": json.dumps(batch, ensure_ascii=False)}
     ]
-
+    logger.info(f"LLM model: {config.llm.model}")
     try:
         completion = await client.chat.completions.create(
             model=config.llm.model,

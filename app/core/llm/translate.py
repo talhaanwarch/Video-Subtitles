@@ -31,7 +31,8 @@ def get_translation_system_prompt(target_lang: str) -> str:
         f"- NEVER transliterate - always translate meaning\n"
         f"- Use summary context for consistent translation of technical terms\n"
         f"- Maintain the speaker's tone and style in {target_lang}\n"
-        f"- Preserve proper nouns when appropriate (names, brands, etc.)\n\n"
+        f"- Preserve proper nouns when appropriate (names, brands, etc.)\n"
+        f"- Make sure never use romanization for any language (e.g., never write Urdu as 'Yeh aik misaal hai' - instead, always translate it in Urdu script: 'یہ ایک مثال ہے')\n\n"
         
         f"CONTEXT USAGE:\n"
         f"- Use the summary to understand the subject matter and domain\n"

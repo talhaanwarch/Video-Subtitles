@@ -208,26 +208,9 @@ def words_to_sentences(
                 if should_capitalize:
                     sentence_text = sentence_text[0].upper() + sentence_text[1:] if sentence_text else sentence_text
 
-                # Only add punctuation if the last word in transcript already has it
-                # Check if the last word in current_sentence_words ends with punctuation
-                last_word = current_sentence_words[-1]['text'].strip()
-                needs_punctuation = not last_word.endswith(tuple(punctuation_marks))
-
-                # Only add punctuation if it's missing AND the last word should naturally have it
-                if needs_punctuation and not last_word.endswith(tuple(punctuation_marks)):
-                    # Only add punctuation for certain languages that commonly use it
-                    # Don't force punctuation for languages that don't typically use ending punctuation
-                    if language.lower() not in ['th']:  # Thai doesn't use ending punctuation
-                        # Use the most common sentence-ending punctuation for the language
-                        default_ending = '.'
-                        if language.lower() in ['ar', 'fa', 'ur']:  # Arabic, Persian, Urdu
-                            default_ending = '۔'  # Arabic period
-                        elif language.lower() in ['zh', 'ja']:  # Chinese, Japanese
-                            default_ending = '。'  # Full-width period
-                        elif language.lower() == 'hi':  # Hindi
-                            default_ending = '।'  # Devanagari period
-
-                        sentence_text += default_ending
+                # Trust the ASR model's natural punctuation - don't add punctuation manually
+                # The transcription already contains punctuation where appropriate
+                # We only format capitalization, but preserve the original punctuation
 
             sentences.append({
                 'start': current_sentence_words[0]['start'],
