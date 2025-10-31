@@ -451,8 +451,9 @@ const EnhancedUploadTab = () => {
                     fileInputRef.current = e;
                     if (typeof registration.ref === 'function') {
                       registration.ref(e);
-                    } else if (registration.ref) {
-                      registration.ref.current = e;
+                    } else if (registration.ref && 'current' in registration.ref) {
+                      const refObject = registration.ref as React.MutableRefObject<HTMLInputElement | null>;
+                      refObject.current = e;
                     }
                   }
                 };
