@@ -11,6 +11,7 @@ import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
 import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { supabase } from '@/lib/supabase';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -21,6 +22,7 @@ const registerSchema = z.object({
 type RegisterForm = z.infer<typeof registerSchema>;
 
 const RegisterPage = () => {
+  useForceDarkTheme();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');

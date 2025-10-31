@@ -7,8 +7,10 @@ import Logo from '@/components/Logo';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import api from '@/lib/api';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const OAuthWithCaptchaPage = () => {
+  useForceDarkTheme();
   const [searchParams] = useSearchParams();
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);

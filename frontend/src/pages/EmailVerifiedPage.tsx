@@ -5,8 +5,10 @@ import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const EmailVerifiedPage = () => {
+  useForceDarkTheme();
   const navigate = useNavigate();
   const [userEmail, setUserEmail] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);

@@ -18,8 +18,10 @@ import {
   Download
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const LandingPage = () => {
+  useForceDarkTheme();
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {

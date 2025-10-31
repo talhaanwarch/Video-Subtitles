@@ -11,6 +11,7 @@ import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
 import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { supabase } from '@/lib/supabase';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const loginSchema = z.object({
   email: z.string().email('Please enter a valid email address'),
@@ -20,6 +21,7 @@ const loginSchema = z.object({
 type LoginForm = z.infer<typeof loginSchema>;
 
 const LoginPage = () => {
+  useForceDarkTheme();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');

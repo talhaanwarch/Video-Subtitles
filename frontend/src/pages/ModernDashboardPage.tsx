@@ -13,8 +13,10 @@ import api from '@/lib/api';
 import EnhancedUploadTab from '@/components/dashboard/EnhancedUploadTab';
 import EnhancedHistoryTab from '@/components/dashboard/EnhancedHistoryTab';
 import EnhancedAnalyticsTab from '@/components/dashboard/EnhancedAnalyticsTab';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const ModernDashboardPage = () => {
+  useForceDarkTheme();
   const { user, logout } = useAuthStore();
   const [activeTab, setActiveTab] = useState<'upload' | 'history' | 'analytics'>('upload');
   const { ref: headerRef, isVisible: headerVisible } = useScrollAnimation({ threshold: 0.1 });

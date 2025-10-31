@@ -3,8 +3,10 @@ import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Mail, CheckCircle2, ArrowLeft } from 'lucide-react';
 import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const EmailVerificationPage = () => {
+  useForceDarkTheme();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   
