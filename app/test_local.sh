@@ -6,7 +6,7 @@ curl -X POST http://localhost:8001/transcribe/path \
     "video_path": "/home/talha/Downloads/30-min.mp4",
     "config": {
       "video": {"input_language": "tr"},
-      "audio": {"separation": {"enabled": false}},
+      "audio": {"separation": {"enabled": true}},
       "asr": {"backend": "assemblyai"},
       "subtitles": {"enabled": true, "mode": "burn"},
       "llm": {

@@ -32,7 +32,7 @@ class TranslatorConfig(BaseModel):
  
 class LLMConfig(BaseModel):
     backend: Optional[str] = 'openrouter'
-    model: Optional[str] = 'google/gemini-2.5-flash-lite'
+    model: Optional[str] = 'openai/gpt-5-mini'
     enhancer: Optional[EnhancerConfig] = EnhancerConfig()
     translator: Optional[TranslatorConfig] = TranslatorConfig()
     context: Optional[str] = None  # User-provided context for summarization only (not used in enhancement/translation)

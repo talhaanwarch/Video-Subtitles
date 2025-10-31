@@ -11,6 +11,7 @@ import os
 import sys
 import json
 import subprocess
+import shlex
 from typing import Dict, List, Optional, Tuple
 from pathlib import Path
 
@@ -21,7 +22,7 @@ except Exception as e:
     logger.error(f"Failed to import audio-separator: {e}")
 
 from core.utils.logger import logger
-from core.utils import check_gpu_availability
+from core.utils import check_gpu_availability, _run_cmd
 
 
 
@@ -306,13 +307,21 @@ class AudioSeparator:
             logger.error(f"Failed to get best model for stem {stem_type}: {e}")
             return None
 
-    def separate_audio(self, audio_path: str, output_names: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    def separate_audio(self, 
+                       audio_path: str, 
+                       output_names: Optional[Dict[str, str]] = None,
+                       compress_output: bool = False,
+                       compression_format: str = "mp3",
+                       compression_bitrate: str = "128k") -> Dict[str, str]:
         """
         Separate audio into vocals and instrumental tracks.
         
         Args:
             audio_path: Path to the input audio file
             output_names: Custom names for output files
+            compress_output: If True, compress the output files after separation (default: False)
+            compression_format: Format for compression if compress_output is True (mp3, flac, opus, aac)
+            compression_bitrate: Bitrate for compression if compress_output is True (e.g., "128k", "192k")
             
         Returns:
             Dictionary with paths to separated audio files
@@ -352,6 +361,20 @@ class AudioSeparator:
                     if not os.path.isabs(file_path):
                         file_path = os.path.join(self.output_dir, file_path)
                     
+                    # Compress if requested
+                    if compress_output:
+                        try:
+                            compressed_path = self.compress_audio(
+                                audio_path=file_path,
+                                format=compression_format,
+                                bitrate=compression_bitrate,
+                                replace_original=True
+                            )
+                            file_path = compressed_path
+                            logger.debug(f"Compressed separated audio: {filename}")
+                        except Exception as e:
+                            logger.warning(f"Failed to compress {filename}, using original: {e}")
+                    
                     # Determine stem type based on filename
                     if "vocal" in filename.lower():
                         result["vocals"] = file_path
@@ -367,6 +390,21 @@ class AudioSeparator:
                 # If it's already a dictionary, ensure absolute paths and normalize keys
                 for k, v in output_files.items():
                     abs_path = v if os.path.isabs(v) else os.path.join(self.output_dir, v)
+                    
+                    # Compress if requested
+                    if compress_output:
+                        try:
+                            compressed_path = self.compress_audio(
+                                audio_path=abs_path,
+                                format=compression_format,
+                                bitrate=compression_bitrate,
+                                replace_original=True
+                            )
+                            abs_path = compressed_path
+                            logger.debug(f"Compressed separated audio: {k}")
+                        except Exception as e:
+                            logger.warning(f"Failed to compress {k}, using original: {e}")
+                    
                     result[k.lower()] = abs_path
             else:
                 # Fallback for unexpected return types
@@ -392,7 +430,153 @@ class AudioSeparator:
             "model_switched": self.model_switched,
             "stem_type": self.stem_type
         }
+    
+    def compress_audio(self, 
+                       audio_path: str,
+                       output_path: Optional[str] = None,
+                       format: str = "mp3",
+                       bitrate: str = "128k",
+                       sample_rate: Optional[int] = None,
+                       mono: bool = False,
+                       replace_original: bool = False) -> str:
+        """
+        Compress an audio file to reduce its size.
+        
+        Args:
+            audio_path: Path to the input audio file
+            output_path: Path for the compressed output file (optional)
+            format: Output format (mp3, flac, opus, aac). Default: mp3
+            bitrate: Bitrate for compressed audio (e.g., "128k", "arguments for codec"). Default: 128k
+            sample_rate: Sample rate for output audio (None to keep original)
+            mono: Convert to mono channel (default: False, keeps original channels)
+            replace_original: If True, replace original file with compressed version
+            
+        Returns:
+            Path to the compressed audio file
+        """
+        if not os.path.exists(audio_path):
+            raise FileNotFoundError(f"Audio file not found: {audio_path}")
+        
+        input_path = Path(audio_path)
+        
+        # Determine output path
+        if replace_original:
+            # Use same base name with new extension matching the format
+            final_path = str(input_path.parent / f"{input_path.stem}.{format}")
+            # Only use temp file if input and output are the same (same extension)
+            if final_path == audio_path:
+                output_path = str(input_path.parent / f"{input_path.stem}.tmp.{format}")
+            else:
+                output_path = final_path
+        elif output_path is None:
+            # Create output path based on input path with new extension
+            output_path = str(input_path.parent / f"{input_path.stem}_compressed.{format}")
+        else:
+            output_path = str(output_path)
+        
+        try:
+            logger.debug(f"Compressing audio file: {audio_path} -> {output_path}")
+            
+            # Build ffmpeg command based on format
+            cmd_parts = ["ffmpeg", "-y", "-i", shlex.quote(audio_path)]
+            
+            # Set audio codec based on format
+            if format.lower() == "mp3":
+                cmd_parts.extend(["-c:a", "libmp3lame", "-b:a", bitrate])
+            elif format.lower() == "flac":
+                cmd_parts.extend(["-c:a", "flac", "-compression_level", "8"])
+            elif format.lower() == "opus":
+                cmd_parts.extend(["-c:a", "libopus", "-b:a", bitrate])
+            elif format.lower() == "aac":
+                cmd_parts.extend(["-c:a", "aac", "-b:a", bitrate])
+            else:
+                logger.warning(f"Unknown format '{format}', using MP3 with bitrate {bitrate}")
+                cmd_parts.extend(["-c:a", "libmp3lame", "-b:a", bitrate])
+            
+            # Set sample rate if specified
+            if sample_rate:
+                cmd_parts.extend(["-ar", str(sample_rate)])
+            
+            # Set channels (mono if requested)
+            if mono:
+                cmd_parts.extend(["-ac", "1"])
+            
+            # Add output path
+            cmd_parts.append(shlex.quote(output_path))
+            
+            # Execute compression
+            cmd = " ".join(cmd_parts)
+            _run_cmd(cmd)
+            
+            # Get file sizes for logging
+            original_size = os.path.getsize(audio_path) / (1024 * 1024)  # MB
+            compressed_size = os.path.getsize(output_path) / (1024 * 1024)  # MB
+            compression_ratio = (1 - compressed_size / original_size) * 100 if original_size > 0 else 0
+            
+            logger.info(f"Audio compression completed: {original_size:.2f}MB -> {compressed_size:.2f}MB "
+                       f"({compression_ratio:.1f}% reduction)")
+            
+            # Replace original if requested
+            if replace_original:
+                # If we used a temp file (same extension case), replace original
+                if output_path != final_path:
+                    if os.path.exists(audio_path):
+                        os.remove(audio_path)
+                    os.replace(output_path, final_path)
+                # If final_path is different from audio_path (different extension), delete original
+                # (output_path already equals final_path, so we just need to remove original)
+                elif final_path != audio_path and os.path.exists(audio_path):
+                    os.remove(audio_path)
+                
+                logger.debug(f"Replaced original file with compressed version: {final_path}")
+                return final_path
+            
+            return output_path
+            
+        except Exception as e:
+            logger.error(f"Audio compression failed: {e}")
+            # Clean up output file if it exists and compression failed
+            if os.path.exists(output_path) and output_path != audio_path:
+                try:
+                    os.remove(output_path)
+                except:
+                    pass
+            raise
 
+
+
+def compress_audio_file(audio_path: str,
+                        output_path: Optional[str] = None,
+                        format: str = "mp3",
+                        bitrate: str = "128k",
+                        sample_rate: Optional[int] = None,
+                        mono: bool = False,
+                        replace_original: bool = False) -> str:
+    """
+    Convenience function to compress an audio file.
+    
+    Args:
+        audio_path: Path to the input audio file
+        output_path: Path for the compressed output file (optional)
+        format: Output format (mp3, flac, opus, aac). Default: mp3
+        bitrate: Bitrate for compressed audio (e.g., "128k", "192k"). Default: 128k
+        sample_rate: Sample rate for output audio (None to keep original)
+        mono: Convert to mono channel (default: False, keeps original channels)
+        replace_original: If True, replace original file with compressed version
+        
+    Returns:
+        Path to the compressed audio file
+    """
+    separator = AudioSeparator()
+    return separator.compress_audio(
+        audio_path=audio_path,
+        output_path=output_path,
+        format=format,
+        bitrate=bitrate,
+        sample_rate=sample_rate,
+        mono=mono,
+        replace_original=replace_original
+    )
 
 
 def separate_vocals(audio_path: Path, 

@@ -93,7 +93,7 @@ async def transcribe_with_assemblyai(audio_path: str, config: ProcessingConfig) 
     
     # Convert to our standard format
     segments: List[Dict[str, Any]] = []
-    
+    print("assemblyai result", result)
     # Check if we have word-level segments
     if result.get("words"):
         # Group words into sentences/segments based on punctuation or pauses
