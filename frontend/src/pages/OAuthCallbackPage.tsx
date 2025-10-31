@@ -4,8 +4,10 @@ import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/store/auth';
 import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const OAuthCallbackPage = () => {
+  useForceDarkTheme();
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const { login } = useAuthStore();

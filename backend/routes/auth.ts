@@ -2,7 +2,7 @@ import { Router, Request, Response ,NextFunction} from "express";
 import { authMiddleware } from "../middleware/auth.js";
 import { LoginRequest, RegisterRequest, AuthResponse, AuthRequest } from "../types/auth.js";
 import prisma from "../lib/prisma.js";
-import { supabase } from "../config/supabase.js";
+import { supabase, supabaseAdmin } from "../config/supabase.js";
 import redisClient from "../lib/redis.js";
 import { getAuthKey } from "../utils/cacheKeys.js";
 import { CaptchaService } from "../services/captchaService.js";
@@ -229,6 +229,48 @@ router.get('/me', authMiddleware, (req: Request, res: Response) => {
       }
     });
   });
+
+// Resend verification email endpoint
+router.post("/resend-verification", async (req: Request, res: Response) => {
+    const { email } = req.body;
+
+    if (!email) {
+        return res.status(400).json({ message: "Email is required" });
+    }
+
+    try {
+        // Check if user exists
+        const user = await prisma.user.findUnique({ where: { email } });
+        if (!user) {
+            // Don't reveal if user exists or not for security
+            return res.status(200).json({ 
+                message: "If an account exists with this email, a verification email has been sent." 
+            });
+        }
+
+        // Resend verification email via Supabase (using admin client for proper permissions)
+        const { error } = await supabaseAdmin.auth.resend({
+            type: 'signup',
+            email: email,
+        });
+
+        if (error) {
+            console.error('Error resending verification email:', error);
+            return res.status(500).json({ 
+                message: "Failed to resend verification email. Please try again later." 
+            });
+        }
+
+        return res.status(200).json({ 
+            message: "Verification email sent successfully. Please check your inbox." 
+        });
+    } catch (error) {
+        console.error('Error in resend verification:', error);
+        return res.status(500).json({ 
+            message: "Failed to resend verification email. Please try again later." 
+        });
+    }
+});
 
 // OAuth callback endpoint for Google/other providers
 router.post("/oauth/callback", async (req: Request, res: Response) => {

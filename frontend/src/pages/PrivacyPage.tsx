@@ -1,8 +1,10 @@
 import Header from '@/components/Header';
 import Footer from '@/components/Footer';
 import { useDynamicEmail } from '@/hooks/useDynamicEmail';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const PrivacyPage = () => {
+  useForceDarkTheme();
   // Dynamically set email addresses to prevent scraping
   useDynamicEmail();
 

@@ -11,6 +11,7 @@ import ParticleBackground from '@/components/ParticleBackground';
 import Logo from '@/components/Logo';
 import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { supabase } from '@/lib/supabase';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -21,6 +22,7 @@ const registerSchema = z.object({
 type RegisterForm = z.infer<typeof registerSchema>;
 
 const RegisterPage = () => {
+  useForceDarkTheme();
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -60,11 +62,12 @@ const RegisterPage = () => {
         login(user, accessToken, refreshToken);
         navigate('/dashboard');
       } else {
-        // Email confirmation required
-        console.log('Email confirmation required - showing success message');
+        // Email confirmation required - redirect to verification page with email
+        console.log('Email confirmation required - redirecting to verification page');
         setError(''); // Clear any error
-        // Could show a success message or redirect to login
-        navigate('/auth/login?message=check-email');
+        // Use email from response or fallback to form data
+        const email = response.data.user?.email || data.email;
+        navigate(`/auth/verify-email?email=${encodeURIComponent(email)}`);
       }
     } catch (err: unknown) {
       console.error('Registration error:', err);

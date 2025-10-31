@@ -40,7 +40,7 @@ const Logo = ({ className, size = 'md', showText = true }: LogoProps) => {
       </div>
 
       {showText && (
-        <span className={cn("font-bold text-foreground leading-none", textSizeClasses[size])}>
+        <span className={cn("font-bold text-white leading-none", textSizeClasses[size])}>
           autovidify
         </span>
       )}

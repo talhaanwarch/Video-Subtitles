@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import LandingPage from '@/pages/LandingPage';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
+import EmailVerificationPage from '@/pages/EmailVerificationPage';
+import EmailVerifiedPage from '@/pages/EmailVerifiedPage';
 import OAuthCallbackPage from '@/pages/OAuthCallbackPage';
 import OAuthWithCaptchaPage from '@/pages/OAuthWithCaptchaPage';
 import ModernDashboardPage from '@/pages/ModernDashboardPage';
@@ -43,7 +45,7 @@ function App() {
   }
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+    <ThemeProvider attribute="class" defaultTheme="dark">
       <Router>
         <div className="min-h-screen bg-background">
           <Routes>
@@ -55,6 +57,8 @@ function App() {
             <Route path="/compliance" element={<CompliancePage />} />
             <Route path="/auth/login" element={<LoginPage />} />
             <Route path="/auth/register" element={<RegisterPage />} />
+            <Route path="/auth/verify-email" element={<EmailVerificationPage />} />
+            <Route path="/auth/email-verified" element={<EmailVerifiedPage />} />
             <Route path="/auth/callback" element={<OAuthCallbackPage />} />
             <Route path="/auth/oauth-captcha" element={<OAuthWithCaptchaPage />} />
             <Route

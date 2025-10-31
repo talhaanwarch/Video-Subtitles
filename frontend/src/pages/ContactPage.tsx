@@ -8,8 +8,10 @@ import TurnstileCaptcha from '@/components/TurnstileCaptcha';
 import { Mail, Clock } from 'lucide-react';
 import api from '@/lib/api';
 import { useDynamicEmail } from '@/hooks/useDynamicEmail';
+import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 
 const ContactPage = () => {
+  useForceDarkTheme();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
