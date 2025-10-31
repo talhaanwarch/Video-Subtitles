@@ -60,11 +60,12 @@ const RegisterPage = () => {
         login(user, accessToken, refreshToken);
         navigate('/dashboard');
       } else {
-        // Email confirmation required
-        console.log('Email confirmation required - showing success message');
+        // Email confirmation required - redirect to verification page with email
+        console.log('Email confirmation required - redirecting to verification page');
         setError(''); // Clear any error
-        // Could show a success message or redirect to login
-        navigate('/auth/login?message=check-email');
+        // Use email from response or fallback to form data
+        const email = response.data.user?.email || data.email;
+        navigate(`/auth/verify-email?email=${encodeURIComponent(email)}`);
       }
     } catch (err: unknown) {
       console.error('Registration error:', err);

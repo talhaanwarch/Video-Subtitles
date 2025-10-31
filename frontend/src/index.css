@@ -59,6 +59,32 @@
   body {
     @apply bg-background text-foreground;
   }
+  
+  /* Fix select option styling for better readability */
+  select option {
+    background-color: #ffffff;
+    color: #1a1a1a;
+    padding: 8px 12px;
+  }
+  
+  /* Dark mode select options */
+  .dark select option {
+    background-color: #1a1a1a;
+    color: #EAEBF0;
+  }
+  
+  /* Selected/hovered option styling */
+  select option:checked,
+  select option:hover {
+    background-color: #3b82f6;
+    color: #ffffff;
+  }
+  
+  .dark select option:checked,
+  .dark select option:hover {
+    background-color: #A64DFF;
+    color: #ffffff;
+  }
 }
 
 @layer utilities {
