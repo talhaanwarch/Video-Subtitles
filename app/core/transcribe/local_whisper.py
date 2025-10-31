@@ -34,18 +34,110 @@ def process_word_items(words) -> List[Dict[str, Any]]:
     return processed_words
 
 
+def process_segment_items(segments) -> List[Dict[str, Any]]:
+    """Process segment-level data from faster_whisper"""
+    processed_segments: List[Dict[str, Any]] = []
+    
+    for segment in segments:
+        # Skip segments with high no_speech_prob (similar to groq_whisper)
+        if hasattr(segment, 'no_speech_prob') and segment.no_speech_prob > 0.9:
+            logger.info(f"no_speech_prob is {segment.no_speech_prob} for segment {segment}")
+            continue
+            
+        start = float(segment.start) if hasattr(segment, 'start') and segment.start is not None else 0.0
+        end = float(segment.end) if hasattr(segment, 'end') and segment.end is not None else start
+        text = str(segment.text).strip() if hasattr(segment, 'text') else ""
+        
+        # Skip empty segments
+        if not text:
+            continue
+            
+        processed_segments.append({"start": start, "end": end, "text": text})
+        
+    return processed_segments
+
+
 def words_to_sentences(
     words: List[Dict[str, Any]],
-    pause_threshold: float = 0.8,
+    pause_threshold: float = 0.6,            # Moderate pause threshold for natural breaks
     # --- NEW: Filter for impossibly long words ---
-    improbable_word_duration: float = 10.0,  # Increased from 5.0 to 10.0
-    max_sentence_duration: float = 15.0,     # Increased from 10.0 to 15.0
-    max_sentence_chars: int = 120            # Increased from 80 to 120
+    improbable_word_duration: float = 10.0,  # Keep at 10.0
+    max_sentence_duration: float = 4.5,      # Slightly shorter for more segments
+    max_sentence_chars: int = 50,            # Slightly shorter for more segments
+    min_sentence_duration: float = 0.9,      # Allow shorter but still meaningful segments
+    language: str = "en"                     # Language code for punctuation rules
 ) -> List[Dict[str, Any]]:
     """
     Converts word-level transcriptions into sentence-level segments.
     This version includes robust logic to prevent word dropping and filter ASR artifacts.
     """
+    # Comprehensive punctuation mapping for different languages
+    SENTENCE_ENDING_PUNCTUATION = {
+        # Western languages
+        "en": {".", "?", "!", ":"},  # English
+        "es": {".", "¿", "?", "¡", "!", ":"},  # Spanish
+        "fr": {".", "?", "!", ":"},  # French
+        "de": {".", "?", "!", ":"},  # German
+        "it": {".", "?", "!", ":"},  # Italian
+        "pt": {".", "¿", "?", "¡", "!", ":"},  # Portuguese
+        "nl": {".", "?", "!", ":"},  # Dutch
+        "da": {".", "?", "!", ":"},  # Danish
+        "sv": {".", "?", "!", ":"},  # Swedish
+        "no": {".", "?", "!", ":"},  # Norwegian
+        "fi": {".", "?", "!", ":"},  # Finnish
+
+        # Asian languages
+        "zh": {"。", "？", "！", "：", ".", "?", "!", ":"},  # Chinese (includes English for mixed text)
+        "ja": {"。", "？", "！", "：", ".", "?", "!", ":"},  # Japanese (includes English for mixed text)
+        "ko": {".", "？", "！", "：", ".", "?", "!", ":"},  # Korean (includes English for mixed text)
+
+        # Middle Eastern languages
+        "ar": {".", "؟", "!", ":", "۔"},  # Arabic (includes Arabic period)
+        "he": {".", "?", "!", ":"},  # Hebrew
+        "fa": {".", "؟", "!", ":", "۔"},  # Persian/Farsi
+
+        # Indic languages
+        "hi": {".", "?", "!", ":", "|"},  # Hindi
+        "ur": {".", "؟", "!", ":", "۔"},  # Urdu
+        "bn": {".", "?", "!", ":", "|"},  # Bengali
+        "ta": {".", "?", "!", ":"},  # Tamil
+
+        # Cyrillic languages
+        "ru": {".", "?", "!", ":"},  # Russian
+        "uk": {".", "?", "!", ":"},  # Ukrainian
+        "bg": {".", "?", "!", ":"},  # Bulgarian
+        "sr": {".", "?", "!", ":"},  # Serbian
+        "hr": {".", "?", "!", ":"},  # Croatian
+        "cs": {".", "?", "!", ":"},  # Czech
+        "sk": {".", "?", "!", ":"},  # Slovak
+        "pl": {".", "?", "!", ":"},  # Polish
+        "sl": {".", "?", "!", ":"},  # Slovenian
+
+        # Other languages
+        "th": {".", "?", "!", ":", "ๆ"},  # Thai
+        "vi": {".", "?", "!", ":"},  # Vietnamese
+        "tr": {".", "?", "!", ":"},  # Turkish
+        "el": {".", ";", "?", "!", ":"},  # Greek (semicolon also used as question mark)
+        "hu": {".", "?", "!", ":"},  # Hungarian
+        "ro": {".", "?", "!", ":", "؛"},  # Romanian
+        "et": {".", "?", "!", ":"},  # Estonian
+        "lv": {".", "?", "!", ":"},  # Latvian
+        "lt": {".", "?", "!", ":"},  # Lithuanian
+        "mt": {".", "?", "!", ":"},  # Maltese
+        "ga": {".", "?", "!", ":"},  # Irish
+        "cy": {".", "?", "!", ":"},  # Welsh
+        "eu": {".", "?", "!", ":"},  # Basque
+        "ca": {".", "?", "!", ":"},  # Catalan
+        "gl": {".", "?", "!", ":"},  # Galician
+        "sq": {".", "?", "!", ":"},  # Albanian
+
+        # Default fallback - English punctuation
+        "default": {".", "?", "!", ":"}
+    }
+
+    # Get punctuation for the specified language
+    punctuation_marks = SENTENCE_ENDING_PUNCTUATION.get(language.lower(), SENTENCE_ENDING_PUNCTUATION["default"])
+
     if not words:
         return []
 
@@ -75,6 +167,41 @@ def words_to_sentences(
         """Helper function to create and append a sentence."""
         if current_sentence_words:
             sentence_text = ' '.join(w['text'] for w in current_sentence_words).strip()
+
+            # Apply reference-like formatting: capitalize first word, preserve natural punctuation
+            if sentence_text:
+                # Check if previous sentence (if any) ended with proper sentence-ending punctuation
+                should_capitalize = True
+                if sentences:  # If this isn't the first sentence
+                    prev_sentence_text = sentences[-1]['text'].strip()
+                    # Only capitalize if previous sentence ended with sentence-ending punctuation
+                    should_capitalize = prev_sentence_text.endswith(tuple(punctuation_marks))
+
+                # Capitalize first letter only if previous sentence was properly ended
+                if should_capitalize:
+                    sentence_text = sentence_text[0].upper() + sentence_text[1:] if sentence_text else sentence_text
+
+                # Only add punctuation if the last word in transcript already has it
+                # Check if the last word in current_sentence_words ends with punctuation
+                last_word = current_sentence_words[-1]['text'].strip()
+                needs_punctuation = not last_word.endswith(tuple(punctuation_marks))
+
+                # Only add punctuation if it's missing AND the last word should naturally have it
+                if needs_punctuation and not last_word.endswith(tuple(punctuation_marks)):
+                    # Only add punctuation for certain languages that commonly use it
+                    # Don't force punctuation for languages that don't typically use ending punctuation
+                    if language.lower() not in ['th']:  # Thai doesn't use ending punctuation
+                        # Use the most common sentence-ending punctuation for the language
+                        default_ending = '.'
+                        if language.lower() in ['ar', 'fa', 'ur']:  # Arabic, Persian, Urdu
+                            default_ending = '۔'  # Arabic period
+                        elif language.lower() in ['zh', 'ja']:  # Chinese, Japanese
+                            default_ending = '。'  # Full-width period
+                        elif language.lower() == 'hi':  # Hindi
+                            default_ending = '।'  # Devanagari period
+
+                        sentence_text += default_ending
+
             sentences.append({
                 'start': current_sentence_words[0]['start'],
                 'end': current_sentence_words[-1]['end'],
@@ -90,16 +217,22 @@ def words_to_sentences(
 
             # Check for break conditions
             is_pause_break = (word['start'] - prev_word['end']) >= pause_threshold
-            is_punctuation_break = prev_word['text'].strip().endswith(('.', '?', '!'))
+            # Enhanced punctuation detection - focus on strong sentence endings (language-aware)
+            is_punctuation_break = prev_word['text'].strip().endswith(tuple(punctuation_marks))
+            
 
             potential_duration = word['end'] - current_sentence_words[0]['start']
             is_duration_exceeded = potential_duration > max_sentence_duration
 
             potential_text_len = len(' '.join(w['text'] for w in current_sentence_words)) + len(word['text']) + 1
             is_length_exceeded = potential_text_len > max_sentence_chars
+            
+            # Check if current sentence meets minimum duration requirement
+            current_duration = current_sentence_words[-1]['end'] - current_sentence_words[0]['start']
+            meets_min_duration = current_duration >= min_sentence_duration
 
-            # If any break condition is met, finalize the current sentence and start a new one
-            if is_pause_break or is_punctuation_break or is_duration_exceeded or is_length_exceeded:
+            # If any break condition is met AND minimum duration is satisfied, finalize the current sentence
+            if (is_pause_break or is_punctuation_break  or is_duration_exceeded or is_length_exceeded) and meets_min_duration:
                 if is_pause_break:
                     logger.debug(f"Sentence break due to pause: {word['start'] - prev_word['end']:.2f}s")
                 elif is_punctuation_break:
@@ -118,13 +251,57 @@ def words_to_sentences(
     # Finalize the very last sentence after the loop finishes
     finalize_sentence()
     
+    # Post-process: merge short segments with adjacent ones to match reference style
+    merged_count = 0
+    i = 0
+    while i < len(sentences) - 1:
+        current_segment = sentences[i]
+        next_segment = sentences[i + 1]
+
+        current_duration = current_segment['end'] - current_segment['start']
+        next_duration = next_segment['end'] - next_segment['start']
+
+        # Merge if either segment is too short or if the combined segment would be reasonable
+        if (current_duration < min_sentence_duration or
+            next_duration < min_sentence_duration or
+            (current_duration + next_duration) <= max_sentence_duration * 1.2):
+
+            merged_text = current_segment['text'] + ' ' + next_segment['text']
+            merged_start = current_segment['start']
+            merged_end = next_segment['end']
+
+            sentences[i] = {
+                'start': merged_start,
+                'end': merged_end,
+                'text': merged_text
+            }
+            sentences.pop(i + 1)  # Remove the next segment
+            merged_count += 1
+        else:
+            i += 1
+
+    if merged_count > 0:
+        logger.info(f"Merged {merged_count} short segments to better match reference style")
+    
     logger.info(f"Created {len(sentences)} sentences from {len(filtered_words)} words")
     
     return sentences
 
 
-async def transcribe_with_local_whisper( audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
-    """Your existing transcription function - now runs in thread pool to avoid blocking event loop"""
+async def transcribe_with_local_whisper(audio_path: str, config: ProcessingConfig) -> Dict[str, Any]:
+    """
+    Transcribe audio using local Whisper model with configurable timestamp granularities.
+    
+    Args:
+        audio_path: Path to the audio file to transcribe
+        config: Processing configuration containing model and language settings
+    
+    Returns:
+        Dict containing language and segments with timestamps and text
+        
+    Note: Runs in thread pool to avoid blocking the event loop
+    """
+    timestamp_granularities: str = "word"
     def _transcribe_sync():
         """Synchronous transcription logic to run in thread pool"""
         model_name = config.asr.whisper_model or "large-v3"
@@ -154,37 +331,51 @@ async def transcribe_with_local_whisper( audio_path: str, config: ProcessingConf
         suppress_tokens=[-1],              # Suppress only special tokens
     )
 
-        # Extract word-level data from segments and convert to sentences
-        all_words: List[Dict[str, Any]] = []
-        segment_count = 0
-        total_duration = 0.0
-
-        for seg in segments_iter:
-            segment_count += 1
-            seg_duration = (seg.end or 0) - (seg.start or 0)
-            total_duration += seg_duration
+        # Process segments based on timestamp_granularities
+        segments: List[Dict[str, Any]] = []
+        
+        if timestamp_granularities == "segment":
+            # Use segment-level processing (similar to groq_whisper)
+            segments_list = list(segments_iter)  # Convert iterator to list
+            segments = process_segment_items(segments_list)
+            logger.info(f"Processed {len(segments)} segments using segment-level granularity")
             
-            # Check if segment has word-level data
-            if hasattr(seg, 'words') and seg.words:
-                # Process words from this segment
-                segment_words = process_word_items(seg.words)
-                all_words.extend(segment_words)
-                logger.debug(f"Segment {segment_count}: {len(segment_words)} words, duration: {seg_duration:.2f}s")
-            else:
-                # Fallback: if no word data, use the segment text directly
-                logger.warning(f"No word-level data found in segment {segment_count}, using segment text directly")
-                all_words.append({
-                    "start": float(seg.start or 0.0),
-                    "end": float(seg.end or (seg.start or 0.0)),
-                    "text": (seg.text or "").strip(),
-                })
+        elif timestamp_granularities == "word":
+            # Use word-level processing and convert to sentences (existing approach)
+            all_words: List[Dict[str, Any]] = []
+            segment_count = 0
+            total_duration = 0.0
 
-        logger.info(f"Processed {segment_count} segments with total duration {total_duration:.2f}s")
+            for seg in segments_iter:
+                segment_count += 1
+                seg_duration = (seg.end or 0) - (seg.start or 0)
+                total_duration += seg_duration
+                
+                # Check if segment has word-level data
+                if hasattr(seg, 'words') and seg.words:
+                    # Process words from this segment
+                    segment_words = process_word_items(seg.words)
+                    all_words.extend(segment_words)
+                    logger.debug(f"Segment {segment_count}: {len(segment_words)} words, duration: {seg_duration:.2f}s")
+                else:
+                    # Fallback: if no word data, use the segment text directly
+                    logger.warning(f"No word-level data found in segment {segment_count}, using segment text directly")
+                    all_words.append({
+                        "start": float(seg.start or 0.0),
+                        "end": float(seg.end or (seg.start or 0.0)),
+                        "text": (seg.text or "").strip(),
+                    })
 
-        # Convert words to sentences
-        segments = words_to_sentences(all_words)
+            logger.info(f"Processed {segment_count} segments with total duration {total_duration:.2f}s")
 
-        language = getattr(info, "language", None)
+            # Convert words to sentences (pass detected language)
+            language = getattr(info, "language", None)
+            segments = words_to_sentences(all_words, language=language or "en")
+            
+        else:
+            raise ValueError(f"Unsupported timestamp granularity: {timestamp_granularities}")
+
+        
         return {"language": language, "segments": segments}
 
     # Run the CPU/GPU intensive transcription in a thread pool to avoid blocking the event loop

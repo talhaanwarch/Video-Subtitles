@@ -1,14 +1,12 @@
 #!/bin/bash
 
-
-# test local whisper
 curl -X POST http://localhost:8001/transcribe/path \
   -H "Content-Type: application/json" \
   -d '{
-    "video_path": "/home/talha/Downloads/15_min_tr.mp4",
+    "video_path": "/media/talha/work/projects/Video-Subtitles/videos/benchmark.mp4",
     "config": {
-      "video": {"input_language": "tr"},
-      "audio": {"separation": {"enabled": true}},
+      "video": {"input_language": null},
+      "audio": {"separation": {"enabled": false}},
       "asr": {"backend": "local_whisper"},
       "subtitles": {"enabled": true, "mode": "burn"},
       "llm": {

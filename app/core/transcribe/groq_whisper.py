@@ -53,13 +53,14 @@ async def transcribe_with_groq_whisper(audio_path: str, config: ProcessingConfig
     elif timestamp_granularities == "word":
         if hasattr(transcript, "words") and transcript.words:
             segments = process_items(transcript.words, "word", "word")
-            segments = words_to_sentences(segments)
+            language = getattr(transcript, "language", None)
+            segments = words_to_sentences(segments, language=language or "en")
         else:
             raise ValueError("No words found in the transcription groq whisper")
-    
+
     else:
         raise ValueError(f"Unsupported timestamp granularity: {timestamp_granularities}")
-    
+
     language = getattr(transcript, "language", None)
     return {"language": language, "segments": segments}
 
@@ -90,12 +91,80 @@ def words_to_sentences(
     # --- NEW: Filter for impossibly long words ---
     improbable_word_duration: float = 5.0,
     max_sentence_duration: float = 10.0,
-    max_sentence_chars: int = 80
+    max_sentence_chars: int = 80,
+    language: str = "en"                     # Language code for punctuation rules
 ) -> List[Dict[str, Any]]:
     """
     Converts word-level transcriptions into sentence-level segments.
     This version includes robust logic to prevent word dropping and filter ASR artifacts.
     """
+    # Comprehensive punctuation mapping for different languages
+    SENTENCE_ENDING_PUNCTUATION = {
+        # Western languages
+        "en": {".", "?", "!", ":"},  # English
+        "es": {".", "¿", "?", "¡", "!", ":"},  # Spanish
+        "fr": {".", "?", "!", ":"},  # French
+        "de": {".", "?", "!", ":"},  # German
+        "it": {".", "?", "!", ":"},  # Italian
+        "pt": {".", "¿", "?", "¡", "!", ":"},  # Portuguese
+        "nl": {".", "?", "!", ":"},  # Dutch
+        "da": {".", "?", "!", ":"},  # Danish
+        "sv": {".", "?", "!", ":"},  # Swedish
+        "no": {".", "?", "!", ":"},  # Norwegian
+        "fi": {".", "?", "!", ":"},  # Finnish
+
+        # Asian languages
+        "zh": {"。", "？", "！", "：", ".", "?", "!", ":"},  # Chinese (includes English for mixed text)
+        "ja": {"。", "？", "！", "：", ".", "?", "!", ":"},  # Japanese (includes English for mixed text)
+        "ko": {".", "？", "！", "：", ".", "?", "!", ":"},  # Korean (includes English for mixed text)
+
+        # Middle Eastern languages
+        "ar": {".", "؟", "!", ":", "۔"},  # Arabic (includes Arabic period)
+        "he": {".", "?", "!", ":"},  # Hebrew
+        "fa": {".", "؟", "!", ":", "۔"},  # Persian/Farsi
+
+        # Indic languages
+        "hi": {".", "?", "!", ":", "|"},  # Hindi
+        "ur": {".", "؟", "!", ":", "۔"},  # Urdu
+        "bn": {".", "?", "!", ":", "|"},  # Bengali
+        "ta": {".", "?", "!", ":"},  # Tamil
+
+        # Cyrillic languages
+        "ru": {".", "?", "!", ":"},  # Russian
+        "uk": {".", "?", "!", ":"},  # Ukrainian
+        "bg": {".", "?", "!", ":"},  # Bulgarian
+        "sr": {".", "?", "!", ":"},  # Serbian
+        "hr": {".", "?", "!", ":"},  # Croatian
+        "cs": {".", "?", "!", ":"},  # Czech
+        "sk": {".", "?", "!", ":"},  # Slovak
+        "pl": {".", "?", "!", ":"},  # Polish
+        "sl": {".", "?", "!", ":"},  # Slovenian
+
+        # Other languages
+        "th": {".", "?", "!", ":", "ๆ"},  # Thai
+        "vi": {".", "?", "!", ":"},  # Vietnamese
+        "tr": {".", "?", "!", ":"},  # Turkish
+        "el": {".", ";", "?", "!", ":"},  # Greek (semicolon also used as question mark)
+        "hu": {".", "?", "!", ":"},  # Hungarian
+        "ro": {".", "?", "!", ":", "؛"},  # Romanian
+        "et": {".", "?", "!", ":"},  # Estonian
+        "lv": {".", "?", "!", ":"},  # Latvian
+        "lt": {".", "?", "!", ":"},  # Lithuanian
+        "mt": {".", "?", "!", ":"},  # Maltese
+        "ga": {".", "?", "!", ":"},  # Irish
+        "cy": {".", "?", "!", ":"},  # Welsh
+        "eu": {".", "?", "!", ":"},  # Basque
+        "ca": {".", "?", "!", ":"},  # Catalan
+        "gl": {".", "?", "!", ":"},  # Galician
+        "sq": {".", "?", "!", ":"},  # Albanian
+
+        # Default fallback - English punctuation
+        "default": {".", "?", "!", ":"}
+    }
+
+    # Get punctuation for the specified language
+    punctuation_marks = SENTENCE_ENDING_PUNCTUATION.get(language.lower(), SENTENCE_ENDING_PUNCTUATION["default"])
+
     if not words:
         return []
 
@@ -125,6 +194,41 @@ def words_to_sentences(
         """Helper function to create and append a sentence."""
         if current_sentence_words:
             sentence_text = ' '.join(w['text'] for w in current_sentence_words).strip()
+
+            # Apply reference-like formatting: capitalize first word, preserve natural punctuation
+            if sentence_text:
+                # Check if previous sentence (if any) ended with proper sentence-ending punctuation
+                should_capitalize = True
+                if sentences:  # If this isn't the first sentence
+                    prev_sentence_text = sentences[-1]['text'].strip()
+                    # Only capitalize if previous sentence ended with sentence-ending punctuation
+                    should_capitalize = prev_sentence_text.endswith(tuple(punctuation_marks))
+
+                # Capitalize first letter only if previous sentence was properly ended
+                if should_capitalize:
+                    sentence_text = sentence_text[0].upper() + sentence_text[1:] if sentence_text else sentence_text
+
+                # Only add punctuation if the last word in transcript already has it
+                # Check if the last word in current_sentence_words ends with punctuation
+                last_word = current_sentence_words[-1]['text'].strip()
+                needs_punctuation = not last_word.endswith(tuple(punctuation_marks))
+
+                # Only add punctuation if it's missing AND the last word should naturally have it
+                if needs_punctuation and not last_word.endswith(tuple(punctuation_marks)):
+                    # Only add punctuation for certain languages that commonly use it
+                    # Don't force punctuation for languages that don't typically use ending punctuation
+                    if language.lower() not in ['th']:  # Thai doesn't use ending punctuation
+                        # Use the most common sentence-ending punctuation for the language
+                        default_ending = '.'
+                        if language.lower() in ['ar', 'fa', 'ur']:  # Arabic, Persian, Urdu
+                            default_ending = '۔'  # Arabic period
+                        elif language.lower() in ['zh', 'ja']:  # Chinese, Japanese
+                            default_ending = '。'  # Full-width period
+                        elif language.lower() == 'hi':  # Hindi
+                            default_ending = '।'  # Devanagari period
+
+                        sentence_text += default_ending
+
             sentences.append({
                 'start': current_sentence_words[0]['start'],
                 'end': current_sentence_words[-1]['end'],
@@ -140,7 +244,7 @@ def words_to_sentences(
             
             # Check for break conditions
             is_pause_break = (word['start'] - prev_word['end']) >= pause_threshold
-            is_punctuation_break = prev_word['text'].strip().endswith(('.', '?', '!'))
+            is_punctuation_break = prev_word['text'].strip().endswith(tuple(punctuation_marks))
             
             potential_duration = word['end'] - current_sentence_words[0]['start']
             is_duration_exceeded = potential_duration > max_sentence_duration

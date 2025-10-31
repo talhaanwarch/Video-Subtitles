@@ -122,7 +122,7 @@ const getSubtitleConfig = (subtitleMode: string) => {
         mode: 'soft' as const,
         box_opacity: 0.8,
         font_name: 'Arial',
-        font_size: 30,
+        font_size: 16,
       };
     case 'burn':
     default:
@@ -131,7 +131,7 @@ const getSubtitleConfig = (subtitleMode: string) => {
         mode: 'burn' as const,
         box_opacity: 0.8,
         font_name: 'Arial',
-        font_size: 30,
+        font_size: 16,
       };
   }
 };
