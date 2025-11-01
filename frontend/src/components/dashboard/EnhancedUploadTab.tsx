@@ -109,8 +109,16 @@ const createUploadSchema = (availableOptions: AvailableOptions) => {
 
 type UploadForm = z.infer<ReturnType<typeof createUploadSchema>>;
 
+// Helper function to calculate font size from video dimensions
+const calculateFontSizeFromDimensions = (_width: number, height: number): number => {
+  // Formula: max(16, min(72, floor(height / 30)))
+  const fontSize = Math.max(16, Math.min(72, Math.floor(height / 30)));
+  console.log('fontSize', fontSize, 'width', _width, 'height', height);
+  return fontSize;
+};
+
 // Helper function to get subtitle configuration based on selected mode
-const getSubtitleConfig = (subtitleMode: string) => {
+const getSubtitleConfig = (subtitleMode: string, fontSize: number) => {
   switch (subtitleMode) {
     case 'export':
       return {
@@ -131,7 +139,7 @@ const getSubtitleConfig = (subtitleMode: string) => {
         mode: 'burn' as const,
         box_opacity: 0.8,
         font_name: 'Arial',
-        font_size: 16,
+        font_size: fontSize,
       };
   }
 };
@@ -147,6 +155,8 @@ const EnhancedUploadTab = () => {
     asrBackends: [],
     llmModels: []
   });
+  const [fontSize, setFontSize] = useState<number>(30); // Default font size
+  const [fontSizeManuallyChanged, setFontSizeManuallyChanged] = useState(false);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -233,7 +243,7 @@ const EnhancedUploadTab = () => {
     return Boolean(current);
   };
 
-  // Check file duration for quota limits
+  // Check file duration for quota limits and extract video dimensions
   const checkFileDuration = (file: File) => {
     if (!file.type.startsWith('video/') && !file.type.startsWith('audio/')) {
       return;
@@ -245,6 +255,26 @@ const EnhancedUploadTab = () => {
     mediaElement.onloadedmetadata = () => {
       const duration = mediaElement.duration;
       setFileDuration(duration);
+      
+      // Extract video dimensions if it's a video file
+      if (file.type.startsWith('video/') && mediaElement instanceof HTMLVideoElement) {
+        const width = mediaElement.videoWidth;
+        const height = mediaElement.videoHeight;
+        
+        if (width > 0 && height > 0) {
+          // Calculate font size from dimensions if user hasn't manually changed it
+          if (!fontSizeManuallyChanged) {
+            const calculatedFontSize = calculateFontSizeFromDimensions(width, height);
+            setFontSize(calculatedFontSize);
+          }
+        }
+      } else {
+        // Audio file - use default font size if not manually changed
+        if (!fontSizeManuallyChanged) {
+          setFontSize(30); // Default for audio files
+        }
+      }
+      
       if (quotaData && duration > quotaData.limits.maxDurationPerVideo) {
         const maxMinutes = Math.floor(quotaData.limits.maxDurationPerVideo / 60);
         const fileMinutes = Math.floor(duration / 60);
@@ -288,6 +318,8 @@ const EnhancedUploadTab = () => {
       setUploadProgress(0);
       setIsUploading(false);
       setSelectedFile(null);
+      setFontSizeManuallyChanged(false);
+      setFontSize(30); // Reset to default
     },
     onError: (error: Error) => {
       console.error('Upload error:', error);
@@ -332,7 +364,7 @@ const EnhancedUploadTab = () => {
           target_language: data.translation ? (data.targetLanguage || 'en') : undefined,
         },
       },
-      subtitles: getSubtitleConfig(data.subtitleMode),
+      subtitles: getSubtitleConfig(data.subtitleMode, fontSize),
     };
 
     formData.append('config', JSON.stringify(config));
@@ -356,6 +388,7 @@ const EnhancedUploadTab = () => {
     if (files.length > 0) {
       const file = files[0];
       setSelectedFile(file);
+      setFontSizeManuallyChanged(false); // Reset manual change flag on new file
       checkFileDuration(file);
     }
   };
@@ -440,6 +473,7 @@ const EnhancedUploadTab = () => {
                     setSelectedFile(file || null);
                     setFileDuration(null);
                     setDurationError(null);
+                    setFontSizeManuallyChanged(false); // Reset manual change flag on new file
                     if (file) {
                       checkFileDuration(file);
                     }
@@ -637,6 +671,35 @@ const EnhancedUploadTab = () => {
               value={watch('subtitleMode') || 'burn'}
               onChange={(value: 'export' | 'soft' | 'burn') => setValue('subtitleMode', value)}
             />
+
+            {/* Font Size Slider - Only show when burn mode is selected */}
+            {watch('subtitleMode') === 'burn' && (
+              <div>
+                <label htmlFor="fontSize" className="block text-sm font-medium mb-2 text-off-white">
+                  Font Size: {fontSize}
+                </label>
+                <input
+                  id="fontSize"
+                  type="range"
+                  min="16"
+                  max="72"
+                  value={fontSize}
+                  onChange={(e) => {
+                    setFontSize(Number(e.target.value));
+                    setFontSizeManuallyChanged(true);
+                  }}
+                  className="w-full h-2 bg-glassmorphism rounded-lg appearance-none cursor-pointer accent-electric-amethyst"
+                  style={{
+                    background: `linear-gradient(to right, rgb(139, 92, 246) 0%, rgb(139, 92, 246) ${((fontSize - 16) / (72 - 16)) * 100}%, rgba(139, 92, 246, 0.3) ${((fontSize - 16) / (72 - 16)) * 100}%, rgba(139, 92, 246, 0.3) 100%)`
+                  }}
+                />
+                <div className="flex justify-between text-xs text-off-white/60 mt-1">
+                  <span>16</span>
+                  <span className="text-off-white/80 font-medium">{fontSize}</span>
+                  <span>72</span>
+                </div>
+              </div>
+            )}
 
             {translationEnabled && (
               <div className="mt-4">
