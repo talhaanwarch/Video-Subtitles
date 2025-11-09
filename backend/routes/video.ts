@@ -530,8 +530,6 @@ router.post('/:id/ai-content', internalAuthMiddleware, async (req: Request, res:
       }
     });
 
-    console.log(`AI content saved for video ${id}: title="${title.substring(0, 50)}...", summary="${summary.substring(0, 100)}...", subtitlesTextLen=${subtitlesText.length}`);
-
     res.json({
       success: true,
       aiContentId: aiContent.id,

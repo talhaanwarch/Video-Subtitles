@@ -110,10 +110,12 @@ const createUploadSchema = (availableOptions: AvailableOptions) => {
 type UploadForm = z.infer<ReturnType<typeof createUploadSchema>>;
 
 // Helper function to calculate font size from video dimensions
-const calculateFontSizeFromDimensions = (_width: number, height: number): number => {
-  // Formula: max(16, min(72, floor(height / 30)))
-  const fontSize = Math.max(16, Math.min(72, Math.floor(height / 30)));
-  console.log('fontSize', fontSize, 'width', _width, 'height', height);
+const calculateFontSizeFromDimensions = (width: number, height: number): number => {
+  // Formula: Based on width primarily, with height as secondary factor
+  // Larger width = larger font size, smaller width = smaller font size
+  // Uses weighted average: 70% width, 30% height to consider both dimensions
+  const fontSize = Math.max(16, Math.min(72, Math.floor((width * 0.7 + height * 0.3) / 35)));
+  console.log('fontSize', fontSize, 'width', width, 'height', height);
   return fontSize;
 };
 

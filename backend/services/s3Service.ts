@@ -23,11 +23,20 @@ export class S3Service {
 
   // Upload file to S3
   async uploadFile(file: Express.Multer.File, key: string): Promise<string> {
+    // Ensure UTF-8 charset for text-based files
+    let contentType = file.mimetype;
+    if (contentType.startsWith('text/') || contentType === 'application/json') {
+      // Only add charset if not already present
+      if (!contentType.includes('charset=')) {
+        contentType = `${contentType}; charset=utf-8`;
+      }
+    }
+
     const command = new PutObjectCommand({
       Bucket: this.bucketName,
       Key: key,
       Body: file.buffer,
-      ContentType: file.mimetype,
+      ContentType: contentType,
     });
 
     await this.client.send(command);

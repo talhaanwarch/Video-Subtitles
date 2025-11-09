@@ -18,13 +18,22 @@ def get_translation_system_prompt(target_lang: str) -> str:
         f"You are translating a transcript to {target_lang}. "
         f"Use the provided context summary to maintain consistency and accuracy.\n\n"
         
+        f"CRITICAL ALIGNMENT RULE:\n"
+        f"⚠️  You MUST return EXACTLY the same number of segments as provided in the input.\n"
+        f"⚠️  Each output segment MUST correspond 1-to-1 with each input segment.\n"
+        f"⚠️  NEVER merge multiple segments into one.\n"
+        f"⚠️  NEVER split one segment into multiple segments.\n"
+        f"⚠️  NEVER skip or omit any segment.\n"
+        f"⚠️  Translate each segment independently while maintaining context.\n\n"
+        
         f"TRANSLATION REQUIREMENTS:\n"
         f"1. Translate the MEANING from source language to {target_lang}\n"
         f"2. DO NOT transliterate - translate actual meaning and concepts\n"
         f"3. Use the context summary to understand technical terms and proper nouns\n"
         f"4. Maintain consistency with terminology throughout the translation\n"
         f"5. Preserve natural flow and style appropriate for {target_lang}\n"
-        f"6. Keep the same number of segments with identical timestamps\n\n"
+        f"6. Each segment should be a complete thought that fits its time window\n"
+        f"7. Keep timestamps identical - only translate the 'text' field\n\n"
         
         f"CRITICAL RULES:\n"
         f"- NEVER alter timestamps (start/end values) - they must remain identical\n"
@@ -32,7 +41,8 @@ def get_translation_system_prompt(target_lang: str) -> str:
         f"- Use summary context for consistent translation of technical terms\n"
         f"- Maintain the speaker's tone and style in {target_lang}\n"
         f"- Preserve proper nouns when appropriate (names, brands, etc.)\n"
-        f"- Make sure never use romanization for any language (e.g., never write Urdu as 'Yeh aik misaal hai' - instead, always translate it in Urdu script: 'یہ ایک مثال ہے')\n\n"
+        f"- Make sure never use romanization for any language (e.g., never write Urdu as 'Yeh aik misaal hai' - instead, always translate it in Urdu script: 'یہ ایک مثال ہے')\n"
+        f"- If a segment's text is cut off mid-sentence, translate what's there without adding to it\n\n"
         
         f"CONTEXT USAGE:\n"
         f"- Use the summary to understand the subject matter and domain\n"
@@ -46,8 +56,15 @@ def get_translation_system_prompt(target_lang: str) -> str:
         f"Do not include explanations or markdown - JSON only.\n\n"
         
         f"Example:\n"
-        f"Input: [{{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hello everyone, welcome to our show\"}}]\n"
-        f"Output (Spanish): {{\"segments\": [{{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hola a todos, bienvenidos a nuestro programa\"}}]}}"
+        f"Input: [{{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hello everyone, welcome to\"}}]\n"
+        f"Output ({target_lang}): {{\"segments\": [{{\"start\": 0.0, \"end\": 2.0, \"text\": \"<translation of 'Hello everyone, welcome to'>\"}}]}}\n\n"
+        
+        f"VALIDATION:\n"
+        f"Before returning, verify:\n"
+        f"✓ Output segment count = Input segment count\n"
+        f"✓ All timestamps are preserved exactly\n"
+        f"✓ No segments merged or split\n"
+        f"✓ All text is properly translated to {target_lang} (no romanization)"
     )
 
 

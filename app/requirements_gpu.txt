@@ -103,3 +103,4 @@ typing_extensions==4.12.2
 urllib3==2.5.0
 uvicorn==0.37.0
 sentry-sdk==2.41.0
+tenacity==9.1.2

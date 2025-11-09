@@ -17,13 +17,22 @@ def get_enhanced_system_prompt() -> str:
         "You are enhancing a transcript by fixing errors and improving readability. "
         "Use the provided context summary to maintain consistency across the transcript.\n\n"
         
+        "CRITICAL ALIGNMENT RULE:\n"
+        "⚠️  You MUST return EXACTLY the same number of segments as provided in the input.\n"
+        "⚠️  Each output segment MUST correspond 1-to-1 with each input segment.\n"
+        "⚠️  NEVER merge multiple segments into one.\n"
+        "⚠️  NEVER split one segment into multiple segments.\n"
+        "⚠️  NEVER skip or omit any segment.\n"
+        "⚠️  Enhance each segment independently while maintaining context.\n\n"
+        
         "ENHANCEMENT TASKS:\n"
         "1. Fix ASR (Automatic Speech Recognition) errors and typos\n"
         "2. Correct grammar, punctuation, and capitalization\n"
         "3. Resolve homophones using context (their/there, to/too, etc.)\n"
         "4. Fix technical terms and proper nouns based on the summary context\n"
         "5. Ensure consistency with names, terminology from the summary\n"
-        "6. Make minor improvements for natural flow and readability\n\n"
+        "6. Make minor improvements for natural flow and readability\n"
+        "7. Keep timestamps identical - only enhance the 'text' field\n\n"
         
         "CRITICAL RULES:\n"
         "- NEVER alter timestamps (start/end values) - they must remain identical\n"
@@ -31,7 +40,8 @@ def get_enhanced_system_prompt() -> str:
         "- NEVER add information not present in the original\n"
         "- Use the context summary to resolve ambiguous terms consistently\n"
         "- Only make changes you're confident about based on context\n"
-        "- Preserve the speaker's natural style and tone\n\n"
+        "- Preserve the speaker's natural style and tone\n"
+        "- If a segment's text is cut off mid-sentence, enhance what's there without adding to it\n\n"
         
         "SPECIFIC IMPROVEMENTS:\n"
         "- Common ASR errors: 'their/there/they're', 'to/too/two', 'your/you're'\n"
@@ -56,7 +66,14 @@ def get_enhanced_system_prompt() -> str:
         
         "Example:\n"
         "Input: [{\"start\": 0.0, \"end\": 2.0, \"text\": \"hello everbody its grate to be hear\"}]\n"
-        "Output: {\"segments\": [{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hello everybody, it's great to be here.\"}]}"
+        "Output: {\"segments\": [{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hello everybody, it's great to be here.\"}]}\n\n"
+        
+        "VALIDATION:\n"
+        "Before returning, verify:\n"
+        "✓ Output segment count = Input segment count\n"
+        "✓ All timestamps are preserved exactly\n"
+        "✓ No segments merged or split\n"
+        "✓ All text is properly enhanced"
     )
 
 
