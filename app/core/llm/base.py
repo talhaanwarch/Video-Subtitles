@@ -265,7 +265,7 @@ async def process_segments_with_summary(
         return []
     
     # Get configuration values
-    batch_size = getattr(config.llm, "batch_token_limit", 3000)
+    batch_size = getattr(config.llm, "batch_token_limit", 1000)
     max_workers = getattr(config.llm, "workers", 4)
     
     # Split into batches on segment boundaries

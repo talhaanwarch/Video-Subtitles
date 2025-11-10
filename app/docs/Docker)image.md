@@ -1,5 +1,5 @@
 # Create docker image
-docker build -f Dockerfile -t pyautovidifycpu .
+docker build -f Dockerfile.gpu -t pyautovidifygpu .
 
 
 docker run -d --name pyautovidify-container \
@@ -48,11 +48,11 @@ Enter your Docker Hub username and password when prompted.
 ## Step 2: Tag Your Image for Docker Hub
 Replace `yourusername` with your actual Docker Hub username:
 ```bash
-docker tag pyautovidify:latest talhaanwar/pyautovidify:v1
+docker tag pyautovidifygpu:latest talhaanwar/pyautovidify:latest
 ```
 
 ## Step 3: Push to Docker Hub
 ```bash
-docker push talhaanwar/pyautovidify:v1
+docker push talhaanwar/pyautovidify:latest
 ```
 

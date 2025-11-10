@@ -83,6 +83,22 @@ async def health_check():
         "node_api_url": os.getenv('NODE_API_URL')
     }
 
+@app.get("/speedtest")
+async def speedtest():
+    from internetspeedtest import SpeedTest
+    st = SpeedTest()
+    servers = st.get_servers()
+    best_server = st.find_best_server(servers)
+    ping, jitter = st.ping(best_server)
+    download_speed, bytes_downloaded = st.download(best_server)
+    upload_speed, bytes_uploaded = st.upload(best_server)
+    return {
+        "ping": ping,
+        "jitter": jitter,
+        "download_speed": download_speed,
+        "upload_speed": upload_speed
+    }
+
 @app.post("/process/video")
 async def process_video(
     request: ProcessVideoRequest,

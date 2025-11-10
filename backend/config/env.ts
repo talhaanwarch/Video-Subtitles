@@ -42,4 +42,5 @@ const envSchema  = z.object({
 export const env = envSchema.parse(process.env);
 
 console.log(`🌍 Environment: ${env.NODE_ENV}`);
-console.log(`🚀 Port: ${env.PORT}`);        
+console.log(`🚀 Port: ${env.PORT}`);  
+console.log(`Python Server API: ${env.CLOUD_PYTHON_API_URL}`);      
