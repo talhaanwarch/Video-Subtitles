@@ -74,3 +74,38 @@ export interface VideoResponse {
         name: string | null;
     };
 }
+
+// Chunked upload types
+export interface InitiateChunkedUploadRequest {
+    fileName: string;
+    fileSize: number;
+    mimeType: string;
+    title: string;
+    description?: string;
+    config?: ProcessingConfig;
+}
+
+export interface InitiateChunkedUploadResponse {
+    uploadId: string;
+    videoId: string;
+    chunkSize: number;
+    totalChunks: number;
+}
+
+export interface UploadChunkRequest {
+    chunkIndex: number;
+    chunkData: Buffer;
+}
+
+export interface UploadChunkResponse {
+    success: boolean;
+    chunkIndex: number;
+    uploadedChunks: number;
+    totalChunks: number;
+}
+
+export interface CompleteChunkedUploadResponse {
+    success: boolean;
+    videoId: string;
+    video: VideoResponse;
+}
