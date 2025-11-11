@@ -692,6 +692,9 @@ router.post("/upload/chunked/:uploadId/chunk", authMiddleware, chunkUpload.singl
   const authReq = req as AuthRequest;
   try {
     const { uploadId } = req.params;
+    if (!uploadId) {
+      return res.status(400).json({ error: 'Upload ID is required' });
+    }
     const chunkIndex = parseInt(req.body.chunkIndex, 10);
     const chunkData = req.file!.buffer;
 
@@ -714,9 +717,11 @@ router.post("/upload/chunked/:uploadId/chunk", authMiddleware, chunkUpload.singl
 // Complete chunked upload
 router.post("/upload/chunked/:uploadId/finalize", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
   const authReq = req as AuthRequest;
+  const { uploadId } = req.params;
+  if (!uploadId) {
+    return res.status(400).json({ error: 'Upload ID is required' });
+  }
   try {
-    const { uploadId } = req.params;
-
     // Complete the upload
     const { s3Key, videoId } = await chunkUploadService.completeUpload(uploadId);
 
@@ -864,6 +869,9 @@ router.post("/upload/chunked/:uploadId/abort", authMiddleware, async (req: Reque
   const authReq = req as AuthRequest;
   try {
     const { uploadId } = req.params;
+    if (!uploadId) {
+      return res.status(400).json({ error: 'Upload ID is required' });
+    }
 
     // Get upload state to verify ownership
     const state = await chunkUploadService.getUploadState(uploadId);

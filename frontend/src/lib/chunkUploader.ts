@@ -19,7 +19,6 @@ export interface ChunkUploadResult {
   error?: string;
 }
 
-const CHUNK_SIZE = 10 * 1024 * 1024; // 10MB per chunk
 const MAX_RETRIES = 3;
 const RETRY_DELAY = 1000; // 1 second
 
@@ -130,6 +129,10 @@ export async function uploadFileInChunks(options: ChunkUploadOptions): Promise<C
     uploadId = initResponse.data.uploadId;
     const { chunkSize, totalChunks } = initResponse.data;
 
+    if (!uploadId) {
+      throw new Error('Failed to initialize upload: uploadId is missing');
+    }
+
     // Step 2: Slice file into chunks
     const chunks = sliceFile(file, chunkSize);
     
@@ -140,29 +143,48 @@ export async function uploadFileInChunks(options: ChunkUploadOptions): Promise<C
     // Step 3: Upload chunks sequentially (or in parallel with concurrency limit)
     const CONCURRENT_CHUNKS = 3; // Upload 3 chunks at a time
     let uploadedChunks = 0;
+    const uploadResults: Array<{ chunkIndex: number; success: boolean; error?: string }> = [];
 
     for (let i = 0; i < chunks.length; i += CONCURRENT_CHUNKS) {
       const batch = chunks.slice(i, i + CONCURRENT_CHUNKS);
       const batchIndices = Array.from({ length: batch.length }, (_, j) => i + j);
 
       // Upload batch in parallel
-      await Promise.all(
+      const batchResults = await Promise.allSettled(
         batch.map(async (chunk, batchIndex) => {
           const chunkIndex = batchIndices[batchIndex];
-          await uploadChunkWithRetry(uploadId, chunkIndex, chunk);
-          uploadedChunks++;
-          
-          // Update progress
-          if (onChunkProgress) {
-            onChunkProgress(uploadedChunks, totalChunks);
-          }
-          
-          if (onProgress) {
-            const progress = Math.round((uploadedChunks / totalChunks) * 90); // 90% for chunks, 10% for finalization
-            onProgress(progress);
+          try {
+            await uploadChunkWithRetry(uploadId!, chunkIndex, chunk);
+            uploadedChunks++;
+            uploadResults.push({ chunkIndex, success: true });
+            
+            // Update progress
+            if (onChunkProgress) {
+              onChunkProgress(uploadedChunks, totalChunks);
+            }
+            
+            if (onProgress) {
+              const progress = Math.round((uploadedChunks / totalChunks) * 90); // 90% for chunks, 10% for finalization
+              onProgress(progress);
+            }
+          } catch (error: any) {
+            const errorMsg = error.response?.data?.error || error.message || 'Unknown error';
+            console.error(`Failed to upload chunk ${chunkIndex}:`, errorMsg);
+            uploadResults.push({ chunkIndex, success: false, error: errorMsg });
+            throw error; // Re-throw to be caught by Promise.allSettled
           }
         })
       );
+
+      // Check if any chunks in this batch failed
+      const failedChunks = batchResults
+        .map((result, idx) => ({ result, chunkIndex: batchIndices[idx] }))
+        .filter(({ result }) => result.status === 'rejected');
+      
+      if (failedChunks.length > 0) {
+        const failedIndices = failedChunks.map(({ chunkIndex }) => chunkIndex).join(', ');
+        throw new Error(`Failed to upload chunks: ${failedIndices}. Please try again.`);
+      }
     }
 
     // Step 4: Finalize upload
