@@ -1,5 +1,6 @@
 import multer from 'multer';
 import { Request } from 'express';
+import { QuotaService } from '../services/quotaService.js';
 
 // Define allowed MIME types for different contexts
 export const MIME_TYPES = {
@@ -37,6 +38,7 @@ export const MIME_TYPES = {
 
 export type MediaCategory = 'video' | 'audio' | 'subtitle' | 'unknown';
 
+// Default fallback values (used when userId is not available or as safety net)
 export const MAX_BYTES = {
   video: 1024 * 1024 * 250,   // 250MB
   audio: 1024 * 1024 * 100,   // 100MB
@@ -51,13 +53,82 @@ export function getMediaCategory(mime: string): MediaCategory {
   return 'unknown';
 }
 
-export function getMaxBytesForMime(mime: string): number {
+/**
+ * Get max bytes for a MIME type, optionally using user's tier limits from database
+ * @param mime - MIME type of the file
+ * @param userId - Optional user ID to fetch tier-specific limits from database
+ * @returns Maximum file size in bytes
+ */
+export async function getMaxBytesForMime(mime: string, userId?: string): Promise<number> {
   const cat = getMediaCategory(mime);
+  
+  // If userId is provided, fetch tier-specific limits from database
+  if (userId) {
+    try {
+      const quotaInfo = await QuotaService.getUserQuota(userId);
+      if (quotaInfo) {
+        if (cat === 'video') {
+          return quotaInfo.maxVideoSize;
+        } else if (cat === 'audio') {
+          return quotaInfo.maxAudioSize;
+        }
+        // For subtitle and unknown, use defaults
+      }
+    } catch (error) {
+      console.error('Error fetching quota for max bytes:', error);
+      // Fall through to defaults
+    }
+  }
+  
+  // Fallback to defaults
   return MAX_BYTES[cat] ?? MAX_BYTES.unknown;
 }
 
-// Map artifact types to a size budget; fall back to media-based if unknown
-export function getMaxBytesForArtifactType(artifactType?: string, mime?: string): number {
+/**
+ * Map artifact types to a size budget; fall back to media-based if unknown
+ * @param artifactType - Type of artifact (e.g., 'FINAL_VIDEO', 'AUDIO')
+ * @param mime - Optional MIME type for fallback
+ * @param userId - Optional user ID to fetch tier-specific limits from database
+ * @returns Maximum file size in bytes
+ */
+export async function getMaxBytesForArtifactType(
+  artifactType?: string, 
+  mime?: string, 
+  userId?: string
+): Promise<number> {
+  // If userId is provided, fetch tier-specific limits from database
+  if (userId) {
+    try {
+      const quotaInfo = await QuotaService.getUserQuota(userId);
+      if (quotaInfo) {
+        switch (artifactType) {
+          case 'FINAL_VIDEO':
+            return quotaInfo.maxVideoSize;
+          case 'AUDIO':
+          case 'VOCALS':
+            return quotaInfo.maxAudioSize;
+          case 'SUBTITLES_SRT':
+          case 'SUBTITLES_JSON':
+          case 'SUBTITLES_SRT_ENHANCED':
+          case 'SUBTITLES_JSON_ENHANCED':
+          case 'SUBTITLES_SRT_TRANSLATED':
+          case 'SUBTITLES_JSON_TRANSLATED':
+          case 'SUBTITLES_SUMMARY':
+            return MAX_BYTES.subtitle; // Subtitle size doesn't vary by tier
+          default:
+            if (mime) {
+              return getMaxBytesForMime(mime, userId);
+            }
+            return quotaInfo.maxVideoSize; // Default to video size for unknown
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching quota for artifact max bytes:', error);
+      // Fall through to defaults
+    }
+  }
+  
+  // Fallback to defaults
   switch (artifactType) {
     case 'FINAL_VIDEO':
       return MAX_BYTES.video;

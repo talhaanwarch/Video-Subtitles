@@ -13,6 +13,8 @@ async function main() {
       maxDurationPerVideo: 15 * 60, // 15 minutes in seconds
       maxAudiosPerMonth: 50,
       maxDurationPerAudio: 20 * 60, // 20 minutes in seconds
+      maxVideoSize: 1024 * 1024 * 250, // 250MB in bytes
+      maxAudioSize: 1024 * 1024 * 100, // 100MB in bytes
       customModel: false,
       tierFeatures: {
         features: {
@@ -43,6 +45,8 @@ async function main() {
       maxDurationPerVideo: 30 * 60, // 30 minutes in seconds
       maxAudiosPerMonth: 100,
       maxDurationPerAudio: 30 * 60, // 30 minutes in seconds
+      maxVideoSize: 1024 * 1024 * 250, // 250MB in bytes
+      maxAudioSize: 1024 * 1024 * 100, // 100MB in bytes
       customModel: false,
       tierFeatures: {
         features: {
@@ -73,6 +77,8 @@ async function main() {
       maxDurationPerVideo: 60 * 60, // 60 minutes in seconds
       maxAudiosPerMonth: 250,
       maxDurationPerAudio: 60 * 60, // 60 minutes in seconds
+      maxVideoSize: 1024 * 1024 * 250, // 250MB in bytes
+      maxAudioSize: 1024 * 1024 * 100, // 100MB in bytes
       customModel: false,
       tierFeatures: {
         features: {
@@ -103,6 +109,8 @@ async function main() {
       maxDurationPerVideo: 150 * 60, // 150 minutes in seconds
       maxAudiosPerMonth: 500,
       maxDurationPerAudio: 150 * 60, // 150 minutes in seconds
+      maxVideoSize: 1024 * 1024 * 250, // 250MB in bytes
+      maxAudioSize: 1024 * 1024 * 100, // 100MB in bytes
       customModel: true,
       tierFeatures: {
         features: {
