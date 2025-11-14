@@ -330,16 +330,52 @@ const EnhancedUploadTab = () => {
     },
   });
 
+  const chunkedUploadMutation = useMutation({
+    mutationFn: async (options: {
+      file: File;
+      fileName: string;
+      fileSize: number;
+      mimeType: string;
+      title: string;
+      description?: string;
+      config: any;
+    }) => {
+      const { uploadFileInChunks } = await import('../../lib/chunkUploader');
+      return uploadFileInChunks({
+        ...options,
+        onProgress: (progress) => {
+          setUploadProgress(progress);
+        },
+        onChunkProgress: (uploadedChunks, totalChunks) => {
+          // Optional: could show more detailed progress
+          console.log(`Uploaded ${uploadedChunks}/${totalChunks} chunks`);
+        },
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['videos'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics-summary'] });
+      reset();
+      setUploadProgress(0);
+      setIsUploading(false);
+      setSelectedFile(null);
+      setFontSizeManuallyChanged(false);
+      setFontSize(30); // Reset to default
+    },
+    onError: (error: Error) => {
+      console.error('Chunked upload error:', error);
+      setIsUploading(false);
+      setUploadProgress(0);
+    },
+  });
+
   const onSubmit = async (data: UploadForm) => {
     setIsUploading(true);
     setUploadProgress(0);
 
-    const formData = new FormData();
-    formData.append('video', data.media[0]);
-    formData.append('title', data.title);
-    if (data.description) {
-      formData.append('description', data.description);
-    }
+    const file = data.media[0];
+    const fileSize = file.size;
+    const { requiresChunkedUpload } = await import('../../lib/chunkUploader');
 
     const config = {
       video: {
@@ -369,8 +405,28 @@ const EnhancedUploadTab = () => {
       subtitles: getSubtitleConfig(data.subtitleMode, fontSize),
     };
 
-    formData.append('config', JSON.stringify(config));
-    uploadMutation.mutate(formData);
+    // Use chunked upload for files >= 100MB
+    if (requiresChunkedUpload(fileSize)) {
+      chunkedUploadMutation.mutate({
+        file,
+        fileName: file.name,
+        fileSize,
+        mimeType: file.type,
+        title: data.title,
+        description: data.description,
+        config,
+      });
+    } else {
+      // Use regular upload for smaller files
+      const formData = new FormData();
+      formData.append('video', file);
+      formData.append('title', data.title);
+      if (data.description) {
+        formData.append('description', data.description);
+      }
+      formData.append('config', JSON.stringify(config));
+      uploadMutation.mutate(formData);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent) => {

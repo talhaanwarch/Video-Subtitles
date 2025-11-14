@@ -7,10 +7,12 @@ import { videoStatusCacheMiddleware, videoListCacheMiddleware, videoArtifactsCac
 import { internalAuthMiddleware } from "../middleware/internalAuth.js";
 import prisma from "../lib/prisma.js";
 import { artifactUpload, getMaxBytesForMime } from "../middleware/upload.js";
-import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal  } from "../types/video.js";
+import { chunkUpload, validateChunkRequest } from "../middleware/chunkValidation.js";
+import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal, InitiateChunkedUploadRequest, InitiateChunkedUploadResponse, UploadChunkResponse, CompleteChunkedUploadResponse } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
+import { ChunkUploadService } from "../services/chunkUploadService.js";
 import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from "../utils/configValidation.js";
 import { VideoStatus } from "@prisma/client";
 import { QuotaService } from "../services/quotaService.js";
@@ -19,6 +21,7 @@ import { invalidateQuota, invalidateVideoList } from "../services/cacheInvalidat
 
 const router = Router();
 const storageService = new StorageService();
+const chunkUploadService = new ChunkUploadService();
   
 // Upload media (video or audio)
 router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", maxCount: 1 }, { name: "audio", maxCount: 1 }]), async (req: Request, res: Response, next: NextFunction) => {
@@ -580,6 +583,312 @@ router.get('/artifact/:id/url', authMiddleware, async (req: Request, res: Respon
   } catch (error) {
     console.error('Signed URL generation error:', error);
     res.status(500).json({ error: 'Failed to generate access URL' });
+  }
+});
+
+// Initialize chunked upload
+router.post("/upload/chunked/init", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { fileName, fileSize, mimeType, title, description, config }: InitiateChunkedUploadRequest = req.body;
+
+    // Validate required fields
+    if (!fileName || !fileSize || !mimeType || !title) {
+      return res.status(400).json({ error: 'Missing required fields: fileName, fileSize, mimeType, title' });
+    }
+
+    // Validate file size
+    const maxBytes = getMaxBytesForMime(mimeType);
+    if (fileSize > maxBytes) {
+      return res.status(400).json({ message: `File too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` });
+    }
+
+    // Check if file is large enough to require chunked upload (optional, but good for validation)
+    const CHUNKED_UPLOAD_THRESHOLD = 100 * 1024 * 1024; // 100MB
+    if (fileSize < CHUNKED_UPLOAD_THRESHOLD) {
+      return res.status(400).json({ error: 'File is too small for chunked upload. Use regular upload endpoint.' });
+    }
+
+    // Sanitize and validate config
+    let finalConfig: ProcessingConfig;
+    try {
+      finalConfig = sanitizeConfig(config || {});
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+
+    // Validate config against user's tier restrictions
+    try {
+      await validateConfigAgainstTier(finalConfig, authReq.user.id);
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+
+    // Get user quota info
+    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
+    if (!quotaInfo) {
+      return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
+
+    const videoId = randomUUID();
+    const isAudio = mimeType.startsWith('audio/');
+
+    // Create video record with status UPLOADING
+    const video = await prisma.video.create({
+      data: {
+        id: videoId,
+        title,
+        description: description || null,
+        fileName,
+        fileSize,
+        mimeType,
+        duration: 0,
+        s3Key: '', // Will be set after upload completes
+        userId: authReq.user.id,
+        status: VideoStatus.UPLOADING,
+        processingConfig: finalConfig,
+        tierAtUpload: quotaInfo.tier,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+          }
+        }
+      }
+    });
+
+    // Initialize chunked upload
+    const { uploadId, chunkSize, totalChunks } = await chunkUploadService.initiateUpload(
+      authReq.user.id,
+      videoId,
+      fileName,
+      fileSize,
+      mimeType
+    );
+
+    const response: InitiateChunkedUploadResponse = {
+      uploadId,
+      videoId,
+      chunkSize,
+      totalChunks,
+    };
+
+    res.status(201).json(response);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Upload a chunk
+router.post("/upload/chunked/:uploadId/chunk", authMiddleware, chunkUpload.single('chunk'), validateChunkRequest, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { uploadId } = req.params;
+    if (!uploadId) {
+      return res.status(400).json({ error: 'Upload ID is required' });
+    }
+    const chunkIndex = parseInt(req.body.chunkIndex, 10);
+    const chunkData = req.file!.buffer;
+
+    // Upload chunk
+    const result = await chunkUploadService.uploadChunk(uploadId, chunkIndex, chunkData);
+
+    const response: UploadChunkResponse = {
+      success: result.success,
+      chunkIndex,
+      uploadedChunks: result.uploadedChunks,
+      totalChunks: result.totalChunks,
+    };
+
+    res.json(response);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Complete chunked upload
+router.post("/upload/chunked/:uploadId/finalize", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
+  const { uploadId } = req.params;
+  if (!uploadId) {
+    return res.status(400).json({ error: 'Upload ID is required' });
+  }
+  try {
+    // Complete the upload
+    const { s3Key, videoId } = await chunkUploadService.completeUpload(uploadId);
+
+    // Get video record
+    const video = await prisma.video.findUnique({
+      where: { id: videoId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+          }
+        }
+      }
+    });
+
+    if (!video) {
+      return res.status(404).json({ error: 'Video not found' });
+    }
+
+    // Verify ownership
+    if (video.userId !== authReq.user.id) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    // Get quota info
+    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
+    if (!quotaInfo) {
+      return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
+
+    const isAudio = video.mimeType.startsWith('audio/');
+
+    // Check and increment quota BEFORE marking as uploaded
+    const quotaResult = await QuotaService.tryIncrementQuota(
+      authReq.user.id,
+      isAudio ? 'audio' : 'video'
+    );
+
+    if (!quotaResult.success) {
+      // Quota limit reached - abort upload and mark as failed
+      await chunkUploadService.abortUpload(uploadId).catch(err => {
+        console.error(`Failed to abort upload ${uploadId}:`, err);
+      });
+
+      await prisma.video.update({
+        where: { id: videoId },
+        data: {
+          status: VideoStatus.FAILED,
+          errorMessage: quotaResult.reason || 'Quota limit exceeded',
+          currentStep: `Monthly ${isAudio ? 'audio' : 'video'} quota exceeded`,
+          updatedAt: new Date()
+        }
+      });
+
+      return res.status(400).json({ error: quotaResult.reason || 'Quota limit exceeded' });
+    }
+
+    // Update video with S3 key and mark as uploaded
+    await prisma.video.update({
+      where: { id: videoId },
+      data: {
+        s3Key,
+        status: VideoStatus.UPLOADED,
+        currentStep: 'Upload completed',
+        updatedAt: new Date()
+      }
+    });
+
+    await invalidateQuota(authReq.user.id);
+    await invalidateVideoList(authReq.user.id);
+
+    // Start processing in background
+    const finalConfig = video.processingConfig as ProcessingConfig;
+    const cfgWithMime: ProcessingConfigInternal = {
+      ...finalConfig,
+      media: {
+        mime_type: video.mimeType,
+        is_audio_upload: isAudio
+      }
+    } as ProcessingConfigInternal;
+
+    // Fire-and-forget processing
+    videoProcessor.startProcessing(videoId, cfgWithMime).catch((err) => {
+      console.error('Background processing failed:', err);
+      // Refund quota on processing failure
+      const refundResult = isAudio
+        ? QuotaService.refundAudioQuota(authReq.user.id)
+        : QuotaService.refundVideoQuota(authReq.user.id);
+      
+      refundResult.then(result => {
+        if (result.success) {
+          console.log(`[Quota] Refunded ${isAudio ? 'audio' : 'video'} quota for failed processing of ${videoId}`);
+        }
+      });
+
+      prisma.video.update({
+        where: { id: videoId },
+        data: {
+          status: VideoStatus.FAILED,
+          errorMessage: err instanceof Error ? err.message : 'Processing failed',
+          currentStep: 'Processing failed',
+          updatedAt: new Date()
+        }
+      }).catch(updateErr => {
+        console.error('Failed to update video status after processing error:', updateErr);
+      });
+    });
+
+    const videoResponse: VideoResponse = {
+      id: video.id,
+      title: video.title,
+      description: video.description || "",
+      fileName: video.fileName,
+      fileSize: video.fileSize,
+      mimeType: video.mimeType,
+      duration: video.duration,
+      status: VideoStatus.UPLOADED,
+      progress: video.progress,
+      currentStep: 'Upload completed',
+      createdAt: video.createdAt,
+      user: (video as any).user,
+    };
+
+    const response: CompleteChunkedUploadResponse = {
+      success: true,
+      videoId,
+      video: videoResponse,
+    };
+
+    res.json(response);
+  } catch (error) {
+    // On error, try to abort the upload
+    try {
+      await chunkUploadService.abortUpload(uploadId);
+    } catch (abortError) {
+      console.error(`Failed to abort upload ${uploadId} after error:`, abortError);
+    }
+    next(error);
+  }
+});
+
+// Abort chunked upload (cleanup)
+router.post("/upload/chunked/:uploadId/abort", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { uploadId } = req.params;
+    if (!uploadId) {
+      return res.status(400).json({ error: 'Upload ID is required' });
+    }
+
+    // Get upload state to verify ownership
+    const state = await chunkUploadService.getUploadState(uploadId);
+    if (!state) {
+      return res.status(404).json({ error: 'Upload session not found' });
+    }
+
+    // Verify ownership
+    if (state.userId !== authReq.user.id) {
+      return res.status(403).json({ error: 'Unauthorized' });
+    }
+
+    await chunkUploadService.abortUpload(uploadId);
+
+    res.json({ success: true });
+  } catch (error) {
+    next(error);
   }
 });
 

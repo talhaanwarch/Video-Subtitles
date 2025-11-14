@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '../config/env.js';
 
@@ -58,6 +58,71 @@ export class S3Service {
     const command = new DeleteObjectCommand({
       Bucket: this.bucketName,
       Key: key,
+    });
+
+    await this.client.send(command);
+  }
+
+  // Create multipart upload
+  async createMultipartUpload(key: string, contentType: string): Promise<string> {
+    let finalContentType = contentType;
+    if (contentType.startsWith('text/') || contentType === 'application/json') {
+      if (!contentType.includes('charset=')) {
+        finalContentType = `${contentType}; charset=utf-8`;
+      }
+    }
+
+    const command = new CreateMultipartUploadCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      ContentType: finalContentType,
+    });
+
+    const response = await this.client.send(command);
+    if (!response.UploadId) {
+      throw new Error('Failed to create multipart upload: UploadId not returned');
+    }
+    return response.UploadId;
+  }
+
+  // Upload a part of multipart upload
+  async uploadPart(key: string, uploadId: string, partNumber: number, body: Buffer): Promise<string> {
+    const command = new UploadPartCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      UploadId: uploadId,
+      PartNumber: partNumber,
+      Body: body,
+    });
+
+    const response = await this.client.send(command);
+    if (!response.ETag) {
+      throw new Error(`Failed to upload part ${partNumber}: ETag not returned`);
+    }
+    return response.ETag;
+  }
+
+  // Complete multipart upload
+  async completeMultipartUpload(key: string, uploadId: string, parts: Array<{ PartNumber: number; ETag: string }>): Promise<string> {
+    const command = new CompleteMultipartUploadCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      UploadId: uploadId,
+      MultipartUpload: {
+        Parts: parts.sort((a, b) => a.PartNumber - b.PartNumber),
+      },
+    });
+
+    await this.client.send(command);
+    return key;
+  }
+
+  // Abort multipart upload
+  async abortMultipartUpload(key: string, uploadId: string): Promise<void> {
+    const command = new AbortMultipartUploadCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      UploadId: uploadId,
     });
 
     await this.client.send(command);
