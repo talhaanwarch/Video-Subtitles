@@ -134,6 +134,9 @@ router.post('/upload-artifact/chunked/init', internalAuthMiddleware, async (req:
 router.post('/upload-artifact/chunked/:uploadId/chunk', internalAuthMiddleware, chunkUpload.single('chunk'), validateChunkRequest, async (req: Request, res: Response) => {
     try {
         const { uploadId } = req.params;
+        if (!uploadId) {
+            return res.status(400).json({ error: 'uploadId is required' });
+        }
         const chunkIndex = parseInt(req.body.chunkIndex, 10);
         const chunkData = req.file!.buffer;
 
