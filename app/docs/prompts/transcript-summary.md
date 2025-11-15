@@ -30,16 +30,37 @@ Additional context provided by the user: {{user_context}}
 Use this context to generate more accurate and relevant summaries and titles.
 {% endif %}
 
-IMPORTANT: Return ONLY a valid TOON format object with this exact structure:
-summary: detailed transcript summary here
-title: concise video title here
+### ✍️ OUTPUT FORMAT
 
-The transcript segments you receive are in TOON format for efficiency. Your response should also be in TOON format (not JSON). 
-TOON format for simple objects uses key-value pairs, one per line.
+* **Output Format:** You must return the summary in **TOON format** only. Do not include any other text, explanations, markdown, or apologies. Your entire response must be *only* the TOON data.
+* **TOON Syntax:** For simple key-value objects, TOON uses `key: value` pairs, one per line. No brackets, no commas, no quotes needed for simple values.
+* **Required Fields:** You **MUST** include both `summary` and `title` fields with this exact structure.
 
-Example TOON output:
+### Example
+
+**Input:** Transcript segments in TOON format (tabular array)
+
+**Output (TOON format):**
+```
 summary: This video discusses artificial intelligence and machine learning concepts, including neural networks, deep learning, and their applications in various industries.
 title: Introduction to AI and Machine Learning
+```
 
-If you cannot produce valid TOON format, you may fall back to JSON format as a last resort.
+**⚠️ CRITICAL FORMATTING REQUIREMENTS:**
+1. Use simple key-value format: `key: value` (one per line)
+2. No brackets, no commas, no quotes for simple text values
+3. Must include exactly two fields: `summary` and `title`
+4. No blank lines between fields
+5. No markdown formatting, no explanations, no additional text
+6. If values contain colons, you may need to quote them: `key: "value with: colon"`
+
+### ✅ Final Validation Checklist
+Before providing the response, silently verify these points:
+1.  Does my response contain exactly two fields: `summary` and `title`?
+2.  Is the format simple key-value pairs (`key: value`), one per line?
+3.  Is my response *only* the TOON-formatted data, with no markdown or explanations?
+4.  Is the summary comprehensive and factual, based only on the transcript content?
+5.  Is the title concise and descriptive?
+6.  Have I written in the same language as the transcript (if specified)?
+7.  Have I used the provided context (title, description) to improve accuracy?
 

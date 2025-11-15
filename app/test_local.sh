@@ -3,9 +3,9 @@
 curl -X POST http://localhost:8001/transcribe/path \
   -H "Content-Type: application/json" \
   -d '{
-    "video_path": "/home/talha/Videos/test.mp4",
+    "video_path": "/home/talha/Videos/chinese_test.mp4",
     "config": {
-      "video": {"input_language": "en"},
+      "video": {"input_language": "zh"},
       "audio": {"separation": {"enabled": false}},
       "asr": {"backend": "local_whisper"},
       "subtitles": {"enabled": true, "mode": "burn"},

@@ -36,8 +36,9 @@ def _parse_summary_response(content: str) -> Tuple[Optional[str], Optional[str]]
     # Try TOON format first
     try:
         logger.info("Attempting to parse summary response as TOON format for summary...")
+        #print(f"Summary response before decoding: {content}")
         data = toon.decode(content)
-        
+        #print(f"Summary response after decoded: {data}")
         if isinstance(data, dict):
             summary_value = data.get("summary", "")
             title_value = data.get("title", "")

@@ -100,7 +100,7 @@ async def _call_llm_api(
         temperature: Sampling temperature
     
     Returns:
-        Parsed response data (dict with 'segments' key or list of segments)
+        Raw response content string from LLM
     
     Raises:
         ValueError: If API returns empty/invalid response
@@ -184,16 +184,12 @@ async def _process_and_validate_batch(
     
     parsed_data = convert_toon_to_json(content,batch)
     
-    # Extract segments from parsed_data (could be dict with 'segments' key or list)
-    if isinstance(parsed_data, dict) and "segments" in parsed_data:
-        processed_segments = parsed_data["segments"]
-    elif isinstance(parsed_data, list):
-        processed_segments = parsed_data
-    else:
-        raise ValueError(f"Unexpected parsed_data format: {type(parsed_data)}")
+    # parsed_data should be a list of segments
+    if not isinstance(parsed_data, list):
+        raise ValueError(f"Unexpected parsed_data format: expected list, got {type(parsed_data)}")
     
     # Validate and align (raises SegmentCountMismatchError if count doesn't match)
-    return validate_and_align_segments(batch, processed_segments)
+    return validate_and_align_segments(batch, parsed_data)
 
 
 async def process_single_with_llm(
@@ -254,29 +250,19 @@ async def process_single_with_llm(
     except SegmentCountMismatchError as e:
         logger.error(
             f"❌ SEGMENT COUNT MISMATCH AFTER ALL 3 RETRY ATTEMPTS: {e}\n"
-            f"   Batch size: {len(batch)} segments\n"
-            f"   Model: {config.llm.model}\n"
             f"   Falling back to original segments to preserve data integrity."
         )
         return batch
     except ValueError as e:
         # Log input batch info for debugging
-        batch_preview = json.dumps(batch[:2], ensure_ascii=False, indent=2) if batch else "[]"
         logger.error(
             f"❌ Failed to parse TOON/JSON response: {e}\n"
-            f"   Batch size: {len(batch)} segments\n"
-            f"   Model: {config.llm.model}\n"
-            f"   Input batch preview (first 2 segments):\n{batch_preview}"
         )
         return batch
     except Exception as e:
         # Log input batch info for debugging
-        batch_preview = json.dumps(batch[:2], ensure_ascii=False, indent=2) if batch else "[]"
         logger.error(
             f"❌ LLM processing failed after retries: {e}\n"
-            f"   Batch size: {len(batch)} segments\n"
-            f"   Model: {config.llm.model}\n"
-            f"   Input batch preview (first 2 segments):\n{batch_preview}"
         )
         return batch
 
