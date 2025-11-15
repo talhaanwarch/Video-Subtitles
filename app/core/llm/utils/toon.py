@@ -12,7 +12,7 @@ import toon_format as toon
 from core.utils.logger import logger
 
 
-def encode_segments_to_toon(segments: List[Dict[str, Any]]) -> str:
+def convert_json_to_toon(segments: List[Dict[str, Any]]) -> str:
     """
     Convert a list of subtitle segments to TOON format using the toon library.
     
@@ -87,7 +87,7 @@ def decode_toon_to_segments(toon_string: str) -> List[Dict[str, Any]]:
         raise ValueError(f"TOON decoding failed: {e}")
 
 
-def parse_llm_response(response_content: str) -> Dict[str, Any]:
+def convert_toon_to_json(response_content: str) -> Dict[str, Any]:
     """
     Parse LLM response, trying TOON format first, then falling back to JSON.
     
@@ -114,42 +114,4 @@ def parse_llm_response(response_content: str) -> Dict[str, Any]:
         logger.warning(f"⚠️  TOON parsing failed: {toon_error}")
         logger.info("Falling back to JSON parsing...")
     
-    # Fallback to JSON parsing
-    try:
-        # Try to extract JSON from the response
-        # Look for JSON object between first { and last }
-        import re
-        pattern = r"\{.*\}"
-        match = re.search(pattern, response_content, re.DOTALL)
-        
-        if not match:
-            raise ValueError("No JSON object found in response")
-        
-        json_str = match.group()
-        data = json.loads(json_str)
-        
-        logger.info("✅ JSON parsing successful (fallback)")
-        
-        # Return the data as-is (could be dict with 'segments' key or list)
-        if isinstance(data, dict) and "segments" in data:
-            return data
-        elif isinstance(data, list):
-            return {"segments": data}
-        else:
-            return data
-            
-    except Exception as json_error:
-        logger.error(f"❌ JSON parsing also failed: {json_error}")
-        raise ValueError(
-            f"Failed to parse LLM response. TOON error: {toon_error}. JSON error: {json_error}"
-        )
-
-
-def encode_segments_with_wrapper(segments: List[Dict[str, Any]]) -> str:
-    """
-    Encode segments to TOON with a wrapper object (if needed for compatibility).
-    
-    Currently just calls encode_segments_to_toon, but kept for future flexibility.
-    """
-    return encode_segments_to_toon(segments)
-
+ 

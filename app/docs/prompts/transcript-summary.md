@@ -1,5 +1,7 @@
 You are creating a comprehensive summary of a transcript for context in subsequent processing. 
-Your summary will be used to help maintain consistency during enhancement and translation tasks. 
+Your summary will be used to help maintain consistency during enhancement and translation tasks.
+
+The transcript segments are provided in TOON format (Token-Oriented Object Notation) for efficiency. 
 
 Focus on:
 - Main topics and themes discussed
@@ -28,6 +30,16 @@ Additional context provided by the user: {{user_context}}
 Use this context to generate more accurate and relevant summaries and titles.
 {% endif %}
 
-IMPORTANT: Return ONLY a valid JSON object with this exact structure: 
-{"summary": "detailed transcript summary here", "title": "concise video title here"}
+IMPORTANT: Return ONLY a valid TOON format object with this exact structure:
+summary: detailed transcript summary here
+title: concise video title here
+
+The transcript segments you receive are in TOON format for efficiency. Your response should also be in TOON format (not JSON). 
+TOON format for simple objects uses key-value pairs, one per line.
+
+Example TOON output:
+summary: This video discusses artificial intelligence and machine learning concepts, including neural networks, deep learning, and their applications in various industries.
+title: Introduction to AI and Machine Learning
+
+If you cannot produce valid TOON format, you may fall back to JSON format as a last resort.
 

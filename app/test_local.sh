@@ -6,7 +6,7 @@ curl -X POST http://localhost:8001/transcribe/path \
     "video_path": "/home/talha/Videos/short_test.mp4",
     "config": {
       "video": {"input_language": "en"},
-      "audio": {"separation": {"enabled": true}},
+      "audio": {"separation": {"enabled": false}},
       "asr": {"backend": "local_whisper"},
       "subtitles": {"enabled": true, "mode": "burn"},
       "llm": {
