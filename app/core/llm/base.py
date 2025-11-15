@@ -193,11 +193,19 @@ async def process_batch_with_llm(
     batch: List[Dict[str, Any]],
     system_prompt: str,
     summary: str,
-    config: ProcessingConfig
+    config: ProcessingConfig,
+    subtitle_language: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Process a single batch of segments with LLM.
     Includes retry mechanism for both API failures and segment count mismatches.
+    
+    Args:
+        batch: List of segments to process
+        system_prompt: System prompt for the LLM
+        summary: Context summary
+        config: Processing configuration
+        subtitle_language: Optional source language of the subtitles
     """
     api_key, base_url = resolve_llm_credentials(config)
     if not api_key:
@@ -246,7 +254,8 @@ async def process_segments_with_summary(
     segments: List[Dict[str, Any]],
     config: ProcessingConfig,
     system_prompt: str,
-    summary: Optional[str] = None
+    summary: Optional[str] = None,
+    subtitle_language: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Process segments using batching with summary context.
@@ -257,6 +266,7 @@ async def process_segments_with_summary(
         config: Processing configuration
         system_prompt: System prompt for the LLM
         summary: Pre-generated summary (if None, will generate one)
+        subtitle_language: Optional source language of the subtitles
     
     Returns:
         Processed segments with preserved timestamps and exact alignment
@@ -281,7 +291,7 @@ async def process_segments_with_summary(
     async def process_single_batch(batch_data):
         batch_idx, batch = batch_data
         logger.info(f"Processing batch {batch_idx + 1}/{len(batches)} ({len(batch)} segments)")
-        return await process_batch_with_llm(batch, system_prompt, summary, config)
+        return await process_batch_with_llm(batch, system_prompt, summary, config, subtitle_language)
     
     if len(batches) > 1 and max_workers > 1:
         # Parallel processing using asyncio.gather()

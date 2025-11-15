@@ -11,11 +11,16 @@ from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
 
-def get_enhanced_system_prompt() -> str:
+def get_enhanced_system_prompt(subtitle_language: Optional[str] = None) -> str:
     """Generate system prompt for transcript enhancement with summary context."""
+    language_context = ""
+    if subtitle_language:
+        language_context = f"\n\nSOURCE LANGUAGE: The transcript is in {subtitle_language}. Ensure all enhancements maintain the original language and script."
+    
     return (
         "You are enhancing a transcript by fixing errors and improving readability. "
-        "Use the provided context summary to maintain consistency across the transcript.\n\n"
+        "Use the provided context summary to maintain consistency across the transcript."
+        + language_context + "\n\n"
         
         "CRITICAL ALIGNMENT RULE:\n"
         "⚠️  You MUST return EXACTLY the same number of segments as provided in the input.\n"
@@ -82,7 +87,8 @@ def get_enhanced_system_prompt() -> str:
 async def enhance_with_llm(
     segments: List[Dict[str, Any]],
     config: ProcessingConfig,
-    summary: Optional[str] = None
+    summary: Optional[str] = None,
+    subtitle_language: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Enhance transcript segments using LLM with summary context.
@@ -91,6 +97,7 @@ async def enhance_with_llm(
         segments: List of transcript segments to enhance
         config: Processing configuration
         summary: Pre-generated summary for context (if None, will generate one)
+        subtitle_language: Optional source language of the subtitles
     
     Returns:
         Enhanced segments with preserved timestamps
@@ -101,12 +108,13 @@ async def enhance_with_llm(
     logger.info(f"Starting enhancement of {len(segments)} segments")
     
     # Use the new simplified processing function
-    system_prompt = get_enhanced_system_prompt()
+    system_prompt = get_enhanced_system_prompt(subtitle_language)
     enhanced_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
         system_prompt=system_prompt,
-        summary=summary
+        summary=summary,
+        subtitle_language=subtitle_language
     )
     
     logger.info(f"Enhancement completed for {len(enhanced_segments)} segments")
@@ -118,7 +126,8 @@ async def enhance_subtitles_with_llm(
     json_path: Path, 
     work_dir: Path, 
     config: ProcessingConfig, 
-    summary: Optional[str] = None
+    summary: Optional[str] = None,
+    subtitle_language: Optional[str] = None
 ) -> Path:
     """
     Enhance subtitles from JSON file and save enhanced version.
@@ -128,6 +137,7 @@ async def enhance_subtitles_with_llm(
         work_dir: Working directory for output
         config: Processing configuration
         summary: Optional pre-generated summary for consistency
+        subtitle_language: Optional source language of the subtitles
         
     Returns:
         Path to enhanced JSON file
@@ -139,7 +149,7 @@ async def enhance_subtitles_with_llm(
     logger.info(f"Loaded {len(segments)} segments from JSON")
     
     # Enhance segments using LLM with optional pre-generated summary
-    enhanced_segments = await enhance_with_llm(segments, config, summary=summary)
+    enhanced_segments = await enhance_with_llm(segments, config, summary=summary, subtitle_language=subtitle_language)
     
     # Save enhanced segments to new JSON file
     enhanced_json_path = work_dir / "subtitles_enhanced.json"
