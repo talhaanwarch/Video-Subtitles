@@ -7,6 +7,8 @@ export interface UserQuotaInfo {
   maxDurationPerVideo: number;
   maxAudiosPerMonth: number;
   maxDurationPerAudio: number;
+  maxVideoSize: number;
+  maxAudioSize: number;
   customModel: boolean;
   monthlyVideosUsed: number;
   monthlyAudiosUsed: number;
@@ -74,6 +76,8 @@ export class QuotaService {
       maxDurationPerVideo: quota.maxDurationPerVideo,
       maxAudiosPerMonth: quota.maxAudiosPerMonth,
       maxDurationPerAudio: quota.maxDurationPerAudio,
+      maxVideoSize: quota.maxVideoSize,
+      maxAudioSize: quota.maxAudioSize,
       customModel: quota.customModel,
       monthlyVideosUsed: userQuota.monthlyVideosUsed,
       monthlyAudiosUsed: userQuota.monthlyAudiosUsed,
@@ -332,6 +336,8 @@ export class QuotaService {
       maxDurationPerVideo: quota.maxDurationPerVideo,
       maxAudiosPerMonth: quota.maxAudiosPerMonth,
       maxDurationPerAudio: quota.maxDurationPerAudio,
+      maxVideoSize: quota.maxVideoSize,
+      maxAudioSize: quota.maxAudioSize,
       customModel: quota.customModel,
     };
   }

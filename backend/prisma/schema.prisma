@@ -124,6 +124,8 @@ model Quota {
   maxDurationPerVideo   Int      @map("max_duration_per_video") // in seconds
   maxAudiosPerMonth     Int      @default(0) @map("max_audios_per_month")
   maxDurationPerAudio   Int      @default(0) @map("max_duration_per_audio") // in seconds
+  maxVideoSize          Int      @default(262144000) @map("max_video_size") // in bytes, default 250MB (1024 * 1024 * 250)
+  maxAudioSize          Int      @default(104857600) @map("max_audio_size") // in bytes, default 100MB (1024 * 1024 * 100)
   customModel           Boolean  @default(false) @map("custom_model")
   tierFeatures          Json?    @map("tier_features") // JSON field for feature allowances
   createdAt             DateTime @default(now()) @map("created_at")

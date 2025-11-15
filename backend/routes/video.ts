@@ -72,16 +72,16 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
       ? storageService.buildAudioPath(authReq.user.id, videoId, uploadedFile.originalname)
       : storageService.buildVideoPath(authReq.user.id, videoId, uploadedFile.originalname);
 
-    // Enforce size limits using centralized helper
-    const maxBytes = getMaxBytesForMime(uploadedFile.mimetype);
-    if (uploadedFile.size > maxBytes) {
-      return res.status(400).json({ message: `File too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` });
-    }
-
     // Get user tier for auditing (quota will be checked atomically later)
     const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
     if (!quotaInfo) {
       return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
+
+    // Enforce size limits using user's tier-specific limits
+    const maxBytes = await getMaxBytesForMime(uploadedFile.mimetype, authReq.user.id);
+    if (uploadedFile.size > maxBytes) {
+      return res.status(400).json({ message: `File too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` });
     }
 
     let duration = 0;
@@ -597,8 +597,14 @@ router.post("/upload/chunked/init", authMiddleware, async (req: Request, res: Re
       return res.status(400).json({ error: 'Missing required fields: fileName, fileSize, mimeType, title' });
     }
 
-    // Validate file size
-    const maxBytes = getMaxBytesForMime(mimeType);
+    // Get user quota info first to get tier-specific limits
+    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
+    if (!quotaInfo) {
+      return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
+
+    // Validate file size using user's tier-specific limits
+    const maxBytes = await getMaxBytesForMime(mimeType, authReq.user.id);
     if (fileSize > maxBytes) {
       return res.status(400).json({ message: `File too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` });
     }
@@ -628,12 +634,6 @@ router.post("/upload/chunked/init", authMiddleware, async (req: Request, res: Re
         return res.status(400).json({ message: error.message });
       }
       throw error;
-    }
-
-    // Get user quota info
-    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
-    if (!quotaInfo) {
-      return res.status(500).json({ error: 'Failed to retrieve user quota' });
     }
 
     const videoId = randomUUID();

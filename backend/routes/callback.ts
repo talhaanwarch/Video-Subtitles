@@ -84,15 +84,7 @@ router.post('/upload-artifact/chunked/init', internalAuthMiddleware, async (req:
 
         const artifactTypeEnum = artifact_type as ArtifactType;
 
-        // Validate file size
-        const maxBytes = getMaxBytesForArtifactType(artifact_type, mime_type);
-        if (file_size > maxBytes) {
-            return res.status(400).json({ 
-                error: `Artifact too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` 
-            });
-        }
-
-        // Get video to get user ID
+        // Get video to get user ID (needed for tier-specific limits)
         const video = await prisma.video.findUnique({
             where: { id: video_id },
             select: { userId: true }
@@ -100,6 +92,14 @@ router.post('/upload-artifact/chunked/init', internalAuthMiddleware, async (req:
 
         if (!video) {
             return res.status(404).json({ error: 'Video not found' });
+        }
+
+        // Validate file size using user's tier-specific limits
+        const maxBytes = await getMaxBytesForArtifactType(artifact_type, mime_type, video.userId);
+        if (file_size > maxBytes) {
+            return res.status(400).json({ 
+                error: `Artifact too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` 
+            });
         }
 
         // Parse execution time (optional)
@@ -134,6 +134,9 @@ router.post('/upload-artifact/chunked/init', internalAuthMiddleware, async (req:
 router.post('/upload-artifact/chunked/:uploadId/chunk', internalAuthMiddleware, chunkUpload.single('chunk'), validateChunkRequest, async (req: Request, res: Response) => {
     try {
         const { uploadId } = req.params;
+        if (!uploadId) {
+            return res.status(400).json({ error: 'uploadId is required' });
+        }
         const chunkIndex = parseInt(req.body.chunkIndex, 10);
         const chunkData = req.file!.buffer;
 
@@ -246,11 +249,21 @@ router.post('/upload-artifact', internalAuthMiddleware, artifactUpload.single('f
         // Convert string to ArtifactType enum
         const artifactTypeEnum = artifact_type as ArtifactType;
 
+        // Get video to get user ID (needed for tier-specific limits)
+        const video = await prisma.video.findUnique({
+            where: { id: video_id },
+            select: { userId: true }
+        });
+
+        if (!video) {
+            return res.status(404).json({ error: 'Video not found' });
+        }
+
         // Parse execution time (optional)
         const executionTime = execution_time_minutes ? parseFloat(execution_time_minutes) : null;
 
-        // Enforce centralized per-artifact size limits
-        const maxBytes = getMaxBytesForArtifactType(artifact_type, file.mimetype);
+        // Enforce centralized per-artifact size limits using user's tier-specific limits
+        const maxBytes = await getMaxBytesForArtifactType(artifact_type, file.mimetype, video.userId);
         if (file.size > maxBytes) {
             return res.status(400).json({ 
                 error: `Artifact too large for type. Max ${Math.floor(maxBytes / (1024*1024))}MB` 

@@ -19,8 +19,9 @@ import { SUPPORTED_LANGUAGES } from '@/constants/languages';
 import SubtitleOptions from './SubtitleOptions';
 import EnhancementOptions from './EnhancementOptions';
 
-// File validation constants
-const MAX_FILE_SIZE = 250 * 1024 * 1024; // 250MB
+// File validation constants - defaults (will be overridden by quota data)
+const DEFAULT_MAX_VIDEO_SIZE = 250 * 1024 * 1024; // 250MB
+const DEFAULT_MAX_AUDIO_SIZE = 100 * 1024 * 1024; // 100MB
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/avi', 'video/mov', 'video/mkv', 'video/webm'];
 const ALLOWED_AUDIO_TYPES = ['audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/m4a', 'audio/flac', 'audio/aac'];
 const ALLOWED_TYPES = [...ALLOWED_VIDEO_TYPES, ...ALLOWED_AUDIO_TYPES];
@@ -30,6 +31,8 @@ interface QuotaData {
   limits: {
     maxVideosPerMonth: number;
     maxDurationPerVideo: number;
+    maxVideoSize: number;
+    maxAudioSize: number;
     customModel: boolean;
   };
   usage: {
@@ -69,24 +72,41 @@ interface AvailableOptions {
   llmModels: string[];
 }
 
-// Custom file validation
-const fileValidation = z.any().refine((files) => files && files.length > 0, 'Media file is required')
-  .refine((files) => {
-    const file = files[0];
-    return file && file.size <= MAX_FILE_SIZE;
-  }, `File size must be less than ${MAX_FILE_SIZE / (1024 * 1024)}MB`)
-  .refine((files) => {
-    const file = files[0];
-    const isValid = file && ALLOWED_TYPES.includes(file.type);
-    return isValid;
-  }, `File type not supported. Allowed: ${ALLOWED_TYPES.join(', ')}`);
+// Helper function to get max file size based on file type and quota
+const getMaxFileSize = (fileType: string, quotaData: QuotaData | undefined): number => {
+  if (!quotaData) {
+    // Fallback to defaults if quota data not loaded
+    return fileType.startsWith('video/') ? DEFAULT_MAX_VIDEO_SIZE : DEFAULT_MAX_AUDIO_SIZE;
+  }
+  return fileType.startsWith('video/') ? quotaData.limits.maxVideoSize : quotaData.limits.maxAudioSize;
+};
+
+// Custom file validation - needs to be created dynamically based on quota data
+const createFileValidation = (quotaData: QuotaData | undefined) => {
+  const maxVideoSizeMB = quotaData ? Math.floor(quotaData.limits.maxVideoSize / (1024 * 1024)) : Math.floor(DEFAULT_MAX_VIDEO_SIZE / (1024 * 1024));
+  const maxAudioSizeMB = quotaData ? Math.floor(quotaData.limits.maxAudioSize / (1024 * 1024)) : Math.floor(DEFAULT_MAX_AUDIO_SIZE / (1024 * 1024));
+  
+  return z.any()
+    .refine((files: FileList | File[]) => files && files.length > 0, 'Media file is required')
+    .refine((files: FileList | File[]) => {
+      const file = files[0];
+      if (!file) return false;
+      const maxSize = getMaxFileSize(file.type, quotaData);
+      return file.size <= maxSize;
+    }, `File size must be less than ${maxVideoSizeMB}MB for video or ${maxAudioSizeMB}MB for audio`)
+    .refine((files: FileList | File[]) => {
+      const file = files[0];
+      const isValid = file && ALLOWED_TYPES.includes(file.type);
+      return isValid;
+    }, `File type not supported. Allowed: ${ALLOWED_TYPES.join(', ')}`);
+};
 
 // Dynamic schema generator
-const createUploadSchema = (availableOptions: AvailableOptions) => {
+const createUploadSchema = (availableOptions: AvailableOptions, quotaData?: QuotaData) => {
   return z.object({
     title: z.string().min(1, 'Title is required'),
     description: z.string().optional(),
-    media: fileValidation,
+    media: createFileValidation(quotaData),
     inputLanguage: z.string().min(1, 'Input language is required'),
     context: z.string().optional(),
     vocalSeparation: z.boolean(),
@@ -183,8 +203,8 @@ const EnhancedUploadTab = () => {
     refetchInterval: 60000,
   });
 
-  // Create dynamic schema based on available options
-  const uploadSchema = React.useMemo(() => createUploadSchema(availableOptions), [availableOptions]);
+  // Create dynamic schema based on available options and quota data
+  const uploadSchema = React.useMemo(() => createUploadSchema(availableOptions, quotaData), [availableOptions, quotaData]);
 
   const {
     register,
@@ -565,7 +585,12 @@ const EnhancedUploadTab = () => {
                   {selectedFile ? selectedFile.name : 'Drop your media file here or click to browse'}
                 </p>
                 <p className="text-sm text-off-white/70">
-                  Supports MP4, AVI, MOV, MKV, WebM, MP3, WAV, M4A, FLAC, AAC (Max 100MB)
+                  Supports MP4, AVI, MOV, MKV, WebM, MP3, WAV, M4A, FLAC, AAC
+                  {quotaData && (
+                    <> (Max {quotaData.limits.maxVideoSize > quotaData.limits.maxAudioSize 
+                      ? `${Math.floor(quotaData.limits.maxVideoSize / (1024 * 1024))}MB video`
+                      : `${Math.floor(quotaData.limits.maxAudioSize / (1024 * 1024))}MB audio`})</>
+                  )}
                 </p>
               </div>
             </div>
@@ -594,7 +619,7 @@ const EnhancedUploadTab = () => {
                   </p>
                 </div>
                 <div className="flex items-center space-x-2">
-                  {selectedFile.size > MAX_FILE_SIZE && (
+                  {selectedFile && quotaData && selectedFile.size > getMaxFileSize(selectedFile.type, quotaData) && (
                     <div className="flex items-center text-destructive">
                       <AlertCircle className="h-4 w-4" />
                     </div>

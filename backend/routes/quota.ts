@@ -24,6 +24,8 @@ router.get('/usage-limits', authMiddleware, quotaCacheMiddleware, async (req: Re
           maxDurationPerVideo: quotaInfo.maxDurationPerVideo,
           maxAudiosPerMonth: quotaInfo.maxAudiosPerMonth,
           maxDurationPerAudio: quotaInfo.maxDurationPerAudio,
+          maxVideoSize: quotaInfo.maxVideoSize,
+          maxAudioSize: quotaInfo.maxAudioSize,
           customModel: quotaInfo.customModel,
         },
         usage: {
