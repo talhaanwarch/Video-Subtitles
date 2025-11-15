@@ -19,8 +19,8 @@ from core.utils.progress_tracker import ProgressTracker, ProcessingStep
 from core.utils.video_info import get_video_duration
 from core.llm.enhance import enhance_subtitles_with_llm
 from core.llm.translate import translate_subtitles_with_llm
-from core.llm.utils import generate_and_save_summary, save_ai_content_to_backend
-from core.llm.utils.tracing import get_trace_id
+from core.llm.summary import generate_and_save_summary
+from core.llm.utils.others import save_ai_content_to_backend
 from core.utils.check_audio_source import audio_source_info
 
 class VideoProcessor:
@@ -148,8 +148,6 @@ class VideoProcessor:
             summary_content = None
             title_content = None
             summary_path = None
-            # Generate trace_id for Langfuse tracing
-            trace_id = get_trace_id(video_id) if video_id else None
             
             if (config.llm.enhancer.enabled or
                 (config.llm.translator.enabled and config.llm.translator.target_language)):
@@ -158,7 +156,7 @@ class VideoProcessor:
                     video_id, "Generating transcript summary", progress
                 )
                 start = time.time()
-                summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config, subtitle_language, title, description, video_id, langfuse_trace_id=trace_id)
+                summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config, subtitle_language, title, description, video_id)
                 end = time.time()
                 logger.info(f"Summary generation completed in {end - start} seconds.")
                 if summary_path:
@@ -178,7 +176,7 @@ class VideoProcessor:
                     video_id, "Enhancing subtitles", progress
                 )
                 start = time.time()
-                enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description, video_id, langfuse_trace_id=trace_id)
+                enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description, video_id)
                 end = time.time()
                 logger.info(f"Subtitles enhancement completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0
@@ -196,7 +194,7 @@ class VideoProcessor:
                     video_id, "Translating subtitles", progress
                 )
                 start = time.time()
-                translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description, video_id, langfuse_trace_id=trace_id)
+                translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description)
                 end = time.time()
                 logger.info(f"Subtitles translation completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0

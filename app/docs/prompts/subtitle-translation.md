@@ -53,6 +53,11 @@ Return segments in TOON format - a compact, tabular array format.
 TOON Syntax: segments[N]{start,end,text}: followed by rows of start,end,text values.
 Do not include explanations or markdown - TOON format only.
 
+IMPORTANT - TEXT FIELD QUOTING:
+You MUST always quote the text field with double quotes, regardless of whether it contains commas.
+- Always use: "Hello, world"
+- This ensures consistent and reliable parsing of the TOON format.
+
 Example:
 Input (TOON format):
 segments[1]{start,end,text}:
@@ -60,7 +65,7 @@ segments[1]{start,end,text}:
 
 Output ({{target_lang}}, TOON format):
 segments[1]{start,end,text}:
-  0.0,2.0,<translation of 'Hello everyone, welcome to' in {{target_lang}}>
+  0.0,2.0,"<translation of 'Hello everyone, welcome to' in {{target_lang}}>"
 
 VALIDATION:
 Before returning, verify:

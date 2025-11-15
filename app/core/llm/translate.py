@@ -10,14 +10,11 @@ from core.llm.base import process_segments_with_summary
 from core.llm.utils.langfuse_client import get_prompt
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
-from langfuse import observe
-from core.llm.utils.tracing import get_trace_id
 
 
 
 
 
-@observe(name="translate_subtitles")
 async def translate_with_llm(
     segments: List[Dict[str, Any]],
     target_lang: str,
@@ -26,7 +23,6 @@ async def translate_with_llm(
     subtitle_language: Optional[str] = None,
     title: Optional[str] = None,
     description: Optional[str] = None,
-    langfuse_trace_id: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Translate transcript segments using LLM with summary context.
@@ -39,7 +35,6 @@ async def translate_with_llm(
         subtitle_language: Optional source language of the subtitles
         title: Optional user-provided video title
         description: Optional user-provided video description
-        langfuse_trace_id: Optional trace ID for Langfuse
     
     Returns:
         Translated segments with preserved timestamps
@@ -47,7 +42,7 @@ async def translate_with_llm(
     if not segments:
         return []
     
-    return await _translate_internal(segments, target_lang, config, summary, subtitle_language, title, description, langfuse_trace_id)
+    return await _translate_internal(segments, target_lang, config, summary, subtitle_language, title, description)
 
 
 async def _translate_internal(
@@ -58,7 +53,6 @@ async def _translate_internal(
     subtitle_language: Optional[str] = None,
     title: Optional[str] = None,
     description: Optional[str] = None,
-    langfuse_trace_id: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """Internal implementation without decorator."""
     
@@ -78,7 +72,6 @@ async def _translate_internal(
         segments=segments,
         config=config,
         system_prompt=system_prompt,
-        langfuse_trace_id=langfuse_trace_id
     )
     
     logger.info(f"Translation completed for {len(translated_segments)} segments")
@@ -93,8 +86,7 @@ async def translate_subtitles_with_llm(
     subtitle_language: Optional[str] = None,
     title: Optional[str] = None,
     description: Optional[str] = None,
-    video_id: Optional[str] = None,
-    langfuse_trace_id: Optional[str] = None
+
 ) -> Path:
     """
     Translate subtitles from JSON file and save translated version.
@@ -107,8 +99,6 @@ async def translate_subtitles_with_llm(
         subtitle_language: Optional source language of the subtitles
         title: Optional user-provided video title
         description: Optional user-provided video description
-        video_id: Optional video ID for tracing purposes
-        langfuse_trace_id: Optional trace ID for Langfuse (will be auto-generated from video_id if not provided)
         
     Returns:
         Path to translated JSON file
@@ -123,12 +113,10 @@ async def translate_subtitles_with_llm(
     target_lang = config.llm.translator.target_language
     logger.info(f"Target language: {target_lang}")
     
-    # Generate trace_id if not provided
-    if not langfuse_trace_id and video_id:
-        langfuse_trace_id = get_trace_id(video_id)
+
     
     # Translate segments using LLM with optional pre-generated summary
-    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary, subtitle_language=subtitle_language, title=title, description=description, langfuse_trace_id=langfuse_trace_id)
+    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary, subtitle_language=subtitle_language, title=title, description=description)
     
     # Save translated segments to new JSON file
     translated_json_path = work_dir / "subtitles_translated.json"

@@ -1,6 +1,5 @@
 import aiofiles
-from langfuse.openai import OpenAI
-from langfuse import observe
+from openai import OpenAI
 from core.transcribe.utils import read_json
 from core.llm.utils.langfuse_client import get_prompt
 from pathlib import Path
@@ -11,7 +10,13 @@ import toon_format as toon
 from core.llm.utils.others import resolve_llm_credentials, extract_json_with_regex
 from core.utils.logger import logger
 from core.llm.utils.toon import convert_json_to_toon
-from core.llm.utils.tracing import get_trace_id
+from tenacity import (
+    retry,
+    stop_after_attempt,
+    wait_exponential,
+    retry_if_exception_type,
+    after_log
+)
 
 
 
@@ -30,7 +35,7 @@ def _parse_summary_response(content: str) -> Tuple[Optional[str], Optional[str]]
     
     # Try TOON format first
     try:
-        logger.info("Attempting to parse summary response as TOON format...")
+        logger.info("Attempting to parse summary response as TOON format for summary...")
         data = toon.decode(content)
         
         if isinstance(data, dict):
@@ -41,17 +46,16 @@ def _parse_summary_response(content: str) -> Tuple[Optional[str], Optional[str]]
             title = str(title_value).strip() if title_value else ""
             
             if summary and title:
-                logger.info("✅ TOON parsing successful")
+                logger.info("✅ TOON parsing successful for summary")
                 return summary, title
     except Exception as toon_error:
-        logger.warning(f"⚠️  TOON parsing failed: {toon_error}")
-        logger.info("Falling back to JSON parsing...")
+        logger.warning(f"⚠️  TOON parsing failed for summary: {toon_error}")
+        logger.info("Falling back to JSON parsing for summary...")
     
     
     return None, None
 
 
-@observe(name="generate_transcript_summary")
 def generate_transcript_summary(
     segments: List[Dict[str, Any]], 
     config: ProcessingConfig, 
@@ -59,7 +63,7 @@ def generate_transcript_summary(
     subtitle_language: Optional[str] = None,
     title: Optional[str] = None,
     description: Optional[str] = None,
-    langfuse_trace_id: Optional[str] = None
+
 ) -> Tuple[Optional[str], Optional[str]]:
     """
     Generate a summary and title of transcript segments for consistency across LLM processing.
@@ -71,7 +75,7 @@ def generate_transcript_summary(
         subtitle_language: Optional source language of the subtitles
         title: Optional user-provided video title
         description: Optional user-provided video description
-        langfuse_trace_id: Optional trace ID for Langfuse
+
         
     Returns:
         Tuple of (summary, title) - both None if generation fails
@@ -79,6 +83,13 @@ def generate_transcript_summary(
     return _generate_internal(segments, config, max_summary_tokens, subtitle_language, title, description)
 
 
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=2, max=10),
+    retry=retry_if_exception_type((ValueError,)),
+    after=after_log(logger, logger.level),
+    reraise=True
+)
 def _generate_internal(
     segments: List[Dict[str, Any]], 
     config: ProcessingConfig, 
@@ -87,7 +98,7 @@ def _generate_internal(
     title: Optional[str] = None,
     description: Optional[str] = None
 ) -> Tuple[Optional[str], Optional[str]]:
-    """Internal implementation without decorator."""
+    """Internal implementation with retry logic."""
 
     api_key, base_url = resolve_llm_credentials(config)
     if not api_key:
@@ -104,37 +115,36 @@ def _generate_internal(
     }
     system = get_prompt("transcript-summary", variables)
 
-    try:
-        # Convert segments to TOON format
-        toon_input = convert_json_to_toon(segments)
-        
-        completion = client.chat.completions.create(
-            model=config.llm.model,
-            messages=[
-                {"role": "system", "content": system},
-                {"role": "user", "content": toon_input},
-            ],
-            temperature=max(0.0, min(0.5, float(getattr(config.llm, "temperature", 0.2)))),
-            max_tokens=max(128, int(max_summary_tokens)),
-        )
-        if getattr(completion, "choices", None):
-            content = completion.choices[0].message.content or ""
-            
-            # Parse TOON format first, then fall back to JSON
-            summary, title = _parse_summary_response(content)
-            
-            if summary and title:
-                return summary, title
-            else:
-                logger.warning("Failed to extract valid summary and title from AI response")
-                return None, None
-        return None, None
-    except Exception as e:  # pragma: no cover - network errors
-        logger.error(f"Failed to generate transcript summary: {e}")
-        return None, None
+    # Convert segments to TOON format
+    toon_input = convert_json_to_toon(segments)
+    
+    completion = client.chat.completions.create(
+        model=config.llm.model,
+        messages=[
+            {"role": "system", "content": system},
+            {"role": "user", "content": toon_input},
+        ],
+        temperature=max(0.0, min(0.5, float(getattr(config.llm, "temperature", 0.2)))),
+        max_tokens=max(128, int(max_summary_tokens)),
+    )
+    
+    if not getattr(completion, "choices", None):
+        raise ValueError("No choices returned from LLM")
+    
+    content = completion.choices[0].message.content or ""
+    if not content:
+        raise ValueError("Empty content from LLM")
+    
+    # Parse TOON format first, then fall back to JSON
+    summary, title = _parse_summary_response(content)
+    
+    if summary and title:
+        return summary, title
+    else:
+        raise ValueError("Failed to extract valid summary and title from AI response")
 
 
-async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig, subtitle_language: Optional[str] = None, title: Optional[str] = None, description: Optional[str] = None, video_id: Optional[str] = None, langfuse_trace_id: Optional[str] = None) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
+async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig, subtitle_language: Optional[str] = None, title: Optional[str] = None, description: Optional[str] = None, video_id: Optional[str] = None) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
     """
     Generate transcript summary and title, save to file, and optionally save to backend database.
 
@@ -145,8 +155,6 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         subtitle_language: Optional source language of the subtitles
         title: Optional user-provided video title
         description: Optional user-provided video description
-        video_id: Optional video ID for tracing purposes
-        langfuse_trace_id: Optional trace ID for Langfuse (will be auto-generated from video_id if not provided)
 
     Returns:
         Tuple of (summary_content, title, summary_path) - all None if failed
@@ -161,12 +169,9 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         # Get summary parameters
         summary_max_tokens = getattr(config.llm, "summary_max_tokens", 512)
         
-        # Generate trace_id if not provided
-        if not langfuse_trace_id and video_id:
-            langfuse_trace_id = get_trace_id(video_id)
-
+      
         # Generate summary and title
-        summary, title = generate_transcript_summary(segments, config, summary_max_tokens, subtitle_language, title, description, langfuse_trace_id=langfuse_trace_id)
+        summary, title = generate_transcript_summary(segments, config, summary_max_tokens, subtitle_language, title, description)
 
         if summary and title:
             # Save summary to file (for backward compatibility)

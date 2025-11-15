@@ -17,12 +17,12 @@ Architecture:
 
 # Standard library imports
 import asyncio
+import json
 from typing import Dict, Any, List, Optional
 
 # Third-party imports
 from dotenv import load_dotenv
-from langfuse.openai import AsyncOpenAI
-from langfuse import observe
+from openai import AsyncOpenAI
 from tenacity import (
     retry,
     stop_after_attempt,
@@ -45,7 +45,6 @@ from core.llm.utils.validation import (
     validate_final_segment_count
 )
 
-from core.llm.utils.tracing import get_trace_id
 
 # Load environment variables
 load_dotenv()
@@ -57,14 +56,24 @@ load_dotenv()
 
 def _log_segment_mismatch_retry(retry_state):
     """
-    Custom callback to log retry attempts for segment count mismatches.
+    Custom callback to log retry attempts for segment count mismatches or parsing errors.
     
     Args:
         retry_state: Tenacity retry state object
     """
+    exception = retry_state.outcome.exception() if retry_state.outcome else None
+    error_type = type(exception).__name__ if exception else "Unknown"
+    
+    if isinstance(exception, SegmentCountMismatchError):
+        error_msg = "Segment count mismatch detected"
+    elif isinstance(exception, ValueError):
+        error_msg = "Parsing error detected"
+    else:
+        error_msg = f"{error_type} detected"
+    
     logger.warning(
         f"🔄 RETRY ATTEMPT {retry_state.attempt_number} - "
-        f"Segment count mismatch detected. Retrying in {retry_state.next_action.sleep}s..."
+        f"{error_msg}. Retrying in {retry_state.next_action.sleep}s..."
     )
 
 
@@ -106,10 +115,22 @@ async def _call_llm_api(
     
     # Validate response
     if not completion.choices:
+        logger.error(
+            f"❌ No choices returned from LLM\n"
+            f"   Model: {model}\n"
+            f"   Messages count: {len(messages)}\n"
+            f"   Last user message preview: {messages[-1].get('content', '')[:200] if messages else 'N/A'}"
+        )
         raise ValueError("No choices returned from LLM")
     
     content = completion.choices[0].message.content
     if not content:
+        logger.error(
+            f"❌ Empty content from LLM\n"
+            f"   Model: {model}\n"
+            f"   Messages count: {len(messages)}\n"
+            f"   Last user message preview: {messages[-1].get('content', '')[:200] if messages else 'N/A'}"
+        )
         raise ValueError("Empty content from LLM")
     
     return content
@@ -122,7 +143,7 @@ async def _call_llm_api(
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=2, max=10),
-    retry=retry_if_exception_type((SegmentCountMismatchError,)),
+    retry=retry_if_exception_type((SegmentCountMismatchError, ValueError)),
     before_sleep=_log_segment_mismatch_retry,
     after=after_log(logger, logger.level),
     reraise=True
@@ -131,13 +152,13 @@ async def _process_and_validate_batch(
     client: AsyncOpenAI,
     batch: List[Dict[str, Any]],
     messages: List[Dict[str, str]],
-    config: ProcessingConfig
+    config: ProcessingConfig,
 ) -> List[Dict[str, Any]]:
     """
     Process a batch with LLM and validate segment count.
     
-    Retries up to 3 times if segment count doesn't match. This function
-    coordinates the LLM call and validation in one retriable unit.
+    Retries up to 3 times if segment count doesn't match OR if parsing fails.
+    This function coordinates the LLM call and validation in one retriable unit.
     
     Args:
         client: OpenAI async client
@@ -150,7 +171,7 @@ async def _process_and_validate_batch(
     
     Raises:
         SegmentCountMismatchError: If count mismatch persists after retries
-        ValueError: If response format is unexpected
+        ValueError: If response format is unexpected (parsing errors)
     """
     # Call LLM API (has its own retry mechanism for API failures)
     content = await _call_llm_api(
@@ -159,7 +180,9 @@ async def _process_and_validate_batch(
         messages=messages,
         temperature=getattr(config.llm, "temperature", 0.1)
     )
-    parsed_data = convert_toon_to_json(content)
+    
+    
+    parsed_data = convert_toon_to_json(content,batch)
     
     # Extract segments from parsed_data (could be dict with 'segments' key or list)
     if isinstance(parsed_data, dict) and "segments" in parsed_data:
@@ -176,7 +199,7 @@ async def _process_and_validate_batch(
 async def process_single_with_llm(
     batch: List[Dict[str, Any]],
     system_prompt: str,
-    config: ProcessingConfig
+    config: ProcessingConfig,
 ) -> List[Dict[str, Any]]:
     """
     Process a single batch of segments with LLM.
@@ -202,13 +225,11 @@ async def process_single_with_llm(
         logger.warning("No API key available for batch processing")
         return batch
     
-    # Create Langfuse-wrapped AsyncOpenAI client
-    # The client will automatically trace calls when used with @observe decorator
+    # Create OpenAI async client
     client = AsyncOpenAI(base_url=base_url, api_key=api_key)
     
     # Encode batch to TOON format
     toon_input = convert_json_to_toon(batch)
-    
     # Construct prompt messages
     messages = [
         {"role": "system", "content": system_prompt},
@@ -222,9 +243,6 @@ async def process_single_with_llm(
         }
     ]
     
-
-    
-    logger.info(f"Processing batch with {len(batch)} segments using {config.llm.model}")
     
     try:
         # Process and validate with retry on segment count mismatch
@@ -236,14 +254,30 @@ async def process_single_with_llm(
     except SegmentCountMismatchError as e:
         logger.error(
             f"❌ SEGMENT COUNT MISMATCH AFTER ALL 3 RETRY ATTEMPTS: {e}\n"
+            f"   Batch size: {len(batch)} segments\n"
+            f"   Model: {config.llm.model}\n"
             f"   Falling back to original segments to preserve data integrity."
         )
         return batch
     except ValueError as e:
-        logger.error(f"❌ Failed to parse TOON/JSON response: {e}")
+        # Log input batch info for debugging
+        batch_preview = json.dumps(batch[:2], ensure_ascii=False, indent=2) if batch else "[]"
+        logger.error(
+            f"❌ Failed to parse TOON/JSON response: {e}\n"
+            f"   Batch size: {len(batch)} segments\n"
+            f"   Model: {config.llm.model}\n"
+            f"   Input batch preview (first 2 segments):\n{batch_preview}"
+        )
         return batch
     except Exception as e:
-        logger.error(f"❌ LLM processing failed after retries: {e}")
+        # Log input batch info for debugging
+        batch_preview = json.dumps(batch[:2], ensure_ascii=False, indent=2) if batch else "[]"
+        logger.error(
+            f"❌ LLM processing failed after retries: {e}\n"
+            f"   Batch size: {len(batch)} segments\n"
+            f"   Model: {config.llm.model}\n"
+            f"   Input batch preview (first 2 segments):\n{batch_preview}"
+        )
         return batch
 
 
@@ -251,12 +285,10 @@ async def process_single_with_llm(
 # SECTION 4: Main Orchestration
 # ============================================================================
 
-@observe(name="process_segments_batch")
 async def process_segments_with_summary(
     segments: List[Dict[str, Any]],
     config: ProcessingConfig,
     system_prompt: str,
-    langfuse_trace_id: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Process segments using batching with summary context (main entry point).
@@ -271,7 +303,6 @@ async def process_segments_with_summary(
         segments: List of transcript segments to process
         config: Processing configuration (includes LLM settings)
         system_prompt: System prompt for the LLM (should include summary and subtitle_language if needed)
-        langfuse_trace_id: Optional trace ID for Langfuse
     
     Returns:
         Processed segments with preserved timestamps and exact alignment
@@ -287,7 +318,7 @@ async def process_segments_with_summary(
 async def _process_segments_internal(
     segments: List[Dict[str, Any]],
     config: ProcessingConfig,
-    system_prompt: str
+    system_prompt: str,
 ) -> List[Dict[str, Any]]:
     """Internal implementation."""
     
@@ -305,7 +336,6 @@ async def _process_segments_internal(
     # Helper function to process a single batch
     async def process_single_batch(batch_data):
         batch_idx, batch = batch_data
-        logger.info(f"Processing batch {batch_idx + 1}/{len(batches)} ({len(batch)} segments)")
         return await process_single_with_llm(
             batch, system_prompt, config
         )
@@ -315,7 +345,6 @@ async def _process_segments_internal(
     
     if len(batches) > 1 and max_workers > 1:
         # Parallel processing with asyncio.gather()
-        logger.info(f"Processing {len(batches)} batches in parallel")
         batch_data = [(i, batch) for i, batch in enumerate(batches)]
         tasks = [process_single_batch(bd) for bd in batch_data]
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -331,7 +360,6 @@ async def _process_segments_internal(
                 processed_segments.extend(result)
     else:
         # Sequential processing
-        logger.info(f"Processing {len(batches)} batches sequentially")
         for i, batch in enumerate(batches):
             result = await process_single_batch((i, batch))
             processed_segments.extend(result)
