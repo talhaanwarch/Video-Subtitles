@@ -35,7 +35,6 @@ class LLMConfig(BaseModel):
     model: Optional[str] = 'google/gemini-2.5-flash'
     enhancer: Optional[EnhancerConfig] = EnhancerConfig()
     translator: Optional[TranslatorConfig] = TranslatorConfig()
-    context: Optional[str] = None  # User-provided context for summarization only (not used in enhancement/translation)
 
 class SubtitlesConfig(BaseModel):
     enabled: Optional[bool] = True

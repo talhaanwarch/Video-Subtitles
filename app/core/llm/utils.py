@@ -7,6 +7,7 @@ import re
 from openai import OpenAI
 import httpx
 from core.utils.logger import logger
+from core.llm.langfuse_client import get_prompt
 from pathlib import Path
 from models import ProcessingConfig
 from core.transcribe.utils import read_json
@@ -133,48 +134,13 @@ def generate_transcript_summary(
         
     client = OpenAI(base_url=base_url, api_key=api_key)
 
-    # Build system prompt with optional context
-    system_base = (
-        "You are creating a comprehensive summary of a transcript for context in subsequent processing. "
-        "Your summary will be used to help maintain consistency during enhancement and translation tasks. "
-        "\n\nFocus on:\n"
-        "- Main topics and themes discussed\n"
-        "- Key terminology, technical terms, and domain-specific language\n"
-        "- Proper nouns (names, places, organizations, products)\n"
-        "- Speaker style and tone (formal/informal, academic/casual)\n"
-        "- Important numbers, dates, or statistics mentioned\n"
-        "- Context clues that would help with ambiguous words or phrases\n"
-        "- Overall subject matter and purpose of the content\n"
-        "\nKeep the summary factual and comprehensive but concise. "
-        "Do not add information not present in the transcript. "
-        f"Write in the same language as the transcript ie {subtitle_language}."
-    )
-    
-    # Add user-provided title and description as context
-    if title and title.strip():
-        system_base += (
-            f"\n\nVideo Title: {title.strip()}\n"
-            "Use this title to understand the intended subject matter and align your summary accordingly."
-        )
-    
-    if description and description.strip():
-        system_base += (
-            f"\n\nVideo Description: {description.strip()}\n"
-            "Use this description to better understand the context and purpose of the content."
-        )
-    
-    # Add context if provided by user
-    user_context = getattr(config.llm, 'context', None)
-    if user_context and user_context.strip():
-        system_base += (
-            f"\n\nAdditional context provided by the user: {user_context.strip()}\n"
-            "Use this context to generate more accurate and relevant summaries and titles."
-        )
-    
-    system = system_base + (
-        "\n\nIMPORTANT: Return ONLY a valid JSON object with this exact structure: "
-        '{"summary": "detailed transcript summary here", "title": "concise video title here"}'
-    )
+    # Fetch prompt from Langfuse
+    variables = {
+        "subtitle_language": subtitle_language or "",
+        "title": title or "",
+        "description": description or "",
+    }
+    system = get_prompt("transcript-summary", variables)
 
     try:
         completion = client.chat.completions.create(
