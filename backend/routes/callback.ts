@@ -204,9 +204,13 @@ router.post('/upload-artifact/chunked/:uploadId/finalize', internalAuthMiddlewar
         console.error('Chunked artifact upload finalize error:', error);
         // Try to abort on error
         try {
-            await chunkUploadService.abortUpload(req.params.uploadId);
+            const uploadId = req.params.uploadId;
+            if (uploadId) {
+                await chunkUploadService.abortUpload(uploadId);
+            }
         } catch (abortError) {
-            console.error(`Failed to abort upload ${req.params.uploadId}:`, abortError);
+            const uploadId = req.params.uploadId;
+            console.error(`Failed to abort upload ${uploadId || 'unknown'}:`, abortError);
         }
         res.status(500).json({ 
             error: 'Failed to finalize chunked upload',
@@ -219,6 +223,9 @@ router.post('/upload-artifact/chunked/:uploadId/finalize', internalAuthMiddlewar
 router.post('/upload-artifact/chunked/:uploadId/abort', internalAuthMiddleware, async (req: Request, res: Response) => {
     try {
         const { uploadId } = req.params;
+        if (!uploadId) {
+            return res.status(400).json({ error: 'uploadId is required' });
+        }
         await chunkUploadService.abortUpload(uploadId);
         res.json({ success: true });
     } catch (error) {
