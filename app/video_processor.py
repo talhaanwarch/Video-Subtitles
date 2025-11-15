@@ -35,9 +35,11 @@ class VideoProcessor:
         """Main processing pipeline"""
         video_id = request.video_id
         config = request.config
+        title = request.title
+        description = request.description
         logger.info(f"AIConfig: {config.model_dump_json()}")
         backend_asr = config.asr.backend
-        
+        logger.info(f"Title: {title}, Description: {description}")
 
         is_audio_upload, mime_type, extension = audio_source_info(request.video_url, config)
 
@@ -152,7 +154,7 @@ class VideoProcessor:
                     video_id, "Generating transcript summary", progress
                 )
                 start = time.time()
-                summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config,subtitle_language)
+                summary_content, title_content, summary_path = await generate_and_save_summary(str(json_path), work_dir, config, subtitle_language, title, description)
                 end = time.time()
                 logger.info(f"Summary generation completed in {end - start} seconds.")
                 if summary_path:
@@ -172,7 +174,7 @@ class VideoProcessor:
                     video_id, "Enhancing subtitles", progress
                 )
                 start = time.time()
-                enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content,subtitle_language)
+                enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description)
                 end = time.time()
                 logger.info(f"Subtitles enhancement completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0
@@ -190,7 +192,7 @@ class VideoProcessor:
                     video_id, "Translating subtitles", progress
                 )
                 start = time.time()
-                translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content,subtitle_language)
+                translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description)
                 end = time.time()
                 logger.info(f"Subtitles translation completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0

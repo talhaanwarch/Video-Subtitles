@@ -11,16 +11,24 @@ from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
 
-def get_enhanced_system_prompt(subtitle_language: Optional[str] = None) -> str:
+def get_enhanced_system_prompt(subtitle_language: Optional[str] = None, title: Optional[str] = None, description: Optional[str] = None) -> str:
     """Generate system prompt for transcript enhancement with summary context."""
     language_context = ""
     if subtitle_language:
         language_context = f"\n\nSOURCE LANGUAGE: The transcript is in {subtitle_language}. Ensure all enhancements maintain the original language and script."
     
+    title_description_context = ""
+    if title and title.strip():
+        title_description_context += f"\n\nVideo Title: {title.strip()}"
+    if description and description.strip():
+        title_description_context += f"\n\nVideo Description: {description.strip()}"
+    if title_description_context:
+        title_description_context += "\nUse this information to better understand the context and subject matter when enhancing the transcript."
+    
     return (
         "You are enhancing a transcript by fixing errors and improving readability. "
         "Use the provided context summary to maintain consistency across the transcript."
-        + language_context + "\n\n"
+        + language_context + title_description_context + "\n\n"
         
         "CRITICAL ALIGNMENT RULE:\n"
         "⚠️  You MUST return EXACTLY the same number of segments as provided in the input.\n"
@@ -88,7 +96,9 @@ async def enhance_with_llm(
     segments: List[Dict[str, Any]],
     config: ProcessingConfig,
     summary: Optional[str] = None,
-    subtitle_language: Optional[str] = None
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Enhance transcript segments using LLM with summary context.
@@ -98,6 +108,8 @@ async def enhance_with_llm(
         config: Processing configuration
         summary: Pre-generated summary for context (if None, will generate one)
         subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
     
     Returns:
         Enhanced segments with preserved timestamps
@@ -108,7 +120,7 @@ async def enhance_with_llm(
     logger.info(f"Starting enhancement of {len(segments)} segments")
     
     # Use the new simplified processing function
-    system_prompt = get_enhanced_system_prompt(subtitle_language)
+    system_prompt = get_enhanced_system_prompt(subtitle_language, title, description)
     enhanced_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
@@ -127,7 +139,9 @@ async def enhance_subtitles_with_llm(
     work_dir: Path, 
     config: ProcessingConfig, 
     summary: Optional[str] = None,
-    subtitle_language: Optional[str] = None
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None
 ) -> Path:
     """
     Enhance subtitles from JSON file and save enhanced version.
@@ -138,6 +152,8 @@ async def enhance_subtitles_with_llm(
         config: Processing configuration
         summary: Optional pre-generated summary for consistency
         subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
         
     Returns:
         Path to enhanced JSON file
@@ -149,7 +165,7 @@ async def enhance_subtitles_with_llm(
     logger.info(f"Loaded {len(segments)} segments from JSON")
     
     # Enhance segments using LLM with optional pre-generated summary
-    enhanced_segments = await enhance_with_llm(segments, config, summary=summary, subtitle_language=subtitle_language)
+    enhanced_segments = await enhance_with_llm(segments, config, summary=summary, subtitle_language=subtitle_language, title=title, description=description)
     
     # Save enhanced segments to new JSON file
     enhanced_json_path = work_dir / "subtitles_enhanced.json"

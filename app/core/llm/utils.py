@@ -106,7 +106,9 @@ def generate_transcript_summary(
     segments: List[Dict[str, Any]], 
     config: ProcessingConfig, 
     max_summary_tokens: int = 512,
-    subtitle_language: Optional[str] = None
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None
 ) -> Tuple[Optional[str], Optional[str]]:
     """
     Generate a summary and title of transcript segments for consistency across LLM processing.
@@ -115,6 +117,9 @@ def generate_transcript_summary(
         segments: List of subtitle segments with start, end, text fields
         config: Processing configuration containing LLM settings
         max_summary_tokens: Maximum tokens for the summary
+        subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
         
     Returns:
         Tuple of (summary, title) - both None if generation fails
@@ -144,6 +149,19 @@ def generate_transcript_summary(
         "Do not add information not present in the transcript. "
         f"Write in the same language as the transcript ie {subtitle_language}."
     )
+    
+    # Add user-provided title and description as context
+    if title and title.strip():
+        system_base += (
+            f"\n\nVideo Title: {title.strip()}\n"
+            "Use this title to understand the intended subject matter and align your summary accordingly."
+        )
+    
+    if description and description.strip():
+        system_base += (
+            f"\n\nVideo Description: {description.strip()}\n"
+            "Use this description to better understand the context and purpose of the content."
+        )
     
     # Add context if provided by user
     user_context = getattr(config.llm, 'context', None)
@@ -227,7 +245,7 @@ async def save_ai_content_to_backend(video_id: str, summary: str, title: str, su
         return False
 
 
-async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig,subtitle_language: Optional[str] = None) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
+async def generate_and_save_summary(json_path: str, work_dir: Path, config: ProcessingConfig, subtitle_language: Optional[str] = None, title: Optional[str] = None, description: Optional[str] = None) -> Tuple[Optional[str], Optional[str], Optional[Path]]:
     """
     Generate transcript summary and title, save to file, and optionally save to backend database.
 
@@ -235,7 +253,9 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         json_path: Path to the subtitles JSON file
         work_dir: Working directory for output
         config: Processing configuration
-        video_id: Optional video ID for saving to backend database
+        subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
 
     Returns:
         Tuple of (summary_content, title, summary_path) - all None if failed
@@ -251,7 +271,7 @@ async def generate_and_save_summary(json_path: str, work_dir: Path, config: Proc
         summary_max_tokens = getattr(config.llm, "summary_max_tokens", 512)
 
         # Generate summary and title
-        summary, title = generate_transcript_summary(segments, config, summary_max_tokens,subtitle_language)
+        summary, title = generate_transcript_summary(segments, config, summary_max_tokens, subtitle_language, title, description)
 
         if summary and title:
             # Save summary to file (for backward compatibility)

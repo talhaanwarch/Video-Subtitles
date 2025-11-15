@@ -64,6 +64,8 @@ class ProcessVideoRequest(BaseModel):
     video_id: str
     video_url: str
     config: ProcessingConfig
+    title: Optional[str] = None
+    description: Optional[str] = None
 
 
 

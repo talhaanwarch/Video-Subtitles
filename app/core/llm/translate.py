@@ -11,17 +11,25 @@ from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
 
-def get_translation_system_prompt(target_lang: str, subtitle_language: Optional[str] = None) -> str:
+def get_translation_system_prompt(target_lang: str, subtitle_language: Optional[str] = None, title: Optional[str] = None, description: Optional[str] = None) -> str:
     """Generate system prompt for translation with summary context."""
     logger.info(f"Translation system prompt: {target_lang}")
     source_lang_context = ""
     if subtitle_language:
         source_lang_context = f"\n\nSOURCE LANGUAGE: The transcript is in {subtitle_language}. Translate from {subtitle_language} to {target_lang}."
     
+    title_description_context = ""
+    if title and title.strip():
+        title_description_context += f"\n\nVideo Title: {title.strip()}"
+    if description and description.strip():
+        title_description_context += f"\n\nVideo Description: {description.strip()}"
+    if title_description_context:
+        title_description_context += "\nUse this information to better understand the context and subject matter when translating the transcript."
+    
     return (
         f"You are translating a transcript to {target_lang}. "
         f"Use the provided context summary to maintain consistency and accuracy."
-        + source_lang_context + "\n\n"
+        + source_lang_context + title_description_context + "\n\n"
         
         f"CRITICAL ALIGNMENT RULE:\n"
         f"⚠️  You MUST return EXACTLY the same number of segments as provided in the input.\n"
@@ -81,7 +89,9 @@ async def translate_with_llm(
     target_lang: str,
     config: ProcessingConfig,
     summary: Optional[str] = None,
-    subtitle_language: Optional[str] = None
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None
 ) -> List[Dict[str, Any]]:
     """
     Translate transcript segments using LLM with summary context.
@@ -92,6 +102,8 @@ async def translate_with_llm(
         config: Processing configuration
         summary: Pre-generated summary for context (if None, will generate one)
         subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
     
     Returns:
         Translated segments with preserved timestamps
@@ -102,7 +114,7 @@ async def translate_with_llm(
     logger.info(f"Starting translation of {len(segments)} segments to {target_lang}")
 
     # Use the new simplified processing function
-    system_prompt = get_translation_system_prompt(target_lang, subtitle_language)
+    system_prompt = get_translation_system_prompt(target_lang, subtitle_language, title, description)
     translated_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
@@ -120,7 +132,9 @@ async def translate_subtitles_with_llm(
     work_dir: Path, 
     config: ProcessingConfig, 
     summary: Optional[str] = None,
-    subtitle_language: Optional[str] = None
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None
 ) -> Path:
     """
     Translate subtitles from JSON file and save translated version.
@@ -131,6 +145,8 @@ async def translate_subtitles_with_llm(
         config: Processing configuration
         summary: Optional pre-generated summary for consistency
         subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
         
     Returns:
         Path to translated JSON file
@@ -146,7 +162,7 @@ async def translate_subtitles_with_llm(
     logger.info(f"Target language: {target_lang}")
     
     # Translate segments using LLM with optional pre-generated summary
-    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary, subtitle_language=subtitle_language)
+    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary, subtitle_language=subtitle_language, title=title, description=description)
     
     # Save translated segments to new JSON file
     translated_json_path = work_dir / "subtitles_translated.json"
