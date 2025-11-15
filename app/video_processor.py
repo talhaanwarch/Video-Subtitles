@@ -176,7 +176,7 @@ class VideoProcessor:
                     video_id, "Enhancing subtitles", progress
                 )
                 start = time.time()
-                enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description, video_id)
+                enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content, subtitle_language, title, description)
                 end = time.time()
                 logger.info(f"Subtitles enhancement completed in {end - start} seconds.")
                 execution_time = (end - start) / 60.0

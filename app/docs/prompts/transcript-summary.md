@@ -15,7 +15,12 @@ Focus on:
 Keep the summary factual and comprehensive but concise. 
 Do not add information not present in the transcript. 
 {% if subtitle_language %}
-Write in the same language as the transcript ie {{subtitle_language}}.
+**CRITICAL LANGUAGE REQUIREMENT:** 
+You MUST write the summary and title in the same language as the transcript. The transcript is in {{subtitle_language}}. 
+- If the transcript is in Chinese (中文), write the summary and title in Chinese (中文).
+- If the transcript is in Urdu (اردو), write the summary and title in Urdu (اردو).
+- If the transcript is in Arabic (العربية), write the summary and title in Arabic (العربية).
+- Always match the exact language and script of the transcript. Do NOT translate to English or any other language.
 {% endif %}
 {% if title %}
 Video Title: {{title}}

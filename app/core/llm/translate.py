@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from core.utils.logger import logger
+from core.utils.lang import get_display_name
 from core.llm.base import process_segments_with_summary
 from core.llm.utils.langfuse_client import get_prompt
 from core.transcribe.utils import read_json, write_json
@@ -56,7 +57,7 @@ async def _translate_internal(
 ) -> List[Dict[str, Any]]:
     """Internal implementation without decorator."""
     
-    logger.info(f"Starting translation of {len(segments)} segments to {target_lang}")
+    logger.info(f"Starting translation of {len(segments)} segments to {get_display_name(target_lang)}")
 
     # Fetch prompt from Langfuse
     variables = {
@@ -111,6 +112,7 @@ async def translate_subtitles_with_llm(
     
     # Get target language from config
     target_lang = config.llm.translator.target_language
+    target_lang= get_display_name(target_lang)
     logger.info(f"Target language: {target_lang}")
     
 

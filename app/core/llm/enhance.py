@@ -10,7 +10,7 @@ from core.llm.base import process_segments_with_summary
 from core.llm.utils.langfuse_client import get_prompt
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
-
+from core.utils.lang import get_display_name
 
 
 
@@ -82,7 +82,6 @@ async def enhance_subtitles_with_llm(
     subtitle_language: Optional[str] = None,
     title: Optional[str] = None,
     description: Optional[str] = None,
-    video_id: Optional[str] = None,
 ) -> Path:
     """
     Enhance subtitles from JSON file and save enhanced version.
@@ -103,9 +102,10 @@ async def enhance_subtitles_with_llm(
     
     # Read segments from JSON file
     segments = read_json(str(json_path))
-    logger.info(f"Loaded {len(segments)} segments from JSON")
-    
+    logger.info(f"enhance language: {subtitle_language}")
 
+    subtitle_language= get_display_name(subtitle_language)
+    logger.info(f"enhance language: {subtitle_language}")
     
     # Enhance segments using LLM with optional pre-generated summary
     enhanced_segments = await enhance_with_llm(segments, config, summary=summary, subtitle_language=subtitle_language, title=title, description=description)

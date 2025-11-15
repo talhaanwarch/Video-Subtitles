@@ -22,7 +22,7 @@ from typing import Dict, Any, List, Optional
 
 # Third-party imports
 from dotenv import load_dotenv
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, APIError
 from tenacity import (
     retry,
     stop_after_attempt,
@@ -77,11 +77,41 @@ def _log_segment_mismatch_retry(retry_state):
     )
 
 
+def _log_api_error_retry(retry_state):
+    """
+    Custom callback to log retry attempts for API errors.
+    
+    Args:
+        retry_state: Tenacity retry state object
+    """
+    exception = retry_state.outcome.exception() if retry_state.outcome else None
+    error_type = type(exception).__name__ if exception else "Unknown"
+    
+    # Extract error details if available (status_code is available on APIStatusError subclasses)
+    error_details = ""
+    if exception:
+        status_code = getattr(exception, 'status_code', None)
+        if status_code:
+            error_details = f" (HTTP {status_code})"
+    
+    logger.warning(
+        f"🔄 API RETRY ATTEMPT {retry_state.attempt_number} - "
+        f"{error_type}{error_details}. Retrying in {retry_state.next_action.sleep}s..."
+    )
+
+
 # ============================================================================
 # SECTION 2: LLM API Interaction
 # ============================================================================
 
-
+@retry(
+    stop=stop_after_attempt(3),
+    wait=wait_exponential(multiplier=1, min=2, max=10),
+    retry=retry_if_exception_type((APIError,)),
+    before_sleep=_log_api_error_retry,
+    after=after_log(logger, logger.level),
+    reraise=True
+)
 async def _call_llm_api(
     client: AsyncOpenAI,
     model: str,
@@ -91,7 +121,9 @@ async def _call_llm_api(
     """
     Make LLM API call with automatic retry on failure.
     
-    Retries up to 3 times with exponential backoff for any exception.
+    Retries up to 3 times with exponential backoff for API errors.
+    Note: Authentication errors (401) will be retried but typically won't succeed
+    unless credentials are fixed.
     
     Args:
         client: Initialized OpenAI async client
@@ -104,7 +136,7 @@ async def _call_llm_api(
     
     Raises:
         ValueError: If API returns empty/invalid response
-        Exception: If all retry attempts fail
+        APIError: If all retry attempts fail for API errors
     """
     # Make API call
     completion = await client.chat.completions.create(
@@ -259,10 +291,24 @@ async def process_single_with_llm(
             f"❌ Failed to parse TOON/JSON response: {e}\n"
         )
         return batch
+    except APIError as e:
+        # Log API errors with more context
+        error_type = type(e).__name__
+        status_code = getattr(e, 'status_code', None)
+        if status_code:
+            logger.error(
+                f"❌ LLM API call failed after retries: {error_type} (HTTP {status_code}) - {e}\n"
+            )
+        else:
+            logger.error(
+                f"❌ LLM API call failed after retries: {error_type} - {e}\n"
+            )
+        return batch
     except Exception as e:
-        # Log input batch info for debugging
+        # Log other unexpected errors
+        error_type = type(e).__name__
         logger.error(
-            f"❌ LLM processing failed after retries: {e}\n"
+            f"❌ LLM processing failed (unexpected error): {error_type} - {e}\n"
         )
         return batch
 

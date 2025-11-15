@@ -17,6 +17,8 @@ from tenacity import (
     retry_if_exception_type,
     after_log
 )
+from core.llm.utils.toon import _fix_unquoted_commas_in_toon
+from core.utils.lang import get_display_name
 
 
 
@@ -37,6 +39,7 @@ def _parse_summary_response(content: str) -> Tuple[Optional[str], Optional[str]]
     try:
         logger.info("Attempting to parse summary response as TOON format for summary...")
         #print(f"Summary response before decoding: {content}")
+        content = _fix_unquoted_commas_in_toon(content)
         data = toon.decode(content)
         #print(f"Summary response after decoded: {data}")
         if isinstance(data, dict):
@@ -50,8 +53,8 @@ def _parse_summary_response(content: str) -> Tuple[Optional[str], Optional[str]]
                 logger.info("✅ TOON parsing successful for summary")
                 return summary, title
     except Exception as toon_error:
-        logger.warning(f"⚠️  TOON parsing failed for summary: {toon_error}")
-        logger.info("Falling back to JSON parsing for summary...")
+        logger.warning(f"⚠️  TOON parsing failed for summary: {toon_error}\n {content}")
+        raise ValueError(f"TOON parsing failed for summary")
     
     
     return None, None
@@ -109,8 +112,10 @@ def _generate_internal(
     client = OpenAI(base_url=base_url, api_key=api_key)
 
     # Fetch prompt from Langfuse
+    # Convert language code to display name for better LLM understanding
+    language_display = get_display_name(subtitle_language) if subtitle_language else ""
     variables = {
-        "subtitle_language": subtitle_language or "",
+        "subtitle_language": language_display,
         "title": title or "",
         "description": description or "",
     }

@@ -40,6 +40,16 @@ def _fix_unquoted_commas_in_toon(toon_string: str) -> str:
         Fixed TOON string with proper formatting
     """
     lines = toon_string.split('\n')
+    # Remove lines that contain only backticks (with optional text like "toon" or whitespace)
+    # This handles cases like ```toon at the start and ``` at the end
+    filtered_lines = []
+    for line in lines:
+        stripped = line.strip()
+        # Skip lines that are just backticks (```) or start with backticks (```toon, ```json, etc.)
+        if stripped.startswith('```') or stripped == '```':
+            continue
+        filtered_lines.append(line)
+    lines = filtered_lines
     fixed_lines = []
     i = 0
     in_data_section = False  # Track if we're in the data section after header
@@ -113,19 +123,28 @@ def _fix_unquoted_commas_in_toon(toon_string: str) -> str:
                 full_text = ' '.join([text_part] + continuation_lines)
             
             # Always quote text fields for consistency and to handle commas
-            # Check if text is already properly quoted (starts and ends with single quote, exactly 2 quotes)
-            if full_text.startswith('"') and full_text.endswith('"') and full_text.count('"') == 2:
-                # Already properly quoted, use as-is
-                fixed_lines.append(f'{indent}{start},{end},{full_text}')
+            # Check if text was already quoted (has quotes at start/end)
+            was_quoted = full_text.strip().startswith('"') and full_text.strip().endswith('"')
+            
+            # Strip quotes from both ends, handling cases with extra quotes
+            unquoted_text = full_text.strip()
+            while unquoted_text.startswith('"') and unquoted_text.endswith('"'):
+                unquoted_text = unquoted_text[1:-1].strip()
+            while unquoted_text.startswith("'") and unquoted_text.endswith("'"):
+                unquoted_text = unquoted_text[1:-1].strip()
+            
+            # Only escape quotes if the text was already quoted (quotes inside quoted string)
+            # Otherwise, keep quotes as-is since they're not inside a quoted context
+            if was_quoted and '"' in unquoted_text:
+                # Escape quotes inside the text (replace " with \")
+                # This handles cases like: "A Bloody Journey" inside quoted text
+                escaped_text = unquoted_text.replace('"', '\\"')
             else:
-                # Remove any existing quotes and re-quote properly
-                # Strip quotes from both ends, handling cases with extra quotes
-                unquoted_text = full_text.strip()
-                while unquoted_text.startswith('"') and unquoted_text.endswith('"'):
-                    unquoted_text = unquoted_text[1:-1].strip()
-                while unquoted_text.startswith("'") and unquoted_text.endswith("'"):
-                    unquoted_text = unquoted_text[1:-1].strip()
-                fixed_lines.append(f'{indent}{start},{end},"{unquoted_text}"')
+                # Keep text as-is (no escaping needed)
+                escaped_text = unquoted_text
+            
+            # Re-quote the text properly
+            fixed_lines.append(f'{indent}{start},{end},"{escaped_text}"')
             
             # Skip the continuation lines we processed
             i = j
