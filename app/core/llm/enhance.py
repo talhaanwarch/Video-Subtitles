@@ -7,7 +7,7 @@ load_dotenv()
 
 from core.utils.logger import logger
 from core.llm.base import process_segments_with_summary
-from core.llm.langfuse_client import get_prompt
+from core.llm.utils.langfuse_client import get_prompt
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
@@ -44,6 +44,7 @@ async def enhance_with_llm(
     # Fetch prompt from Langfuse
     variables = {
         "subtitle_language": subtitle_language or "",
+        "summary": summary or "",
         "title": title or "",
         "description": description or ""
     }
@@ -52,9 +53,7 @@ async def enhance_with_llm(
     enhanced_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
-        system_prompt=system_prompt,
-        summary=summary,
-        subtitle_language=subtitle_language
+        system_prompt=system_prompt
     )
     
     logger.info(f"Enhancement completed for {len(enhanced_segments)} segments")

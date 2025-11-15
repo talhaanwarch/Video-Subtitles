@@ -14,7 +14,7 @@ from core.audio.separator import separate_vocals
 from core.transcribe import generate_subtitles, convert_json_to_srt
 from core.llm.enhance import enhance_subtitles_with_llm
 from core.llm.translate import translate_subtitles_with_llm
-from core.llm.utils import generate_and_save_summary
+from core.llm.summary import generate_and_save_summary
 from core.renderer import create_final_video
 from core.utils.video_info import get_video_duration
 

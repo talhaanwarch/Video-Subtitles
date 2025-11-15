@@ -7,7 +7,7 @@ load_dotenv()
 
 from core.utils.logger import logger
 from core.llm.base import process_segments_with_summary
-from core.llm.langfuse_client import get_prompt
+from core.llm.utils.langfuse_client import get_prompt
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
 
@@ -48,6 +48,7 @@ async def translate_with_llm(
     variables = {
         "target_lang": target_lang,
         "subtitle_language": subtitle_language or "",
+        "summary": summary or "",
         "title": title or "",
         "description": description or ""
     }
@@ -56,9 +57,7 @@ async def translate_with_llm(
     translated_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
-        system_prompt=system_prompt,
-        summary=summary,
-        subtitle_language=subtitle_language
+        system_prompt=system_prompt
     )
     
     logger.info(f"Translation completed for {len(translated_segments)} segments")

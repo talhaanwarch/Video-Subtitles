@@ -3,7 +3,7 @@
 curl -X POST http://localhost:8001/transcribe/path \
   -H "Content-Type: application/json" \
   -d '{
-    "video_path": "/home/talha/Downloads/test.mp4",
+    "video_path": "/home/talha/Videos/short_test.mp4",
     "config": {
       "video": {"input_language": "en"},
       "audio": {"separation": {"enabled": true}},

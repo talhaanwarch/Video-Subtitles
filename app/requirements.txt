@@ -34,3 +34,4 @@ runpod~=1.7.0
 sentry-sdk==2.41.0
 internetspeedtest==1.0.1
 langfuse==3.10.0
+toon @ git+https://github.com/toon-format/toon-python.git
