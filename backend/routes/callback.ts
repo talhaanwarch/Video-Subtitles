@@ -162,7 +162,9 @@ router.post('/upload-artifact/chunked/:uploadId/chunk', internalAuthMiddleware, 
 router.post('/upload-artifact/chunked/:uploadId/finalize', internalAuthMiddleware, async (req: Request, res: Response) => {
     try {
         const { uploadId } = req.params;
-
+        if (!uploadId) {
+            return res.status(400).json({ error: 'uploadId is required' });
+        }
         // Get upload state BEFORE completing (completeUpload deletes the state)
         const state = await chunkUploadService.getUploadState(uploadId);
         if (!state || !state.artifactType) {
