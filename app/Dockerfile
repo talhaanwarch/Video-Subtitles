@@ -8,6 +8,7 @@ RUN apt-get update && apt-get install -y \
     ffmpeg \
     fontconfig \
     wget \
+    git \
     unzip \
     && mkdir -p /usr/share/fonts/truetype/custom \
     && rm -rf /var/lib/apt/lists/*
@@ -17,6 +18,7 @@ COPY requirements.txt .
 
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install git+https://github.com/toon-format/toon-python.git
 
 # Copy fonts directory and font download script
 COPY fonts/ /app/fonts/
