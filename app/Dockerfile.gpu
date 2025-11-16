@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y \
     build-essential \
     wget \
     unzip \
+    git \
     && mkdir -p /usr/share/fonts/truetype/custom \
     && rm -rf /var/lib/apt/lists/*
 
@@ -27,6 +28,8 @@ RUN pip install -r requirements_gpu.txt
 # Unable to find cuda executer, this will fix the issue
 RUN pip uninstall -y onnxruntime onnxruntime-gpu
 RUN pip install onnxruntime-gpu
+RUN pip install git+https://github.com/toon-format/toon-python.git
+
 
 # Copy fonts directory and font download script
 COPY fonts/ /app/fonts/

@@ -14,7 +14,7 @@ from core.audio.separator import separate_vocals
 from core.transcribe import generate_subtitles, convert_json_to_srt
 from core.llm.enhance import enhance_subtitles_with_llm
 from core.llm.translate import translate_subtitles_with_llm
-from core.llm.utils import generate_and_save_summary
+from core.llm.summary import generate_and_save_summary
 from core.renderer import create_final_video
 from core.utils.video_info import get_video_duration
 
@@ -117,14 +117,14 @@ async def transcribe_from_path(request: TranscribeVideoPathRequest):
 
             if getattr(config.llm.enhancer, 'enabled', False):
                 try:
-                    enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content)
+                    enhanced_json_path = await enhance_subtitles_with_llm(json_path, work_dir, config, summary_content, language)
                     processed_srt_path = convert_json_to_srt(enhanced_json_path, work_dir)
                 except Exception:
                     pass
 
             if getattr(config.llm.translator, 'enabled', False) and getattr(config.llm.translator, 'target_language', None):
                 try:
-                    translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content)
+                    translated_json_path = await translate_subtitles_with_llm(json_path, work_dir, config, summary_content, language)
                     processed_srt_path = convert_json_to_srt(translated_json_path, work_dir)
                 except Exception:
                     pass

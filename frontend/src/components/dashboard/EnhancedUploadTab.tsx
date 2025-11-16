@@ -12,12 +12,14 @@ import {
   Mic,
   Zap,
   CheckCircle,
-  Clock
+  Clock,
+  Info
 } from 'lucide-react';
 import api from '@/lib/api';
 import { SUPPORTED_LANGUAGES } from '@/constants/languages';
 import SubtitleOptions from './SubtitleOptions';
 import EnhancementOptions from './EnhancementOptions';
+import TooltipModal from '@/components/ui/tooltip-modal';
 
 // File validation constants - defaults (will be overridden by quota data)
 const DEFAULT_MAX_VIDEO_SIZE = 250 * 1024 * 1024; // 250MB
@@ -173,6 +175,15 @@ const EnhancedUploadTab = () => {
   const [fileDuration, setFileDuration] = useState<number | null>(null);
   const [durationError, setDurationError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [tooltipModal, setTooltipModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    content: string;
+  }>({
+    isOpen: false,
+    title: '',
+    content: ''
+  });
   const [availableOptions, setAvailableOptions] = useState<AvailableOptions>({
     asrBackends: [],
     llmModels: []
@@ -263,6 +274,23 @@ const EnhancedUploadTab = () => {
       }
     }
     return Boolean(current);
+  };
+
+  // Tooltip modal functions
+  const openTooltipModal = (title: string, content: string) => {
+    setTooltipModal({
+      isOpen: true,
+      title,
+      content
+    });
+  };
+
+  const closeTooltipModal = () => {
+    setTooltipModal({
+      isOpen: false,
+      title: '',
+      content: ''
+    });
   };
 
   // Check file duration for quota limits and extract video dimensions
@@ -648,9 +676,22 @@ const EnhancedUploadTab = () => {
           {/* Basic Information */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label htmlFor="title" className="block text-sm font-medium mb-2 text-off-white">
-                Media Title *
-              </label>
+              <div className="flex items-center gap-2 mb-2">
+                <label htmlFor="title" className="block text-sm font-medium text-off-white">
+                  Media Title *
+                </label>
+                <button
+                  type="button"
+                  onClick={() => openTooltipModal(
+                    'Media Title',
+                    'Adding a meaningful title can help improve subtitle accuracy. The title provides context that helps the AI better understand the content and generate more accurate transcriptions.'
+                  )}
+                  className="text-off-white/50 hover:text-off-white/70 transition-colors"
+                  aria-label="Info about media title"
+                >
+                  <Info className="h-4 w-4 cursor-pointer" />
+                </button>
+              </div>
               <input
                 id="title"
                 type="text"
@@ -683,9 +724,22 @@ const EnhancedUploadTab = () => {
           </div>
 
           <div>
-            <label htmlFor="description" className="block text-sm font-medium mb-2 text-off-white">
-              Description (Optional)
-            </label>
+            <div className="flex items-center gap-2 mb-2">
+              <label htmlFor="description" className="block text-sm font-medium text-off-white">
+                Description (Optional)
+              </label>
+              <button
+                type="button"
+                onClick={() => openTooltipModal(
+                  'Media Description',
+                  'Adding a meaningful description can help improve subtitle accuracy. The description provides additional context about the content, topic, or context that helps the AI better understand the media and generate more accurate transcriptions.'
+                )}
+                className="text-off-white/50 hover:text-off-white/70 transition-colors"
+                aria-label="Info about media description"
+              >
+                <Info className="h-4 w-4 cursor-pointer" />
+              </button>
+            </div>
             <textarea
               id="description"
               {...register('description')}
@@ -862,6 +916,13 @@ const EnhancedUploadTab = () => {
           )}
         </form>
       </div>
+
+      <TooltipModal
+        isOpen={tooltipModal.isOpen}
+        onClose={closeTooltipModal}
+        title={tooltipModal.title}
+        content={tooltipModal.content}
+      />
     </div>
   );
 };

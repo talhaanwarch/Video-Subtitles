@@ -32,10 +32,9 @@ class TranslatorConfig(BaseModel):
  
 class LLMConfig(BaseModel):
     backend: Optional[str] = 'openrouter'
-    model: Optional[str] = 'google/gemini-2.5-flash'
+    model: Optional[str] = 'google/gemini-2.5-flash-lite'
     enhancer: Optional[EnhancerConfig] = EnhancerConfig()
     translator: Optional[TranslatorConfig] = TranslatorConfig()
-    context: Optional[str] = None  # User-provided context for summarization only (not used in enhancement/translation)
 
 class SubtitlesConfig(BaseModel):
     enabled: Optional[bool] = True
@@ -64,6 +63,8 @@ class ProcessVideoRequest(BaseModel):
     video_id: str
     video_url: str
     config: ProcessingConfig
+    title: Optional[str] = None
+    description: Optional[str] = None
 
 
 

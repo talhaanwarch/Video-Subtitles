@@ -6,66 +6,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from core.utils.logger import logger
+from core.utils.lang import get_display_name
 from core.llm.base import process_segments_with_summary
+from core.llm.utils.langfuse_client import get_prompt
 from core.transcribe.utils import read_json, write_json
 from models import ProcessingConfig
-
-
-def get_translation_system_prompt(target_lang: str) -> str:
-    """Generate system prompt for translation with summary context."""
-    logger.info(f"Translation system prompt: {target_lang}")
-    return (
-        f"You are translating a transcript to {target_lang}. "
-        f"Use the provided context summary to maintain consistency and accuracy.\n\n"
-        
-        f"CRITICAL ALIGNMENT RULE:\n"
-        f"⚠️  You MUST return EXACTLY the same number of segments as provided in the input.\n"
-        f"⚠️  Each output segment MUST correspond 1-to-1 with each input segment.\n"
-        f"⚠️  NEVER merge multiple segments into one.\n"
-        f"⚠️  NEVER split one segment into multiple segments.\n"
-        f"⚠️  NEVER skip or omit any segment.\n"
-        f"⚠️  Translate each segment independently while maintaining context.\n\n"
-        
-        f"TRANSLATION REQUIREMENTS:\n"
-        f"1. Translate the MEANING from source language to {target_lang}\n"
-        f"2. DO NOT transliterate - translate actual meaning and concepts\n"
-        f"3. Use the context summary to understand technical terms and proper nouns\n"
-        f"4. Maintain consistency with terminology throughout the translation\n"
-        f"5. Preserve natural flow and style appropriate for {target_lang}\n"
-        f"6. Each segment should be a complete thought that fits its time window\n"
-        f"7. Keep timestamps identical - only translate the 'text' field\n\n"
-        
-        f"CRITICAL RULES:\n"
-        f"- NEVER alter timestamps (start/end values) - they must remain identical\n"
-        f"- NEVER transliterate - always translate meaning\n"
-        f"- Use summary context for consistent translation of technical terms\n"
-        f"- Maintain the speaker's tone and style in {target_lang}\n"
-        f"- Preserve proper nouns when appropriate (names, brands, etc.)\n"
-        f"- Make sure never use romanization for any language (e.g., never write Urdu as 'Yeh aik misaal hai' - instead, always translate it in Urdu script: 'یہ ایک مثال ہے')\n"
-        f"- If a segment's text is cut off mid-sentence, translate what's there without adding to it\n\n"
-        
-        f"CONTEXT USAGE:\n"
-        f"- Use the summary to understand the subject matter and domain\n"
-        f"- Apply consistent terminology based on the context\n"
-        f"- Resolve ambiguous terms using the overall topic understanding\n"
-        f"- Maintain consistency with names and technical terms\n\n"
-        
-        f"OUTPUT FORMAT:\n"
-        f"Return a JSON object with 'segments' key containing the translated array.\n"
-        f"Each segment must have: start, end, text fields.\n"
-        f"Do not include explanations or markdown - JSON only.\n\n"
-        
-        f"Example:\n"
-        f"Input: [{{\"start\": 0.0, \"end\": 2.0, \"text\": \"Hello everyone, welcome to\"}}]\n"
-        f"Output ({target_lang}): {{\"segments\": [{{\"start\": 0.0, \"end\": 2.0, \"text\": \"<translation of 'Hello everyone, welcome to'>\"}}]}}\n\n"
-        
-        f"VALIDATION:\n"
-        f"Before returning, verify:\n"
-        f"✓ Output segment count = Input segment count\n"
-        f"✓ All timestamps are preserved exactly\n"
-        f"✓ No segments merged or split\n"
-        f"✓ All text is properly translated to {target_lang} (no romanization)"
-    )
 
 
 
@@ -75,7 +20,10 @@ async def translate_with_llm(
     segments: List[Dict[str, Any]],
     target_lang: str,
     config: ProcessingConfig,
-    summary: Optional[str] = None
+    summary: Optional[str] = None,
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Translate transcript segments using LLM with summary context.
@@ -85,6 +33,9 @@ async def translate_with_llm(
         target_lang: Target language for translation
         config: Processing configuration
         summary: Pre-generated summary for context (if None, will generate one)
+        subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
     
     Returns:
         Translated segments with preserved timestamps
@@ -92,15 +43,36 @@ async def translate_with_llm(
     if not segments:
         return []
     
-    logger.info(f"Starting translation of {len(segments)} segments to {target_lang}")
+    return await _translate_internal(segments, target_lang, config, summary, subtitle_language, title, description)
 
-    # Use the new simplified processing function
-    system_prompt = get_translation_system_prompt(target_lang)
+
+async def _translate_internal(
+    segments: List[Dict[str, Any]],
+    target_lang: str,
+    config: ProcessingConfig,
+    summary: Optional[str] = None,
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Internal implementation without decorator."""
+    
+    logger.info(f"Starting translation of {len(segments)} segments to {get_display_name(target_lang)}")
+
+    # Fetch prompt from Langfuse
+    variables = {
+        "target_lang": target_lang,
+        "subtitle_language": subtitle_language or "",
+        "summary": summary or "",
+        "title": title or "",
+        "description": description or ""
+    }
+    system_prompt = get_prompt("subtitle-translation", variables)
+    
     translated_segments = await process_segments_with_summary(
         segments=segments,
         config=config,
         system_prompt=system_prompt,
-        summary=summary
     )
     
     logger.info(f"Translation completed for {len(translated_segments)} segments")
@@ -111,7 +83,11 @@ async def translate_subtitles_with_llm(
     json_path: Path, 
     work_dir: Path, 
     config: ProcessingConfig, 
-    summary: Optional[str] = None
+    summary: Optional[str] = None,
+    subtitle_language: Optional[str] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+
 ) -> Path:
     """
     Translate subtitles from JSON file and save translated version.
@@ -121,6 +97,9 @@ async def translate_subtitles_with_llm(
         work_dir: Working directory for output
         config: Processing configuration
         summary: Optional pre-generated summary for consistency
+        subtitle_language: Optional source language of the subtitles
+        title: Optional user-provided video title
+        description: Optional user-provided video description
         
     Returns:
         Path to translated JSON file
@@ -133,10 +112,13 @@ async def translate_subtitles_with_llm(
     
     # Get target language from config
     target_lang = config.llm.translator.target_language
+    target_lang= get_display_name(target_lang)
     logger.info(f"Target language: {target_lang}")
     
+
+    
     # Translate segments using LLM with optional pre-generated summary
-    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary)
+    translated_segments = await translate_with_llm(segments, target_lang, config, summary=summary, subtitle_language=subtitle_language, title=title, description=description)
     
     # Save translated segments to new JSON file
     translated_json_path = work_dir / "subtitles_translated.json"

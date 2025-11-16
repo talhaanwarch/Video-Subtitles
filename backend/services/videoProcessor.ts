@@ -50,7 +50,9 @@ export class VideoProcessor {
           {
             video_id: videoId,
             video_url: signedUrl,
-            config: modifiedConfig
+            config: modifiedConfig,
+            title: video.title || null,
+            description: video.description || null
           },
           {
             headers: {
