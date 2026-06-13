@@ -92,5 +92,5 @@ volumes:
     driver: local
 
 networks:
-  mynetwork:
+  exis:
     external: true
