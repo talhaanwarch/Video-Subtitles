@@ -57,6 +57,13 @@ export interface UploadVideoRequest {
     config?: ProcessingConfig;
 }
 
+export interface UrlDownloadRequest {
+    url: string;
+    title: string;
+    description?: string;
+    config?: ProcessingConfig;
+}
+
 export interface VideoResponse {
     id: string;
     title: string;

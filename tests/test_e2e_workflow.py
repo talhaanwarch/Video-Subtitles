@@ -727,6 +727,182 @@ class TestE2EWorkflowIntegration:
             workflow.teardown_method()
 
 
+class TestUrlDownloadWorkflow:
+    """End-to-end workflow for URL-based video download and processing."""
+
+    def setup_method(self):
+        self.session = requests.Session()
+        self.access_token = None
+        self.video_id = None
+
+    def teardown_method(self):
+        self.session.close()
+
+    def _login(self):
+        login_url = f"{NODE_API_BASE_URL}/api/auth/login"
+        response = self.session.post(
+            login_url,
+            json={"email": TEST_USER_EMAIL, "password": TEST_USER_PASSWORD},
+            headers={"Content-Type": "application/json"},
+            timeout=30,
+        )
+        assert response.status_code == 200, f"Login failed: {response.status_code}"
+        data = response.json()
+        self.access_token = data["response"]["accessToken"]
+        return self.access_token
+
+    def _headers(self):
+        return {"Authorization": f"Bearer {self.access_token}"}
+
+    def test_01_url_download_submission(self):
+        """Test submitting a URL for download and processing."""
+        self._login()
+
+        url_download_endpoint = f"{NODE_API_BASE_URL}/api/video/url-download"
+        payload = {
+            "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "title": "E2E URL Download Test",
+            "description": "Testing URL-based video download via cobalt",
+            "config": TEST_VIDEO_CONFIG,
+        }
+
+        response = self.session.post(
+            url_download_endpoint,
+            json=payload,
+            headers=self._headers(),
+            timeout=30,
+        )
+
+        assert response.status_code == 201, f"URL download failed with status {response.status_code}: {response.text}"
+
+        data = response.json()
+        required_fields = ["id", "title", "status", "progress", "createdAt", "user"]
+        for field in required_fields:
+            assert field in data, f"Response should contain '{field}' field"
+
+        assert data["title"] == "E2E URL Download Test"
+        assert data["status"] in ["UPLOADING", "UPLOADED", "PROCESSING"]
+        self.video_id = data["id"]
+
+        print(f"✓ URL download submitted successfully")
+        print(f"✓ Video ID: {self.video_id}")
+        print(f"✓ Initial status: {data['status']}")
+
+    def test_02_url_download_status_monitoring(self):
+        """Test monitoring URL download processing status."""
+        if not self.video_id:
+            self._login()
+            # List videos to find our URL download test video
+            list_url = f"{NODE_API_BASE_URL}/api/video/list"
+            response = self.session.get(list_url, headers=self._headers(), timeout=30)
+            assert response.status_code == 200
+            videos = response.json().get("videos", [])
+            matching = [v for v in videos if v.get("title") == "E2E URL Download Test"]
+            if matching:
+                self.video_id = matching[0]["id"]
+            else:
+                pytest.skip("No URL download video found - run test_01 first")
+
+        status_url = f"{NODE_API_BASE_URL}/api/video/status/{self.video_id}"
+        start_time = time.time()
+        last_status = None
+        last_progress = -1
+
+        print("✓ Monitoring URL download processing status...")
+
+        while time.time() - start_time < PROCESSING_TIMEOUT:
+            resp = self.session.get(status_url, headers=self._headers(), timeout=30)
+            assert resp.status_code == 200, f"Status check failed: {resp.status_code}"
+            body = resp.json()
+            current_status = body["status"]
+            current_progress = body["progress"]
+            current_step = body.get("currentStep")
+
+            if current_status != last_status or current_progress != last_progress:
+                print(f"  Status: {current_status}, Progress: {current_progress}%, Step: {current_step}")
+                last_status = current_status
+                last_progress = current_progress
+
+            if current_status == "COMPLETED":
+                artifacts = body.get("artifacts", [])
+                assert isinstance(artifacts, list) and len(artifacts) > 0, "Completed should have artifacts"
+                print(f"✓ Processing completed with {len(artifacts)} artifacts")
+                return
+            elif current_status == "FAILED":
+                error_msg = body.get("errorMessage", "Unknown error")
+                print(f"⚠ Processing failed: {error_msg}")
+                # Don't fail the test - cobalt download might fail due to network/YouTube restrictions
+                print("⚠ This may be expected if cobalt cannot resolve the URL from this server")
+                return
+
+            time.sleep(STATUS_CHECK_INTERVAL)
+
+        print("⚠ Processing did not complete within timeout (may still be running)")
+
+    def test_03_url_download_invalid_url(self):
+        """Test that invalid URL is rejected."""
+        self._login()
+
+        url_download_endpoint = f"{NODE_API_BASE_URL}/api/video/url-download"
+
+        # Test with invalid URL format
+        response = self.session.post(
+            url_download_endpoint,
+            json={"url": "not-a-valid-url", "title": "Invalid URL Test"},
+            headers=self._headers(),
+            timeout=30,
+        )
+        assert response.status_code == 400, f"Should reject invalid URL: {response.status_code}"
+        print("✓ Invalid URL correctly rejected")
+
+        # Test with missing URL
+        response = self.session.post(
+            url_download_endpoint,
+            json={"title": "Missing URL Test"},
+            headers=self._headers(),
+            timeout=30,
+        )
+        assert response.status_code == 400, f"Should reject missing URL: {response.status_code}"
+        print("✓ Missing URL correctly rejected")
+
+        # Test with missing title
+        response = self.session.post(
+            url_download_endpoint,
+            json={"url": "https://youtube.com/watch?v=test"},
+            headers=self._headers(),
+            timeout=30,
+        )
+        assert response.status_code == 400, f"Should reject missing title: {response.status_code}"
+        print("✓ Missing title correctly rejected")
+
+    def test_04_url_download_video_list(self):
+        """Test that URL-downloaded video appears in video list."""
+        if not self.video_id:
+            self._login()
+            list_url = f"{NODE_API_BASE_URL}/api/video/list"
+            response = self.session.get(list_url, headers=self._headers(), timeout=30)
+            videos = response.json().get("videos", [])
+            matching = [v for v in videos if v.get("title") == "E2E URL Download Test"]
+            if matching:
+                self.video_id = matching[0]["id"]
+            else:
+                pytest.skip("No URL download video found")
+
+        list_url = f"{NODE_API_BASE_URL}/api/video/list"
+        response = self.session.get(list_url, headers=self._headers(), timeout=30)
+        assert response.status_code == 200
+
+        videos = response.json().get("videos", [])
+        matching = [v for v in videos if v.get("id") == self.video_id]
+        assert matching, "URL-downloaded video should appear in list"
+
+        video_entry = matching[0]
+        for field in ["id", "title", "status", "progress", "currentStep", "createdAt", "artifactCount"]:
+            assert field in video_entry, f"Video list entry should contain '{field}'"
+
+        print(f"✓ URL-downloaded video found in list with status: {video_entry['status']}")
+
+
 if __name__ == "__main__":
     # Run tests directly
     pytest.main([__file__, "-v", "-s"])

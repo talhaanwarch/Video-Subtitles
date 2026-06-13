@@ -8,11 +8,12 @@ import { internalAuthMiddleware } from "../middleware/internalAuth.js";
 import prisma from "../lib/prisma.js";
 import { artifactUpload, getMaxBytesForMime } from "../middleware/upload.js";
 import { chunkUpload, validateChunkRequest } from "../middleware/chunkValidation.js";
-import { UploadVideoRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal, InitiateChunkedUploadRequest, InitiateChunkedUploadResponse, UploadChunkResponse, CompleteChunkedUploadResponse } from "../types/video.js";
+import { UploadVideoRequest, UrlDownloadRequest, VideoResponse, ProcessingConfig, ProcessingConfigInternal, InitiateChunkedUploadRequest, InitiateChunkedUploadResponse, UploadChunkResponse, CompleteChunkedUploadResponse } from "../types/video.js";
 import { StorageService } from "../services/storage.js";
 import { videoProcessor } from "../services/videoProcessor.js";
 import { artifactService } from "../services/artifactService.js";
 import { ChunkUploadService } from "../services/chunkUploadService.js";
+import { cobaltService } from "../services/cobaltService.js";
 import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from "../utils/configValidation.js";
 import { VideoStatus } from "@prisma/client";
 import { QuotaService } from "../services/quotaService.js";
@@ -225,6 +226,207 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
       mimeType: video.mimeType,
       duration: video.duration,
       // No direct URL in response - use signed URL endpoint
+      status: video.status,
+      progress: video.progress,
+      currentStep: video.currentStep,
+      createdAt: video.createdAt,
+      user: (video as any).user,
+    };
+
+    res.status(201).json(response);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Download video from URL via cobalt and process
+router.post("/url-download", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { url, title, description, config }: UrlDownloadRequest = req.body;
+
+    if (!url || typeof url !== 'string') {
+      return res.status(400).json({ message: "URL is required" });
+    }
+
+    // Basic URL validation
+    try {
+      new URL(url);
+    } catch {
+      return res.status(400).json({ message: "Invalid URL format" });
+    }
+
+    if (!title || typeof title !== 'string') {
+      return res.status(400).json({ message: "Title is required" });
+    }
+
+    // Sanitize and validate config
+    let finalConfig: ProcessingConfig;
+    try {
+      finalConfig = sanitizeConfig(config || {});
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+
+    // Validate config against user's tier restrictions
+    try {
+      await validateConfigAgainstTier(finalConfig, authReq.user.id);
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+
+    // Get user quota info
+    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
+    if (!quotaInfo) {
+      return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
+
+    const videoId = randomUUID();
+
+    // Create video record with "downloading" status
+    const video = await prisma.video.create({
+      data: {
+        id: videoId,
+        title,
+        description: description || null,
+        fileName: `url_download_${videoId}.mp4`,
+        fileSize: 0, // Will be updated after download
+        mimeType: 'video/mp4',
+        duration: 0,
+        s3Key: `videos/${authReq.user.id}/${videoId}/url_download.mp4`,
+        userId: authReq.user.id,
+        status: VideoStatus.UPLOADING,
+        processingConfig: finalConfig,
+        tierAtUpload: quotaInfo.tier,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+          }
+        }
+      }
+    });
+
+    console.log(`[URL-Download] Video ${videoId} created; resolving URL via cobalt...`);
+
+    // Fire-and-forget: resolve URL, download, upload to S3, process
+    async function downloadAndProcess() {
+      try {
+        // Step 1: Resolve URL via cobalt
+        const cobaltResult = await cobaltService.resolveUrl(url);
+        console.log(`[URL-Download] Cobalt resolved URL for ${videoId}: ${cobaltResult.filename}`);
+
+        // Step 2: Check and increment quota
+        const quotaResult = await QuotaService.tryIncrementQuota(authReq.user.id, 'video');
+        if (!quotaResult.success) {
+          await prisma.video.update({
+            where: { id: videoId },
+            data: {
+              status: VideoStatus.FAILED,
+              errorMessage: quotaResult.reason || 'Quota limit exceeded',
+              currentStep: 'Monthly video quota exceeded',
+              updatedAt: new Date()
+            }
+          });
+          throw new Error(quotaResult.reason || 'Quota limit exceeded');
+        }
+
+        await invalidateQuota(authReq.user.id);
+        await invalidateVideoList(authReq.user.id);
+
+        // Step 3: Download from cobalt URL
+        const downloadResult = await cobaltService.downloadFile(cobaltResult.url);
+
+        // Determine MIME type from content-type header
+        const mimeType = downloadResult.contentType || 'video/mp4';
+        const isAudio = mimeType.startsWith('audio/');
+        const filePath = isAudio
+          ? storageService.buildAudioPath(authReq.user.id, videoId, cobaltResult.filename)
+          : storageService.buildVideoPath(authReq.user.id, videoId, cobaltResult.filename);
+
+        // Step 4: Upload to S3
+        const { writeFile, unlink } = await import('fs/promises');
+        const { join } = await import('path');
+        const tmpDir = process.env.TEMP_DIR || '/tmp/subtitle_processing';
+        const tmpPath = join(tmpDir, `${videoId}_download`);
+        await writeFile(tmpPath, downloadResult.buffer);
+
+        try {
+          await storageService.uploadFile({ path: tmpPath, size: downloadResult.buffer.length, mimetype: mimeType } as any, filePath);
+        } finally {
+          await unlink(tmpPath).catch(() => {});
+        }
+
+        // Step 5: Update video record with actual file info
+        await prisma.video.update({
+          where: { id: videoId },
+          data: {
+            status: VideoStatus.UPLOADED,
+            fileName: cobaltResult.filename,
+            fileSize: downloadResult.buffer.length,
+            mimeType,
+            s3Key: filePath,
+            currentStep: 'Download completed',
+            updatedAt: new Date()
+          }
+        });
+        console.log(`[URL-Download] S3 upload completed for ${videoId} (${downloadResult.buffer.length} bytes)`);
+
+        // Step 6: Start processing
+        const cfgWithMime: ProcessingConfigInternal = {
+          ...finalConfig,
+          media: {
+            mime_type: mimeType,
+            is_audio_upload: isAudio
+          }
+        } as ProcessingConfigInternal;
+        await videoProcessor.startProcessing(videoId, cfgWithMime);
+
+      } catch (error) {
+        console.error(`[URL-Download] Processing failed for ${videoId}:`, error);
+
+        // Refund quota
+        const refundResult = await QuotaService.refundVideoQuota(authReq.user.id);
+        if (refundResult.success) {
+          console.log(`[Quota] Refunded video quota for failed URL download ${videoId}`);
+        }
+
+        try {
+          await prisma.video.update({
+            where: { id: videoId },
+            data: {
+              status: VideoStatus.FAILED,
+              errorMessage: error instanceof Error ? error.message : 'Unknown error',
+              currentStep: 'URL download or processing failed',
+              updatedAt: new Date()
+            }
+          });
+        } catch (updateError) {
+          console.error('Failed to update video status after error:', updateError);
+        }
+      }
+    }
+
+    void downloadAndProcess().catch((err) => {
+      console.error('[URL-Download] Background downloadAndProcess unhandled error:', err);
+    });
+
+    const response: VideoResponse = {
+      id: video.id,
+      title: video.title,
+      description: video.description || "",
+      fileName: video.fileName,
+      fileSize: video.fileSize,
+      mimeType: video.mimeType,
+      duration: video.duration,
       status: video.status,
       progress: video.progress,
       currentStep: video.currentStep,

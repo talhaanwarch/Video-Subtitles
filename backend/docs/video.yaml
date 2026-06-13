@@ -71,6 +71,55 @@
             schema:
               $ref: '#/components/schemas/ErrorResponse'
 
+/api/video/url-download:
+  post:
+    summary: Download video from URL via cobalt and process
+    description: Accepts a video URL (YouTube, TikTok, Twitter, Facebook, etc.), downloads it via cobalt API, uploads to S3, and triggers the same processing pipeline as file uploads. The download happens asynchronously - the response returns immediately with initial status.
+    tags: [Video]
+    security:
+      - bearerAuth: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              url:
+                type: string
+                format: uri
+                description: Video URL from a supported platform (YouTube, TikTok, Twitter/X, Facebook, Instagram, Reddit, Vimeo, etc.)
+                example: https://www.youtube.com/watch?v=dQw4w9WgXcQ
+              title:
+                type: string
+                description: Title for the video
+                example: My Video Title
+              description:
+                type: string
+                description: Optional description
+              config:
+                $ref: '#/components/schemas/ProcessingConfig'
+            required: [url, title]
+    responses:
+      201:
+        description: URL accepted, download and processing started
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Video'
+      400:
+        description: Bad Request (invalid URL, missing title, invalid config)
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+      401:
+        description: Unauthorized
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ErrorResponse'
+
 /api/video/{id}/duration:
   patch:
     summary: Update video duration (internal callback from Python processor)

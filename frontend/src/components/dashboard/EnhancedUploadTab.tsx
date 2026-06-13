@@ -12,7 +12,8 @@ import {
   Mic,
   Zap,
   CheckCircle,
-  Clock
+  Clock,
+  Link
 } from 'lucide-react';
 import api from '@/lib/api';
 import { SUPPORTED_LANGUAGES } from '@/constants/languages';
@@ -173,6 +174,9 @@ const EnhancedUploadTab = () => {
   const [fileDuration, setFileDuration] = useState<number | null>(null);
   const [durationError, setDurationError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [inputMode, setInputMode] = useState<'file' | 'url'>('file');
+  const [urlInput, setUrlInput] = useState('');
+  const [urlError, setUrlError] = useState<string | null>(null);
   const [availableOptions, setAvailableOptions] = useState<AvailableOptions>({
     asrBackends: [],
     llmModels: []
@@ -389,13 +393,33 @@ const EnhancedUploadTab = () => {
     },
   });
 
+  const urlDownloadMutation = useMutation({
+    mutationFn: async (payload: { url: string; title: string; description?: string; config: any }) => {
+      const response = await api.post('/api/video/url-download', payload);
+      return response.data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['videos'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics-summary'] });
+      reset();
+      setUploadProgress(0);
+      setIsUploading(false);
+      setSelectedFile(null);
+      setUrlInput('');
+      setUrlError(null);
+      setFontSizeManuallyChanged(false);
+      setFontSize(30);
+    },
+    onError: (error: Error) => {
+      console.error('URL download error:', error);
+      setIsUploading(false);
+      setUploadProgress(0);
+    },
+  });
+
   const onSubmit = async (data: UploadForm) => {
     setIsUploading(true);
     setUploadProgress(0);
-
-    const file = data.media[0];
-    const fileSize = file.size;
-    const { requiresChunkedUpload } = await import('../../lib/chunkUploader');
 
     const config = {
       video: {
@@ -425,27 +449,40 @@ const EnhancedUploadTab = () => {
       subtitles: getSubtitleConfig(data.subtitleMode, fontSize),
     };
 
-    // Use chunked upload for files >= 100MB
-    if (requiresChunkedUpload(fileSize)) {
-      chunkedUploadMutation.mutate({
-        file,
-        fileName: file.name,
-        fileSize,
-        mimeType: file.type,
+    if (inputMode === 'url') {
+      // URL download mode
+      urlDownloadMutation.mutate({
+        url: urlInput,
         title: data.title,
         description: data.description,
         config,
       });
     } else {
-      // Use regular upload for smaller files
-      const formData = new FormData();
-      formData.append('video', file);
-      formData.append('title', data.title);
-      if (data.description) {
-        formData.append('description', data.description);
+      // File upload mode
+      const file = data.media[0];
+      const fileSize = file.size;
+      const { requiresChunkedUpload } = await import('../../lib/chunkUploader');
+
+      if (requiresChunkedUpload(fileSize)) {
+        chunkedUploadMutation.mutate({
+          file,
+          fileName: file.name,
+          fileSize,
+          mimeType: file.type,
+          title: data.title,
+          description: data.description,
+          config,
+        });
+      } else {
+        const formData = new FormData();
+        formData.append('video', file);
+        formData.append('title', data.title);
+        if (data.description) {
+          formData.append('description', data.description);
+        }
+        formData.append('config', JSON.stringify(config));
+        uploadMutation.mutate(formData);
       }
-      formData.append('config', JSON.stringify(config));
-      uploadMutation.mutate(formData);
     }
   };
 
@@ -529,120 +566,182 @@ const EnhancedUploadTab = () => {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          {/* Drag & Drop Area */}
-          <div
-            className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-300 ${
-              isDragging 
-                ? 'border-electric-amethyst bg-electric-amethyst/10' 
-                : 'border-electric-amethyst/30 hover:border-electric-amethyst/60'
-            }`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            <input
-              id="media"
-              type="file"
-              accept="video/*,audio/*"
-              {...(() => {
-                const registration = register('media', {
-                  onChange: (e) => {
-                    const file = e.target.files?.[0];
-                    setSelectedFile(file || null);
-                    setFileDuration(null);
-                    setDurationError(null);
-                    setFontSizeManuallyChanged(false); // Reset manual change flag on new file
-                    if (file) {
-                      checkFileDuration(file);
-                    }
-                  }
-                });
-                return {
-                  ...registration,
-                  ref: (e: HTMLInputElement | null) => {
-                    fileInputRef.current = e;
-                    if (typeof registration.ref === 'function') {
-                      registration.ref(e);
-                    } else if (registration.ref && 'current' in registration.ref) {
-                      const refObject = registration.ref as React.MutableRefObject<HTMLInputElement | null>;
-                      refObject.current = e;
-                    }
-                  }
-                };
-              })()}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-            
-            <div className="space-y-4">
-              <div 
-                className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mx-auto animate-float cursor-pointer hover:scale-110 transition-transform"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="h-8 w-8 text-white" />
-              </div>
-              <div>
-                <p className="text-lg font-medium text-off-white">
-                  {selectedFile ? selectedFile.name : 'Drop your media file here or click to browse'}
-                </p>
-                <p className="text-sm text-off-white/70">
-                  Supports MP4, AVI, MOV, MKV, WebM, MP3, WAV, M4A, FLAC, AAC
-                  {quotaData && (
-                    <> (Max {quotaData.limits.maxVideoSize > quotaData.limits.maxAudioSize 
-                      ? `${Math.floor(quotaData.limits.maxVideoSize / (1024 * 1024))}MB video`
-                      : `${Math.floor(quotaData.limits.maxAudioSize / (1024 * 1024))}MB audio`})</>
-                  )}
-                </p>
-              </div>
-            </div>
+          {/* Input Mode Toggle */}
+          <div className="flex items-center space-x-2 p-1 bg-glassmorphism rounded-xl w-fit">
+            <button
+              type="button"
+              onClick={() => { setInputMode('file'); setUrlInput(''); setUrlError(null); }}
+              className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                inputMode === 'file'
+                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white'
+                  : 'text-off-white/70 hover:text-off-white'
+              }`}
+            >
+              <Upload className="h-4 w-4" />
+              <span>Upload File</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { setInputMode('url'); setSelectedFile(null); setDurationError(null); }}
+              className={`flex items-center space-x-2 px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                inputMode === 'url'
+                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white'
+                  : 'text-off-white/70 hover:text-off-white'
+              }`}
+            >
+              <Link className="h-4 w-4" />
+              <span>From URL</span>
+            </button>
           </div>
 
-          {errors.media && (
-            <p className="text-destructive text-sm mt-1">{String(errors.media?.message || '')}</p>
+          {/* URL Input Mode */}
+          {inputMode === 'url' && (
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="videoUrl" className="block text-sm font-medium mb-2 text-off-white">
+                  Video URL *
+                </label>
+                <input
+                  id="videoUrl"
+                  type="url"
+                  value={urlInput}
+                  onChange={(e) => {
+                    setUrlInput(e.target.value);
+                    setUrlError(null);
+                  }}
+                  placeholder="https://youtube.com/watch?v=... or https://tiktok.com/..."
+                  className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white placeholder-off-white/50"
+                />
+                {urlError && (
+                  <p className="text-destructive text-sm mt-1">{urlError}</p>
+                )}
+              </div>
+              <div className="p-3 bg-glassmorphism rounded-xl">
+                <p className="text-sm text-off-white/70">
+                  Supported: YouTube, TikTok, Twitter/X, Facebook, Instagram, Reddit, Vimeo, Dailymotion, Bilibili, Twitch Clips, and more.
+                </p>
+              </div>
+            </div>
           )}
 
-          {/* File Preview */}
-          {selectedFile && (
-            <div className="dashboard-card animate-scale-in">
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-xl flex items-center justify-center">
-                  {selectedFile.type.startsWith('video/') ? (
-                    <Play className="h-6 w-6 text-white" />
-                  ) : (
-                    <Mic className="h-6 w-6 text-white" />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-off-white truncate">{selectedFile.name}</p>
-                  <p className="text-sm text-off-white/70">
-                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type}
-                    {fileDuration && ` • ${Math.floor(fileDuration / 60)}:${(fileDuration % 60).toFixed(0).padStart(2, '0')}`}
-                  </p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  {selectedFile && quotaData && selectedFile.size > getMaxFileSize(selectedFile.type, quotaData) && (
-                    <div className="flex items-center text-destructive">
-                      <AlertCircle className="h-4 w-4" />
-                    </div>
-                  )}
-                  {durationError && (
-                    <div className="flex items-center text-destructive">
-                      <AlertCircle className="h-4 w-4" />
-                    </div>
-                  )}
-                  {quotaData && quotaData.usage.remainingVideos === 0 && (
-                    <div className="flex items-center text-destructive">
-                      <Crown className="h-4 w-4" />
-                    </div>
-                  )}
+          {/* File Upload Mode - Drag & Drop Area */}
+          {inputMode === 'file' && (
+            <>
+              <div
+                className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-300 ${
+                  isDragging 
+                    ? 'border-electric-amethyst bg-electric-amethyst/10' 
+                    : 'border-electric-amethyst/30 hover:border-electric-amethyst/60'
+                }`}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
+                <input
+                  id="media"
+                  type="file"
+                  accept="video/*,audio/*"
+                  {...(() => {
+                    const registration = register('media', {
+                      onChange: (e) => {
+                        const file = e.target.files?.[0];
+                        setSelectedFile(file || null);
+                        setFileDuration(null);
+                        setDurationError(null);
+                        setFontSizeManuallyChanged(false); // Reset manual change flag on new file
+                        if (file) {
+                          checkFileDuration(file);
+                        }
+                      }
+                    });
+                    return {
+                      ...registration,
+                      ref: (e: HTMLInputElement | null) => {
+                        fileInputRef.current = e;
+                        if (typeof registration.ref === 'function') {
+                          registration.ref(e);
+                        } else if (registration.ref && 'current' in registration.ref) {
+                          const refObject = registration.ref as React.MutableRefObject<HTMLInputElement | null>;
+                          refObject.current = e;
+                        }
+                      }
+                    };
+                  })()}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+                
+                <div className="space-y-4">
+                  <div 
+                    className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mx-auto animate-float cursor-pointer hover:scale-110 transition-transform"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-8 w-8 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-medium text-off-white">
+                      {selectedFile ? selectedFile.name : 'Drop your media file here or click to browse'}
+                    </p>
+                    <p className="text-sm text-off-white/70">
+                      Supports MP4, AVI, MOV, MKV, WebM, MP3, WAV, M4A, FLAC, AAC
+                      {quotaData && (
+                        <> (Max {quotaData.limits.maxVideoSize > quotaData.limits.maxAudioSize 
+                          ? `${Math.floor(quotaData.limits.maxVideoSize / (1024 * 1024))}MB video`
+                          : `${Math.floor(quotaData.limits.maxAudioSize / (1024 * 1024))}MB audio`})</>
+                      )}
+                    </p>
+                  </div>
                 </div>
               </div>
-              
-              {durationError && (
-                <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">
-                  {durationError}
+
+              {errors.media && (
+                <p className="text-destructive text-sm mt-1">{String(errors.media?.message || '')}</p>
+              )}
+
+              {/* File Preview */}
+              {selectedFile && (
+                <div className="dashboard-card animate-scale-in">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-xl flex items-center justify-center">
+                      {selectedFile.type.startsWith('video/') ? (
+                        <Play className="h-6 w-6 text-white" />
+                      ) : (
+                        <Mic className="h-6 w-6 text-white" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-off-white truncate">{selectedFile.name}</p>
+                      <p className="text-sm text-off-white/70">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type}
+                        {fileDuration && ` • ${Math.floor(fileDuration / 60)}:${(fileDuration % 60).toFixed(0).padStart(2, '0')}`}
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {selectedFile && quotaData && selectedFile.size > getMaxFileSize(selectedFile.type, quotaData) && (
+                        <div className="flex items-center text-destructive">
+                          <AlertCircle className="h-4 w-4" />
+                        </div>
+                      )}
+                      {durationError && (
+                        <div className="flex items-center text-destructive">
+                          <AlertCircle className="h-4 w-4" />
+                        </div>
+                      )}
+                      {quotaData && quotaData.usage.remainingVideos === 0 && (
+                        <div className="flex items-center text-destructive">
+                          <Crown className="h-4 w-4" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  
+                  {durationError && (
+                    <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">
+                      {durationError}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </>
           )}
 
           {/* Basic Information */}
@@ -826,37 +925,48 @@ const EnhancedUploadTab = () => {
             disabled={
               isUploading ||
               uploadMutation.isPending ||
+              urlDownloadMutation.isPending ||
               !!durationError ||
-              (quotaData && quotaData.usage.remainingVideos === 0)
+              (quotaData && quotaData.usage.remainingVideos === 0) ||
+              (inputMode === 'url' && !urlInput.trim())
             }
           >
-            {isUploading || uploadMutation.isPending ? (
+            {isUploading || uploadMutation.isPending || urlDownloadMutation.isPending ? (
               <>
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-current mr-2 inline-block"></div>
+                {inputMode === 'url' ? 'Downloading & Processing...' : 'Uploading...'}
               </>
             ) : (
               <>
-                <Upload className="h-5 w-5 mr-2 inline-block" />
-                Upload & Process Media
+                {inputMode === 'url' ? (
+                  <Link className="h-5 w-5 mr-2 inline-block" />
+                ) : (
+                  <Upload className="h-5 w-5 mr-2 inline-block" />
+                )}
+                {inputMode === 'url' ? 'Download & Process' : 'Upload & Process Media'}
               </>
             )}
           </button>
 
           {/* Messages */}
-          {uploadMutation.isError && (
+          {(uploadMutation.isError || urlDownloadMutation.isError) && (
             <div className="dashboard-card border-destructive/30 bg-destructive/10">
               <div className="flex items-center space-x-2 text-destructive">
                 <AlertCircle className="h-5 w-5" />
-                <span>Upload failed. Please try again.</span>
+                <span>{inputMode === 'url' ? 'URL download failed. Please check the URL and try again.' : 'Upload failed. Please try again.'}</span>
               </div>
             </div>
           )}
 
-          {uploadMutation.isSuccess && (
+          {(uploadMutation.isSuccess || urlDownloadMutation.isSuccess) && (
             <div className="dashboard-card border-green-500/30 bg-green-500/10">
               <div className="flex items-center space-x-2 text-green-300">
                 <CheckCircle className="h-5 w-5" />
-                <span>Media uploaded successfully! You can track progress in the History tab.</span>
+                <span>
+                  {inputMode === 'url'
+                    ? 'URL submitted! Video is being downloaded and processed. Track progress in the History tab.'
+                    : 'Media uploaded successfully! You can track progress in the History tab.'}
+                </span>
               </div>
             </div>
           )}
