@@ -58,9 +58,13 @@ other challenge in the pipeline.
 
 ## Step 1: ASR, tuned against real output
 
-For transcription I use **faster-whisper** running locally on my RTX 3090. (The
-[architecture post](#) covers how it can also fall back to Groq or AssemblyAI;
-this post is about the model behavior itself.)
+For transcription I use **faster-whisper** running locally on my RTX 3090. The
+prototype started out on WhisperX (mentioned in the first post); I switched to
+faster-whisper for production because it's quicker and easier on VRAM with the
+long, 1-hour-plus episodes I throw at it — vanilla Whisper would happily eat all
+24 GB of the 3090 on a feature-length file. (The [architecture post](#) covers
+how transcription can also fall back to Groq or AssemblyAI; this post is about the
+model behavior itself.)
 
 I run it aggressively for accuracy — high beam size, multiple candidates, a tuned
 voice-activity-detection filter, temperature fallbacks. How did I land on those

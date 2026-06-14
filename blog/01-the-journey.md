@@ -107,8 +107,7 @@ That little episode set the tone for the entire project, so it's worth naming
 now: I decided to build this thing as *cheaply as humanly possible.* Partly
 because I had no budget, partly because it became a genuinely fun game — how much
 real software can you run for almost nothing? That constraint, more than any
-grand design, shaped nearly every technical decision I made. You'll see it
-everywhere in the two posts that follow this one.
+grand design, ended up shaping nearly every technical decision I made.
 
 Uploads of real videos are big and slow, so the whole flow had to go
 asynchronous — upload, then process in the background, with the interface
