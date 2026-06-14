@@ -87,20 +87,23 @@ This next part was new to me, and it was humbling. To go from "works on my
 machine" to "a stranger can log in and use it," I started over in a fresh repo.
 Then I spent two months building all the machinery I had always skipped.
 
-First, people needed accounts, so I built authentication. That was a first for me.
+The first thing I built was a way for people to sign in. Authentication sounds
+basic, but I had never done it before, and it humbled me fast.
 
-Then came storage, and this is where I learned my first real lesson. The easy
-choice was to keep the videos on the same server as the website. But that server
-is tiny. It is the cheapest Hostinger VPS you can buy: 1 CPU, 4 GB of RAM, and
-just 40 GB of disk. Videos would have filled it in an afternoon. So I had to
-learn how cloud storage works: where to put the files, and how to share them
-without making them public. The full details are in the next post. Here, the
-point is simple. A small disk pushed me to learn things I had skipped for years.
+Storage came next, and it taught me the first real lesson of the project. The
+obvious choice was to keep uploaded videos on the same server that runs the
+website. The trouble is that the server is tiny. It is the cheapest plan Hostinger
+sells: one CPU, 4 GB of memory, and 40 GB of disk. A few videos would have filled
+it by the end of the day. So I went and learned how cloud storage works: where to
+keep large files, and how to share them safely without leaving them open to anyone
+who finds the link. The details are in the next post. What matters here is the
+shape of the lesson. A small disk forced me to learn something I had put off for
+years.
 
-That lesson set a rule I followed for the rest of the project: build everything
-as cheaply as possible. Part of it was that I had no budget. Part of it was that
-it became a fun game. How much real software can you run for almost nothing? That
-single goal shaped almost every technical decision I made.
+That became the rule for everything after it: build it as cheaply as I possibly
+could. Part of that was simple necessity, because I had no budget. Part of it was
+a game I enjoyed. How much real software can you run for almost nothing? That one
+question guided nearly every decision I made afterward.
 
 Real videos are large and slow to upload, so the whole flow had to run in the
 background. Upload first, then process, while the screen honestly shows progress
