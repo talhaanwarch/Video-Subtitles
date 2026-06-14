@@ -4,6 +4,7 @@ description: "An ML engineer's nine months building an AI subtitle generator: th
 date: 2026-06-14
 tags: [saas, ai, machine-learning, indie-hacking, whisper, asr]
 draft: true
+series: "Building an AI Subtitle Generator"
 ---
 
 It started with Ertuğrul.
@@ -215,8 +216,9 @@ doing two things. I'm **open-sourcing the whole thing** — the saturated market
 that makes it a bad business makes it a perfectly good *gift*. An ML engineer
 curious about real web architecture, or a web developer curious about an AI
 pipeline, can read a complete, deployed, three-service application instead of
-another to-do app. And I'm **writing it all down** — this post, and a technical
-deep-dive into how the pieces actually fit together, coming next.
+another to-do app. And I'm **writing it all down** — this post, and two technical
+deep-dives coming next: one on how the pieces fit together, and one on the AI
+itself.
 
 A product nobody used becomes a story plenty of people can learn from. That's a
 trade I'm happy to make.

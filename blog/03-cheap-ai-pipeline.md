@@ -51,7 +51,7 @@ So the answer to both problems is the same: **segmentation and batching.** Cut
 everything into small pieces. And that single cost-driven decision creates every
 other challenge in the pipeline.
 
-## Step 1: ASR, tuned by eyeball
+## Step 1: ASR, tuned against real output
 
 For transcription I use **faster-whisper** running locally on my RTX 3090. (The
 [architecture post](#) covers how it can also fall back to Groq or AssemblyAI;
@@ -74,9 +74,9 @@ need for the timing problem. But word-level data isn't subtitles. A subtitle is 
 *sentence-ish chunk* sized to be readable on screen. So I wrote a heuristic to
 group words into subtitle lines.
 
-## Step 2: turning words into readable lines (a pile of magic numbers)
+## Step 2: turning words into readable subtitle lines
 
-This is one of my favorite ugly-but-effective parts of the codebase. The
+This is one of my favorite pragmatic parts of the codebase. The
 `words_to_sentences` function decides where one subtitle ends and the next
 begins, using rules like:
 

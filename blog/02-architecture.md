@@ -72,18 +72,10 @@ upload an episode.
 You pick a file and hit upload. The backend does something that looks
 backwards at first: **before it stores anything, it reserves your quota.**
 
-The flow inside the upload handler is: create a database row marked `UPLOADING`,
-then — in the background — try to claim a quota slot, *then* push the file to S3,
-*then* kick off processing. If anything fails along the way, it refunds the slot.
-
-```ts
-const quotaResult = await QuotaService.tryIncrementQuota(userId, 'video');
-if (!quotaResult.success) { /* mark FAILED, stop */ }
-// ...upload to S3, start processing...
-catch (error) {
-  if (quotaIncremented) await QuotaService.refundVideoQuota(userId);
-}
-```
+The order reads a little backwards: create a database row marked `UPLOADING`,
+then — in the background — try to claim a quota slot *first*, push the file to S3
+*second*, and kick off processing *last*. Claim, then work. And if anything fails
+anywhere along that chain, the slot is handed straight back.
 
 The reasoning is just fairness. As I put it to myself at the time: *the pipeline
 fails sometimes, and it makes no sense to charge a user for something that
@@ -106,27 +98,16 @@ browser will find out what happened later by asking.
 ### 3. Picking where the AI runs (the cheap-GPU trick)
 
 When the backend is ready to process, it doesn't just call "the AI service." It
-*chooses* one, at runtime, based on configuration. This little function is one of
-my favorite parts of the codebase, because it's pure cost engineering:
+*chooses* one, at runtime, based on configuration — and the logic here is one of
+my favorite bits of cost engineering in the whole project.
 
-```ts
-if (asrBackend === 'cloud_whisper') {
-  try {
-    await axios.get(`${preferredUrl}/health`, { timeout: 6000 });
-    apiUrl = preferredUrl;            // my own cheap GPU box is up — use it
-  } catch {
-    asrBackend = 'groq_whisper';      // it's down — fall back to a paid API
-    apiUrl = env.PYTHON_API_URL;
-  }
-}
-```
-
-Translation: I rented a dirt-cheap GPU (on vast.ai) to run transcription myself.
-But a cheap GPU isn't always up, and paying for it while nobody uses the app is a
-waste. So the backend **health-checks my own GPU first, and if it's not
-answering, transparently falls back to a pay-per-use API (Groq).** I never have
-to touch the code to switch — the choice lives in the database config and gets
-resolved live, per video.
+I rented a dirt-cheap GPU (on vast.ai) to run transcription myself. But a cheap
+GPU isn't always up, and paying for it while nobody uses the app is a waste. So
+before sending a job, the backend **pings my own GPU box with a quick health
+check. If it answers, the job goes there. If it doesn't, the backend
+transparently falls back to a pay-per-use API (Groq)** and reroutes the request.
+I never have to touch the code to switch — the preference lives in the database
+config and gets resolved live, per video.
 
 That same idea — *provider as configuration, not code* — runs through the whole
 ASR layer. Faster-whisper on my own hardware, Groq when I want cheap-per-minute,
@@ -134,18 +115,14 @@ AssemblyAI for premium quality. Flip a value, not a file.
 
 ### 4. The two services talk over a shared secret
 
-The backend now makes an HTTP call to the Python core's `/process/video`, handing
-it the video's **signed S3 URL** (more on those below) and the config. These two
-services are internal to me, so they authenticate with a shared header rather
-than user tokens:
-
-```
-X-Internal-API-Key: <secret both services share>
-```
-
-Both sides check it on every internal call. It's not fancy, but it means the
-Python core won't process work from anyone except my backend, and my backend
-won't accept progress callbacks from anyone except the core.
+The backend now makes an HTTP call to the Python core's `/process/video`
+endpoint, handing it the video's **signed S3 URL** (more on those below) and the
+config. These two services are both mine and never face the public, so instead of
+user tokens they authenticate with a single shared secret — an internal API key
+that rides along in a header and that both sides check on every internal call.
+It's not fancy, but it means the Python core won't process work from anyone
+except my backend, and my backend won't accept callbacks from anyone except the
+core.
 
 On the Python side, FastAPI takes the request, validates that key, schedules the
 actual pipeline as a **background task**, and immediately returns "processing
@@ -159,8 +136,8 @@ pipeline, and every stage reports progress back and uploads its output as an
 
 1. **Download** the media from the signed S3 URL.
 2. **Extract audio** from the video (skipped if you uploaded audio directly).
-3. **Separate vocals** from background music — optional, but it dramatically
-   improves transcription on anything with a loud soundtrack.
+3. **Separate vocals** from background music — optional, but it noticeably helps
+   transcription when the soundtrack is loud (more on that in the next post).
 4. **Transcribe** with the chosen engine (faster-whisper / Groq / AssemblyAI).
 5. **Summarize once** — if you asked for LLM enhancement or translation, it
    generates one shared summary so later steps stay consistent and I don't pay
@@ -174,21 +151,27 @@ Each step wraps itself in timing and a progress callback, so the user watching
 the dashboard sees "Separating vocals… Generating subtitles… Translating…" tick
 by in near real time.
 
-### 6. Callbacks all the way back
+### 6. Python computes, Node remembers
 
-The Python core never writes to the database directly — it doesn't even know it
-exists. Instead it **calls back** to the Node backend at a few internal
-endpoints:
+This is the cleanest line I drew in the whole system, and it's worth stating
+plainly: **the Python core does AI and nothing else.** It never touches the
+database, and it knows nothing about users, auth, quotas, or captchas. All of
+that — state, identity, billing limits, security — belongs to the Node backend.
+The AI core is a stateless worker: audio in, subtitles out.
 
-- `/callback/progress` — "I'm 60% done, currently transcribing."
-- `/:id/duration` — "this video is 47 minutes" (which the backend re-checks
-  against your quota, refunding the slot if you blew the limit).
-- `/:id/ai-content` — the generated summary, title, and subtitle text.
-- `/callback/upload-artifact` — each output file (SRT, vocals, final video).
+So how does the worker's progress make it back into the database it can't see? It
+**reports home.** As the pipeline runs, the Python core sends little updates to
+the backend — "I'm 60% done, transcribing now," "this video turned out to be 47
+minutes," "here's the finished summary and title," "here's the rendered video
+file." The backend is the *only* thing that writes to the database: it takes each
+report, updates the right row, clears the relevant caches so the next poll sees
+fresh data, and marks the video `COMPLETED` when progress reaches 100.
 
-Every callback flips the right database fields and **invalidates the relevant
-caches** so the next poll returns fresh data. When progress hits 100, the video
-is marked `COMPLETED`.
+That split is what keeps the two halves independent. The AI core can be
+restarted, moved to a different GPU, or swapped for a cheaper provider without
+ever putting the data at risk — because it was never holding the data in the
+first place. The backend owns the truth; the worker just does the work and phones
+home.
 
 ### 7. Polling, and getting the files back
 
