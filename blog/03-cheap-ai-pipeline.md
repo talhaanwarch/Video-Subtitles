@@ -58,13 +58,16 @@ For transcription I use **faster-whisper** running locally on my RTX 3090. (The
 this post is about the model behavior itself.)
 
 I run it aggressively for accuracy — high beam size, multiple candidates, a tuned
-voice-activity-detection filter, temperature fallbacks. I'll be transparent about
-how I arrived at those settings: **hit and trial.** I'm an ML engineer, but there
-was no formal benchmark here — I transcribed clips, watched the output, nudged
-parameters, repeated. On my 3090, transcribing roughly tracks real time: a
-one-hour episode takes about an hour. That was the number that mattered, because
-it meant the tool could actually *replace the 24-hour wait* I described in the
-first post — and it does.
+voice-activity-detection filter, temperature fallbacks. How did I land on those
+settings? **Iterative tuning against real output.** There's no labeled ground
+truth for "a good transcript of this episode," so a formal benchmark would have
+meant optimizing a number that doesn't capture what I actually cared about. I
+tuned against the real transcripts instead — run a clip, read the output, adjust
+a parameter, repeat — because for this problem that *is* the evaluation that
+matters. On my 3090, transcribing roughly tracks real time: a one-hour episode
+takes about an hour. That was the number that mattered, because it meant the tool
+could actually *replace the 24-hour wait* I described in the first post — and it
+does.
 
 faster-whisper gives me **word-level timestamps**, which is the raw material I
 need for the timing problem. But word-level data isn't subtitles. A subtitle is a
@@ -84,12 +87,12 @@ begins, using rules like:
   50+ languages, because a full stop in Hindi (`।`), Arabic (`۔`), or Chinese
   (`。`) isn't a `.`.
 
-Where did those numbers come from? I'd love to claim a principled derivation.
-The truth: **I watched a lot of clips.** I'd transcribe an episode, look at how
-the subtitles felt on screen, and tune until they matched the rhythm I wanted —
-what the code calls the "reference style," which really just means "the way good
-subtitles feel to me." Pure heuristics, validated by eye. It works
-surprisingly well.
+Where did those numbers come from? The same way as the ASR settings: I tuned
+them perceptually. There's no metric for "subtitles that feel right on screen,"
+so I transcribed episodes, watched how the lines landed, and adjusted the
+thresholds until they matched the reading rhythm I wanted — what the code calls
+the "reference style." Heuristics, validated by the only evaluation that actually
+captures quality here: watching them. It works surprisingly well.
 
 It also defends against ASR garbage — it filters out "words" with impossible
 durations (a 10-second single word is an artifact, not speech) and merges
