@@ -262,6 +262,25 @@ that nobody uses, and deciding what to do with it.
   **instantly realized it was the missing piece** in the subtitle app — until then
   he had to **manually download then upload**.
 - Integrated Cobalt → now **two input modes: upload a file OR paste a link.**
+- Uses Cobalt **as-is** — doesn't claim deep knowledge of its internals.
+
+### More Q&A (round 2)
+- **Why Supabase auth:** already using **Supabase for the database**, so Supabase
+  Auth was the natural fit — and the clinching reason, **it's free.** Pragmatic,
+  not a comparison-shopping decision.
+- **Why polling, not WebSockets:** honest answer — **polling just seemed simpler.**
+  No deep rationale; simplicity won. (WebSockets stayed on the "planned" list.)
+- **Frontend is 100% AI — he has zero FE knowledge.** Self-describes as "an AI and
+  backend guy." This is the *one* place he didn't learn every inch; he leaned on AI
+  entirely. Honest and worth keeping as contrast to the BE/AI "know every inch" ethic.
+  - Great anecdote: AI-coded designs kept looking unappealing. So his workflow
+    became: generate a design in **Lovable** (free tier) → **screenshot it** →
+    feed the screenshot to **Gemini** and ask Gemini to **write a prompt** →
+    hand that prompt to his coding assistant (**Kilo Code** or **Claude**) to
+    write the actual React code. A multi-AI relay to get a frontend that looked good.
+- **Quota-before-S3 / refund-on-failure — the reasoning is simply fairness:**
+  "the pipeline fails and it makes no sense to charge a user for what failed."
+  Not over-engineering; just not billing people for your own failures.
 
 ---
 

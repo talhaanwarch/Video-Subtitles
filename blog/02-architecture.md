@@ -1,0 +1,274 @@
+---
+title: "How the Subtitle Generator Actually Works (Three Services, Three Languages)"
+description: "A grounded architecture deep-dive: following one video from upload to download across a React frontend, a Node backend, and a Python AI core — plus the cost-driven decisions that shaped it all."
+date: 2026-06-14
+tags: [architecture, fastapi, nodejs, aws-s3, whisper, system-design]
+draft: true
+series: "Building an AI Subtitle Generator"
+---
+
+In the [first post](#) I told the story of *why* I built an AI subtitle
+generator nobody used. This one is the part I actually enjoy: *how it's built.*
+
+If you're an ML engineer who's curious what a real web app looks like under the
+hood, or a web developer curious how an AI pipeline is wired in, this is for you.
+I'm going to follow a single video all the way through the system — from the
+moment you hit "upload" to the moment you download burned-in subtitles — and stop
+along the way at the decisions that taught me something. Almost every one of them
+came from a constraint, usually money.
+
+## Three services, and why
+
+The app is three separate pieces:
+
+```
+┌──────────────┐      ┌──────────────────┐      ┌────────────────────┐
+│   Frontend   │◄────►│   Node Backend   │◄────►│   Python AI Core   │
+│ React + Vite │ HTTP │ Express + Prisma │ HTTP │      FastAPI       │
+└──────────────┘      └────────┬─────────┘      └─────────┬──────────┘
+                               │                          │
+                  ┌────────────┼───────────┐              │
+                  ▼            ▼           ▼               ▼
+              Postgres      Redis        AWS S3         GPU box
+             (Supabase)    (cache)    (file storage)  (the heavy lifting)
+```
+
+Why split it up? Because the three jobs have completely different shapes. The
+**frontend** is just UI. The **backend** is the coordinator — auth, database,
+quotas, file storage, talking to everyone. The **AI core** is a beast that wants
+a GPU, a pile of Python ML libraries, and the freedom to chew on a one-hour video
+for several minutes without blocking anything else. Forcing those into one
+process would mean every web request fights the GPU for resources. Keeping them
+separate means each can live where it makes sense — and, as you'll see, the AI
+core can even live on a *different machine* entirely.
+
+## The journey of one video
+
+The best way to understand a system is to trace one request through it. So let's
+upload an episode.
+
+### 1. Upload — but charge the quota first
+
+You pick a file and hit upload. The backend does something that looks
+backwards at first: **before it stores anything, it reserves your quota.**
+
+The flow inside the upload handler is: create a database row marked `UPLOADING`,
+then — in the background — try to claim a quota slot, *then* push the file to S3,
+*then* kick off processing. If anything fails along the way, it refunds the slot.
+
+```ts
+const quotaResult = await QuotaService.tryIncrementQuota(userId, 'video');
+if (!quotaResult.success) { /* mark FAILED, stop */ }
+// ...upload to S3, start processing...
+catch (error) {
+  if (quotaIncremented) await QuotaService.refundVideoQuota(userId);
+}
+```
+
+The reasoning is just fairness. As I put it to myself at the time: *the pipeline
+fails sometimes, and it makes no sense to charge a user for something that
+failed.* So the quota is reserved up front to prevent abuse, but always handed
+back if the work doesn't complete. Nothing clever — just don't bill people for
+your own bugs.
+
+### 2. The instant "201" and the background worker
+
+Here's the thing about processing a one-hour video: it takes minutes. You cannot
+make the user's browser sit on an open HTTP connection that whole time. So the
+upload endpoint returns a `201 Created` almost immediately — "got it, it's
+queued" — and the real work happens in a **fire-and-forget background task** that
+updates the database as it goes.
+
+This is the single most important pattern in the whole app: **the response is
+fast, the work is slow, and the database is the bridge between them.** The user's
+browser will find out what happened later by asking.
+
+### 3. Picking where the AI runs (the cheap-GPU trick)
+
+When the backend is ready to process, it doesn't just call "the AI service." It
+*chooses* one, at runtime, based on configuration. This little function is one of
+my favorite parts of the codebase, because it's pure cost engineering:
+
+```ts
+if (asrBackend === 'cloud_whisper') {
+  try {
+    await axios.get(`${preferredUrl}/health`, { timeout: 6000 });
+    apiUrl = preferredUrl;            // my own cheap GPU box is up — use it
+  } catch {
+    asrBackend = 'groq_whisper';      // it's down — fall back to a paid API
+    apiUrl = env.PYTHON_API_URL;
+  }
+}
+```
+
+Translation: I rented a dirt-cheap GPU (on vast.ai) to run transcription myself.
+But a cheap GPU isn't always up, and paying for it while nobody uses the app is a
+waste. So the backend **health-checks my own GPU first, and if it's not
+answering, transparently falls back to a pay-per-use API (Groq).** I never have
+to touch the code to switch — the choice lives in the database config and gets
+resolved live, per video.
+
+That same idea — *provider as configuration, not code* — runs through the whole
+ASR layer. Faster-whisper on my own hardware, Groq when I want cheap-per-minute,
+AssemblyAI for premium quality. Flip a value, not a file.
+
+### 4. The two services talk over a shared secret
+
+The backend now makes an HTTP call to the Python core's `/process/video`, handing
+it the video's **signed S3 URL** (more on those below) and the config. These two
+services are internal to me, so they authenticate with a shared header rather
+than user tokens:
+
+```
+X-Internal-API-Key: <secret both services share>
+```
+
+Both sides check it on every internal call. It's not fancy, but it means the
+Python core won't process work from anyone except my backend, and my backend
+won't accept progress callbacks from anyone except the core.
+
+On the Python side, FastAPI takes the request, validates that key, schedules the
+actual pipeline as a **background task**, and immediately returns "processing
+started." Same fast-response/slow-work pattern, one layer deeper.
+
+### 5. The pipeline
+
+Now the AI core does the work I actually knew how to do. It's a clean linear
+pipeline, and every stage reports progress back and uploads its output as an
+"artifact":
+
+1. **Download** the media from the signed S3 URL.
+2. **Extract audio** from the video (skipped if you uploaded audio directly).
+3. **Separate vocals** from background music — optional, but it dramatically
+   improves transcription on anything with a loud soundtrack.
+4. **Transcribe** with the chosen engine (faster-whisper / Groq / AssemblyAI).
+5. **Summarize once** — if you asked for LLM enhancement or translation, it
+   generates one shared summary so later steps stay consistent and I don't pay
+   for the same context twice.
+6. **Enhance** the raw transcript with an LLM (optional).
+7. **Translate** to your target language (optional).
+8. **Render** the final video — subtitles either burned in or as a soft track.
+9. **Clean up** every temp file, always, even on failure.
+
+Each step wraps itself in timing and a progress callback, so the user watching
+the dashboard sees "Separating vocals… Generating subtitles… Translating…" tick
+by in near real time.
+
+### 6. Callbacks all the way back
+
+The Python core never writes to the database directly — it doesn't even know it
+exists. Instead it **calls back** to the Node backend at a few internal
+endpoints:
+
+- `/callback/progress` — "I'm 60% done, currently transcribing."
+- `/:id/duration` — "this video is 47 minutes" (which the backend re-checks
+  against your quota, refunding the slot if you blew the limit).
+- `/:id/ai-content` — the generated summary, title, and subtitle text.
+- `/callback/upload-artifact` — each output file (SRT, vocals, final video).
+
+Every callback flips the right database fields and **invalidates the relevant
+caches** so the next poll returns fresh data. When progress hits 100, the video
+is marked `COMPLETED`.
+
+### 7. Polling, and getting the files back
+
+How does your browser know it's done? It **polls** — it asks `/status/:id` every
+few seconds and reads the progress field. I'll be honest about this choice:
+WebSockets would be the "proper" real-time answer, and it's on my someday-list.
+But polling is *simple*, it works, and for a progress bar that updates every few
+seconds, simple won. I'm not going to pretend there was a grand rationale —
+sometimes the right call is the boring one.
+
+When it's done, you download the results. But the files live in a **private** S3
+bucket — there are no public URLs. So the backend mints a **signed URL** on
+demand: a temporary link that works for one hour and then dies. That brings us to
+the decisions worth dwelling on.
+
+## The decisions money made for me
+
+### Storage: a 40 GB VPS forced my hand
+
+My whole site runs on the cheapest Hostinger VPS there is — 1 vCPU, 4 GB RAM,
+40 GB of disk. The obvious place to store uploaded videos was that same server.
+Videos would have filled 40 GB in an afternoon. So I learned **S3**, which is
+almost absurdly cheap for this. And because I didn't want every upload sitting at
+a guessable public URL, I learned **signed URLs** — links that grant access for a
+short window and expire. One storage constraint taught me object storage *and*
+time-limited access control.
+
+### Compute: getting the heavy lifting off the cheap box
+
+That same 4 GB VPS obviously can't transcribe or, worse, *burn subtitles into
+video* — that's brutally resource-heavy. So the Python core runs on a separate
+GPU machine. I explored RunPod for its serverless model (you pay per second of
+computation, which beats per-minute API pricing once traffic is high enough) and
+vast.ai for raw cheap GPUs. The health-check-and-fallback function from earlier
+is what makes that split safe: the web app on the tiny VPS, the muscle on a GPU
+elsewhere, and an automatic downgrade to a paid API when the GPU is asleep.
+
+### Caching: the database was getting hammered by polling
+
+Remember that every client polls `/status/:id` every few seconds? Multiply that
+by every in-flight video and the database takes a beating answering the same
+question over and over. So volatile, frequently-read data gets a short-lived
+**Redis cache** (a few seconds for status, a bit longer for lists and
+analytics), and every mutation invalidates the relevant keys so nobody sees stale
+progress. Auth and callbacks are deliberately *not* cached. The polling decision
+created the caching need — they're two sides of one coin.
+
+### Uploads: Cloudflare's 100 MB wall
+
+Cloudflare caps request bodies at 100 MB, and plenty of episodes are bigger. The
+fix was **chunked uploads**: the file is sliced client-side and sent piece by
+piece through a small lifecycle — `init` → `chunk` → `chunk` → … → `finalize`,
+with an `abort` for cleanup. The backend reassembles and only then starts
+processing. Another limit, another thing learned.
+
+## The frontend confession
+
+I have to be honest about one part of this system: **I didn't write the
+frontend, and I barely understand it.** I'm an ML and backend person; my
+front-end knowledge rounds to zero. So the entire React app is AI-written.
+
+And it was genuinely the hardest part to get *right*, not because of logic but
+because of taste. I'd ask an AI to design the UI and it would produce something
+that worked and looked utterly generic. After enough rounds of that, I invented a
+ridiculous little assembly line that actually worked:
+
+1. Generate a design in **Lovable** (on the free tier).
+2. **Screenshot** the result.
+3. Feed the screenshot to **Gemini** and ask it to *write me a prompt* describing
+   that design.
+4. Hand that prompt to my coding assistant (**Kilo Code** or **Claude**) to write
+   the actual React.
+
+A multi-AI relay — one tool to design, one to translate design into words, one to
+turn words into code — because no single one got me there alone. It's the exact
+opposite of how I built the backend, where I insisted on understanding every
+line. The frontend is the one place I let go of the wheel completely, and I think
+that contrast is itself one of the honest lessons of this project.
+
+## What I'd do differently
+
+Since I'm open-sourcing this, fairness demands I point at the warts:
+
+- **WebSockets over polling** for progress — the real-time experience would be
+  nicer and lighter on the database.
+- **A real job queue** (something like BullMQ) instead of fire-and-forget
+  background tasks — I'd get retries, visibility, and backpressure for free.
+- **It's single-instance.** The architecture would scale horizontally with a bit
+  of work, but I never needed it to, because — well, you read the first post.
+- And yes, **the demo link on the landing page is broken**, and I just let it be.
+
+## The takeaway
+
+None of this is exotic. There's no distributed-systems wizardry here. What there
+*is* — and what I think makes it worth reading — is a complete, honest,
+deployed application where you can see every decision and the constraint that
+forced it. A tiny VPS made me learn S3. A polling loop made me learn Redis. A
+sleeping GPU made me write a fallback. That's what building the whole thing
+end-to-end actually teaches you, and it's exactly the part the tutorials skip.
+
+The code is open source now. If you want to see how the pieces fit together for
+real, go read it — and if you build something better on top of it, that would
+make this whole detour worth it.
