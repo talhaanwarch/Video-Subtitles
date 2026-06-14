@@ -291,6 +291,35 @@ that nobody uses, and deciding what to do with it.
     in the back of his mind is the plan to **serve his own fine-tuned models**
     (his ASR background) — keeping Python preserves that option.
 
+### ML pipeline Q&A (round 4) — the spine is COST
+The unifying theme: **everything in the ML pipeline is shaped by saving money.**
+- **Hardest problem:** handling spaces and **aligning words to time as the person
+  speaks** (word-level alignment).
+- **Why segmentation everywhere:**
+  - Can't send a whole (1hr+) audio to ASR at once → must segment.
+  - Can't send the whole ASR transcript to an LLM either — **it starts
+    hallucinating** → must batch.
+- **Cheap LLMs on purpose:** "I was not using the best LLM; my main goal is to
+  save cost." Affordable LLM + segmentation + **summary-as-context** is what made
+  cheap models usable.
+- **Summary reason (confirmed):** because segmentation/batching loses global
+  context (and is done to cut cost), the one-shot summary feeds context back into
+  every batch → consistent names/terms.
+- **TOON experiment — PR #87:** tried implementing **TOON** (a compact,
+  token-efficient data format, alternative to JSON) to shrink payloads and cut
+  token cost. "This is how obsessed I am with cost saving." (Experiment; not in
+  merged main history.)
+- **Speed:** transcription takes ~**the same wall-clock time as the video length**
+  (1hr video ≈ 1hr) on his setup. **It did replace the 24-hour fan-sub wait.**
+- **The music problem:** loud music makes ASR err; **vocal separation helps**
+  (to an extent). Content **without music transcribes very well.**
+- **words_to_sentences = pure heuristic:** watched several clips, eyeballed which
+  settings gave the best result, landed on those magic numbers. "Reference style"
+  = the subtitle feel he was aiming for by eye.
+- **faster-whisper tuning = hit-and-trial** (beam/best_of/VAD), not formally benchmarked.
+- **Honest quality verdict:** "not 100% perfect, but you can understand what's
+  going on in the movie very well." No-music content: excellent.
+
 ---
 
 ## 9. TODO before publishing / open-sourcing
