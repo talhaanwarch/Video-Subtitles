@@ -281,6 +281,15 @@ that nobody uses, and deciding what to do with it.
 - **Quota-before-S3 / refund-on-failure — the reasoning is simply fairness:**
   "the pipeline fails and it makes no sense to charge a user for what failed."
   Not over-engineering; just not billing people for your own failures.
+- **Why TWO languages (Node + Python), not one:**
+  - In AI/Python since **2018**; for years Python was the *only* imaginable
+    language for AI. Around **2024**, with OpenAI models everywhere, he saw a
+    shift — more AI projects adopting **TypeScript**.
+  - **Node for the backend:** lighter-weight, lower resource use than Python, can
+    handle more traffic — and he **wanted to learn Node**.
+  - **Python for the AI core:** still the best language for AI/ML models. Crucially,
+    in the back of his mind is the plan to **serve his own fine-tuned models**
+    (his ASR background) — keeping Python preserves that option.
 
 ---
 

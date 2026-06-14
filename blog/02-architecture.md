@@ -42,6 +42,26 @@ process would mean every web request fights the GPU for resources. Keeping them
 separate means each can live where it makes sense — and, as you'll see, the AI
 core can even live on a *different machine* entirely.
 
+### Why two languages, not one
+
+The obvious question is: why Node *and* Python? Why not do the whole thing in one
+language? The honest answer is part conviction, part curiosity.
+
+I've lived in Python and AI since 2018, and for most of that time Python was the
+*only* language anyone would seriously reach for to do machine learning. But
+around 2024, as OpenAI's models became the center of gravity for so many
+projects, I watched a real shift happen — more and more AI work moving into
+**TypeScript**. So I deliberately put the **coordinator in Node**: it's lighter
+than Python, leans on fewer resources, handles concurrent traffic comfortably,
+and — just as honestly — I *wanted to learn it.*
+
+But I kept the **AI core in Python on purpose.** Python is still the best home
+for actual ML models, and there's a plan in the back of my mind this whole time:
+I want the option to serve my *own* fine-tuned models someday (training models is
+my background — I've fine-tuned ASR before). A Python core keeps that door wide
+open. So the language split isn't an accident of history; it's Node for the web
+muscle, Python for the AI brain, each playing to its strength.
+
 ## The journey of one video
 
 The best way to understand a system is to trace one request through it. So let's
