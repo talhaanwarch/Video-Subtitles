@@ -189,6 +189,12 @@ the decisions worth dwelling on.
 
 ## The decisions money made for me
 
+You might have noticed a pattern in that walkthrough: almost every choice traces
+back to a budget. That's no accident. As I said in the first post, I set out to
+run this for as close to nothing as possible — and being broke turned out to be
+the most productive constraint of the whole project. Here are the four decisions
+money made for me, and what each one taught me.
+
 ### Storage: a 40 GB VPS forced my hand
 
 My whole site runs on the cheapest Hostinger VPS there is — 1 vCPU, 4 GB RAM,

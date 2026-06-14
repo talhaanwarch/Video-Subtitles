@@ -11,11 +11,16 @@ The first two posts in this series covered *why* I built an AI subtitle
 generator and *how the system is wired together*. This one is the part I'm
 actually qualified to write: the **machine learning** inside it.
 
-But here's the honest framing. I'm an ML engineer — I could have thrown the
-biggest, best models at this problem and gotten great results. I deliberately
-didn't. The entire ML pipeline is shaped by one obsession that runs through this
-whole project: **getting good-enough results out of cheap models.** Almost every
-interesting decision in here is a workaround for *not spending money*.
+If you've read the first two posts, you already know the obsession driving this
+whole project: a cheap VPS, a borrowed GPU, fallbacks built to dodge idle costs —
+do it all for as close to nothing as possible. This post is that same obsession
+turned all the way up, because the AI is where the money actually wants to go.
+
+Here's the honest framing. I'm an ML engineer — I could have thrown the biggest,
+best models at this problem and gotten great results. I deliberately didn't. The
+entire ML pipeline is shaped by one rule: **get good-enough results out of cheap
+models.** Almost every interesting decision in here is a workaround for *not
+spending money*.
 
 So this isn't a "look how powerful AI is" post. It's a "look how little you can
 spend if you're willing to engineer around the models' weaknesses" post. Let me
