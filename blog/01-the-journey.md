@@ -125,32 +125,38 @@ fifth.** Everything that turns a clever model into something a real person can
 trust with their video — that was the other 80%, and that was the part worth
 learning.
 
-## Building the unfamiliar parts with AI
+## How I actually used AI (it's not what you'd expect)
 
-I'd promised myself I'd see how far AI coding agents could take me, and this is
-where they earned their keep — precisely on the web engineering I didn't have in
-my muscle memory.
+I'd promised myself I'd see how far AI could take me, and the way I used it
+surprised even me. For the parts I wanted to truly own — the backend, the AI
+pipeline — **I didn't ask the AI to write the code at all. I asked it to write me
+a tutorial.**
 
-They were great at the things that are well-understood but new *to me* — wiring
-up authentication, standing up a whole feature end to end, refactoring the Python
-app from synchronous to asynchronous, generating a throwaway first frontend so
-I had something to click on. At one point I pointed an agent at the codebase
-purely to hunt for bugs, and it surfaced real ones: a concurrency race, a CORS
-misconfiguration, a shutdown that wasn't graceful. For someone outside their
-day-to-day web expertise, that was like having a senior backend engineer on call.
+Instead of "build me an Express API with authentication," I'd ask it to teach me
+how Express works, how middleware fits together, how auth flows actually move a
+token around. Then I'd read the tutorial, understand it, and write the code
+myself. That's how I learned Express. That's how I picked up the dozens of
+web-stack concepts I'd skipped my whole ML career — signed URLs, caching layers,
+captcha flows, background jobs. The AI was my patient, on-demand instructor, not
+my ghostwriter.
 
-Where they needed me was judgment — the difference between "this compiles and
-looks plausible" and "this is actually what the product should do." That tier
-feature that deleted things it shouldn't have? An agent wrote it. A human had to
-notice, revert, and explain what *should* have happened. AI moved me fast through
-unfamiliar territory; it didn't know which direction was right on its own.
+There's a reason I did it this way: **I wanted to know every inch of the code.**
+If you're going to take something all the way to production — really live, with
+real users who could hit real edge cases — you can't be a stranger to your own
+codebase. The bugs don't care that an AI wrote the line. You're the one who has
+to understand it at 2 a.m.
 
-And this is the part I want to be clear about: I wasn't blindly letting an AI
-assemble an app I didn't understand. Every time an agent reached for something
-new — signed URLs, a Redis cache, a captcha flow — I stopped and learned the
-concept behind it before I accepted the code. The agent was an accelerator, not
-a substitute for understanding. By the end I hadn't just shipped the web layer I'd
-always skipped — I actually *understood* it, which was the entire point.
+I did let AI write code directly in a couple of places where it made sense — a
+throwaway first frontend just so I had something to click on (frontend was never
+my interest), and at one point I pointed an agent at the whole codebase purely to
+hunt for bugs. That last one earned its keep: it surfaced real issues — a
+concurrency race, a CORS misconfiguration, a shutdown that wasn't graceful. But
+even then, I made it *explain* each bug before I accepted the fix.
+
+The honest summary: AI compressed my learning curve from months to days, but it
+didn't replace the learning. It was an accelerator, not a substitute for
+understanding — and by the end I hadn't just shipped the web layer I'd always
+skipped, I actually *understood* it. Which was the entire point.
 
 ## Going live, to silence
 

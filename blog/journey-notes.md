@@ -168,9 +168,12 @@ that nobody uses, and deciding what to do with it.
 - **Building with AI agents, honestly assessed.** What Claude Code / Cursor did
   well (whole features, refactors, bug-hunt PRs like #65/#66) and where they
   needed steering (the #47→#48→#49 revert).
-- **Learning, not outsourcing.** Didn't blindly accept AI output — learned the
-  concept behind each new piece (signed URLs, Redis, captcha) before accepting
-  the code. Agent as accelerator, not substitute for understanding.
+- **AI as teacher, not ghostwriter.** For the parts he wanted to own (backend,
+  AI pipeline) he asked AI to write *tutorials*, learned from them, then wrote the
+  code himself. Learned Express this way. Wanted to "know every inch of the code"
+  — the only way to take something to full production. Let AI write code directly
+  only for low-stakes parts (throwaway frontend) and bug-hunting reviews
+  (#65/#66), and even then made it explain the bugs. Accelerator, not substitute.
 - **Constraints teach.** Storage decision driven by reality: cheapest Hostinger
   KVM VPS (1 vCPU / 4 GB RAM / 40 GB disk) couldn't hold videos → AWS S3 (cheap)
   → didn't want public URLs → learned signed/expiring URLs. One constraint,
