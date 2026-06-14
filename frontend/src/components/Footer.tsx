@@ -61,7 +61,7 @@ const Footer = () => {
         </div>
 
         <div className="border-t border-cyber-teal/20 mt-12 pt-8 text-center text-sm text-off-white/60">
-          <p>&copy; 2025 autovidify. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} autovidify. All rights reserved.</p>
         </div>
       </div>
     </footer>

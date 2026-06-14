@@ -6,6 +6,7 @@ import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query';
 import {
   Upload,
   Play,
+  Link as LinkIcon,
   AlertCircle,
   Crown,
   FileVideo,
@@ -570,7 +571,7 @@ const EnhancedUploadTab = () => {
       {/* Upload Form */}
       <div className="dashboard-card">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-glow-amethyst">Upload New Media</h2>
+          <h2 className="text-2xl font-bold text-glow-amethyst">Add Media</h2>
           <div className="flex items-center space-x-2 text-sm text-off-white/70">
             <Zap className="h-4 w-4" />
             <span>AI-Powered Processing</span>
@@ -579,30 +580,30 @@ const EnhancedUploadTab = () => {
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           {/* Input Mode Toggle */}
-          <div className="flex rounded-xl overflow-hidden border border-electric-amethyst/30">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-glassmorphism border border-electric-amethyst/20">
             <button
               type="button"
               onClick={() => setInputMode('file')}
-              className={`flex-1 py-3 px-4 text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
+              className={`py-2 px-4 text-sm font-medium rounded-lg transition-all duration-200 flex items-center space-x-2 ${
                 inputMode === 'file'
-                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white'
-                  : 'bg-glassmorphism text-off-white/70 hover:text-off-white'
+                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white shadow-md'
+                  : 'text-off-white/60 hover:text-off-white'
               }`}
             >
               <Upload className="h-4 w-4" />
-              <span>Upload file</span>
+              <span>Upload File</span>
             </button>
             <button
               type="button"
               onClick={() => setInputMode('link')}
-              className={`flex-1 py-3 px-4 text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
+              className={`py-2 px-4 text-sm font-medium rounded-lg transition-all duration-200 flex items-center space-x-2 ${
                 inputMode === 'link'
-                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white'
-                  : 'bg-glassmorphism text-off-white/70 hover:text-off-white'
+                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white shadow-md'
+                  : 'text-off-white/60 hover:text-off-white'
               }`}
             >
-              <Play className="h-4 w-4" />
-              <span>Paste link</span>
+              <LinkIcon className="h-4 w-4" />
+              <span>From URL</span>
             </button>
           </div>
 
