@@ -6,24 +6,38 @@
 
 ---
 
-## 1. Motivation (why I built this)
+## 1. Background & motivation (who I am + why I built this)
 
-Three reasons, in increasing order of how much they actually drove me:
+**Important framing — I'm an ML engineer, not a web beginner.** Python expert;
+career mostly in neural networks, fine-tuning, and deploying models behind APIs.
+Speech recognition is home turf — in 2022 I fine-tuned an Urdu ASR model on 100h
+of audio (https://huggingface.co/Talha/urdumodel). I'd built plenty of throwaway
+single-page sites to demo models, but **never a real web app** with a database,
+authentication, Redis cache, signed storage, background jobs, etc.
 
-1. **Experience the full web lifecycle end to end.** I wanted to go all the way
-   — not a tutorial app, but the real thing: auth, database, file storage,
-   background processing, deployment, monitoring, the unglamorous parts.
-2. **Test what AI/LLMs can really do.** Both *inside* the product (LLM-enhanced
-   and translated subtitles) and *as a way of building* — how far could I get
-   building a full-stack app with AI coding agents (Claude Code, Cursor)?
-3. **The real itch (the main one): I'm a Turkish-drama fan who doesn't speak
-   Turkish.** I wanted subtitles for content that didn't have good ones. That
-   personal need is what made it more than a portfolio project.
+So the project had a lopsided shape: the **AI half was the easy part** (familiar);
+the **web-application half was the genuine frontier** (new). That contrast is the
+spine of the story.
 
-One more constraint that shaped the architecture: **I have an RTX 3090 at home**,
-so I deliberately kept a **local processing path** (local Whisper / WhisperX on
-my own GPU) alongside the cloud/API options — running the heavy models on
-hardware I already owned instead of paying per-minute API costs.
+The Turkish-drama angle, with specifics:
+- From **Pakistan**; hooked on **Turkish historical dramas**.
+- The arc: *Diriliş: Ertuğrul* → *Uyanış: Büyük Selçuklu* → *Barbaros* → the
+  Jalal ud-Din series (*Mendirman Celaleddin*) → current all-time favorite
+  *Mehmed: Fetihler Sultanı*.
+- In Pakistan, **fan-subtitled** episodes appear ~**24 hours** after release
+  (before any dubbed version). As a die-hard, even 24h is too long to wait — that
+  impatience was the literal spark ("I could just build this myself").
+
+Three reasons it actually happened:
+1. **Scratch the itch** — subtitles for the dramas, instantly, on my own GPU.
+2. **Experience the full web lifecycle** — the whole apparatus I'd skipped my
+   whole ML career (auth, DB, cache, storage, deploy, monitoring).
+3. **Test AI coding agents** — how far they could carry me through the
+   *unfamiliar* (web) parts (Claude Code, Cursor).
+
+Architecture-shaping constraint: **I have an RTX 3090 at home**, so I kept a
+**local processing path** (local Whisper / WhisperX on my own GPU) alongside the
+cloud/API options — heavy models on hardware I already owned, no per-minute cost.
 
 The honest ending up front: **the app is live (autovidify.com), fully featured,
 and has no real users.** The subtitle market is saturated; I can't realistically
