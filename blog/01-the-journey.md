@@ -1,6 +1,6 @@
 ---
 title: "I Built a Full SaaS Nobody Used — and I'd Do It Again"
-description: "An ML engineer's nine months building an AI subtitle generator: the part I knew cold, the part I'd never done, going live to silence, and why I'm open-sourcing it instead of mourning it."
+description: "An ML engineer's nine months building an AI subtitle generator. The AI was the easy part. The web app was new. It went live, got no users, and became something better: open source, and a story worth sharing."
 date: 2026-06-14
 tags: [saas, ai, machine-learning, indie-hacking, whisper, asr]
 draft: true
@@ -9,227 +9,217 @@ series: "Building an AI Subtitle Generator"
 
 It started with Ertuğrul.
 
-I'm from Pakistan, and like a lot of people here I fell hard for Turkish
-historical dramas. It began with *Diriliş: Ertuğrul* and never let go — *Uyanış:
-Büyük Selçuklu*, *Barbaros*, the series on Jalal ud-Din, and these days my
-all-time favorite, *Mehmed: Fetihler Sultanı*. If you know, you know.
+I am from Pakistan, and like many people here, I love Turkish historical dramas.
+It began with *Diriliş: Ertuğrul* and never stopped: *Uyanış: Büyük Selçuklu*,
+*Barbaros*, the show about Jalal ud-Din, and these days my favorite, *Mehmed:
+Fetihler Sultanı*. If you know them, you know.
 
-Here's the thing about being a die-hard fan in Pakistan. The subtitled versions
-of new episodes show up fast — usually within about 24 hours of release, well
-before any dubbed version. Twenty-four hours is genuinely impressive work by the
-fan-sub community. It is also, for someone as obsessed as me, an *eternity*. I
-didn't want to wait a day to find out what happened to Mehmed. And one night,
-staring at the clock instead of the screen, I had the thought every engineer
-eventually has about an inconvenience in their life: *I could just build this
-myself.*
+Here is the problem with being a big fan in Pakistan. The subtitled episodes come
+out fast, usually within about 24 hours of release, long before any dubbed
+version. Twenty-four hours is impressive work by the fan-sub community. But for
+someone as hooked as me, a day feels like forever. I did not want to wait that
+long to find out what happened to Mehmed. One night, watching the clock instead
+of the screen, I had the thought every engineer eventually has about some small
+problem in their life: *I could just build this myself.*
 
-That thought is how most side projects begin. This is the story of where it went
-— through a fast, familiar prototype, two months of building things I'd
-genuinely never built before, a quiet launch, seven months of silence, and a
-decision I'm at peace with. It's not a success story in the way the internet
-usually means it. I think it's a better one.
+That thought is how most side projects start. This is the story of what happened
+next: a quick prototype, two months of building things I had never built before,
+a quiet launch, seven months of silence, and a decision I am happy with. It is
+not a success story in the usual sense. I think it is a better one.
 
-## Where I was coming from
+## Where I started
 
-A bit of context, because it changes what this project actually *was* for me.
+A little background first, because it changes what this project really was for me.
 
-I'm not a beginner. I'd call myself a Python expert, and most of my career has
-been spent in machine learning — building neural networks, fine-tuning models,
-and deploying them behind APIs. Speech recognition in particular is home turf:
-back in 2022 I [fine-tuned an Urdu ASR model on 100 hours of
-audio](https://huggingface.co/Talha/urdumodel). So when it came to the *AI* half
-of a subtitle generator — transcription, alignment, cleaning up transcripts with
-an LLM, translation — I knew exactly what I was doing.
+I am not a beginner. I would call myself a Python expert. Most of my career has
+been in machine learning: building neural networks, fine-tuning models, and
+serving them through APIs. Speech recognition is familiar ground. Back in 2022, I
+[fine-tuned an Urdu speech model on 100 hours of
+audio](https://huggingface.co/Talha/urdumodel). So the AI side of a subtitle tool
+was work I already knew well: transcription, alignment, cleaning up text with an
+LLM, translation.
 
-What I had *never* done was build a real web application. My websites had always
-been throwaway single-pagers to demo a model. I had never lived with a
-production database, an authentication system, a Redis cache, signed file
-storage, background job processing — the whole apparatus that turns a model into
-a *service people can actually log into and use.*
+What I had never done was build a real web application. My websites had always
+been small, throwaway pages to show off a model. I had never used a real
+database, a login system, a Redis cache, signed file storage, or background jobs.
+I had never built the full machine that turns a model into a service people can
+log into and use.
 
-So this project had a lopsided shape from day one. The part everyone thinks is
-hard — the AI — was the part I found easy. The part nobody puts on a highlight
-reel — the plumbing — was the real frontier. That was exactly why I wanted to do
-it. I had three reasons, really: scratch the Turkish-drama itch, finally
-experience the *full* lifecycle of a web app end to end, and see how far AI
-coding agents could carry me through the unfamiliar parts.
+So this project had an unusual shape. The hard part for most people, the AI, was
+the easy part for me. The part nobody shows off, the plumbing, was the real
+challenge. And that was exactly why I wanted to do it. I had three reasons: to
+finally get subtitles for my Turkish dramas, to live through the full life of a
+web app, and to see how far AI coding tools could take me in areas I did not know.
 
-That second reason is why I made a deliberately inefficient choice. As a Python
-person, my reflex was to build a single API endpoint: feed it a video, get a
-subtitled one back, done. I could have had that in a weekend. I didn't. I built
-the whole website around it precisely because the website *was* the point — the
-lifecycle was the thing I'd never done.
+My first instinct, I will admit, was the lazy one. As a Python person, my reflex
+was to build a single API endpoint: send it a video, get a subtitled video back,
+done. I could have finished that in a weekend. I chose not to. I built the whole
+website around it, because the website was the point. The full life cycle was the
+thing I had never done.
 
-One practical detail that would shape everything later: I have an RTX 3090 at
-home. That GPU meant I could run the heavy speech-to-text models on hardware I
-already owned instead of paying per-minute for an API. Keep it in mind — it
-comes back.
+One more detail that mattered later: I have an RTX 3090 at home. That GPU let me
+run the heavy speech models on hardware I already owned, instead of paying per
+minute for an API. Remember it. It comes back.
 
-## The prototype: ten days on home turf
+## The prototype: ten days that worked
 
-The first version wasn't an app. It was a Python pipeline, and it came together
-in about ten days in mid-August — fast, because this was the kind of work I'd
-been doing for years.
+The first version was not an app. It was a Python pipeline, and it came together
+in about ten days in mid-August. It went fast, because this was the kind of work
+I had done for years.
 
-Piece by piece it grew: pull the audio out of a video, separate the voices from
-the background music so the transcription wouldn't choke on a dramatic Ottoman
-soundtrack, run it through Whisper (and then WhisperX, for timestamps that
-actually lined up with people's mouths), pass the messy transcript through an LLM
-to tidy it up, translate it, and finally burn clean subtitles back onto the
-video. I wrapped it in FastAPI and gave it a little job queue.
+It grew step by step. Pull the audio out of a video. Separate the voices from the
+background music, so the model is not confused by a loud soundtrack. Run it
+through Whisper, and later WhisperX, for timestamps that matched people's mouths.
+Pass the rough transcript through an LLM to clean it up. Translate it. Then burn
+clean subtitles back onto the video. I wrapped all of this in FastAPI and added a
+small job queue.
 
-About 4,400 lines of Python, and it *worked*. I fed it an episode and got back
-something genuinely watchable — on my own GPU, in minutes, no 24-hour wait.
-That's the high every builder chases — the moment the idea stops being an idea.
+It was about 4,400 lines of Python, and it worked. I gave it an episode and got
+back something I could actually watch. On my own GPU, in minutes, with no 24-hour
+wait. That is the high every builder chases: the moment an idea becomes real.
 
-But this was the part I already knew how to do. The actual challenge — the reason
-I'd started — was still waiting.
+But this was the part I already knew how to do. The real challenge, the reason I
+had started, was still ahead.
 
-## The long middle: everything I'd never built
+## The long middle: everything I had never built
 
-Here's the part that was new to me, and it was humbling. To go from "works on my
-machine" to "a stranger could log in and use this," I started over in a fresh
-repo and spent two months building all the machinery I'd always skipped.
+This next part was new to me, and it was humbling. To go from "works on my
+machine" to "a stranger can log in and use it," I started over in a fresh repo.
+Then I spent two months building all the machinery I had always skipped.
 
-People needed accounts, so: authentication — a first for me. Then storage — the
-first place a constraint really taught me something. The obvious move was to keep
-the videos on the same server as the website, except that server is the cheapest
-Hostinger VPS there is — 1 vCPU, 4 GB of RAM, 40 GB of disk — and videos would
-have filled it in an afternoon. So I went and learned how cloud storage actually
-works: object storage, expiring access links, the lot. (The mechanics are in the
-next post; here the point is just that a 40 GB disk pushed me to learn things I'd
-skipped for years.)
+First, people needed accounts, so I built authentication. That was a first for me.
 
-That little episode set the tone for the entire project, so it's worth naming
-now: I decided to build this thing as *cheaply as humanly possible.* Partly
-because I had no budget, partly because it became a genuinely fun game — how much
-real software can you run for almost nothing? That constraint, more than any
-grand design, ended up shaping nearly every technical decision I made.
+Then came storage, and this is where I learned my first real lesson. The easy
+choice was to keep the videos on the same server as the website. But that server
+is tiny. It is the cheapest Hostinger VPS you can buy: 1 CPU, 4 GB of RAM, and
+just 40 GB of disk. Videos would have filled it in an afternoon. So I had to
+learn how cloud storage works: where to put the files, and how to share them
+without making them public. The full details are in the next post. Here, the
+point is simple. A small disk pushed me to learn things I had skipped for years.
 
-Uploads of real videos are big and slow, so the whole flow had to go
-asynchronous — upload, then process in the background, with the interface
-honestly reporting progress instead of just spinning. I added a proper database
-to remember everything, and tests so I'd know when I broke it. None of this was
-conceptually hard. All of it was *new*, and new is slow.
+That lesson set a rule I followed for the rest of the project: build everything
+as cheaply as possible. Part of it was that I had no budget. Part of it was that
+it became a fun game. How much real software can you run for almost nothing? That
+single goal shaped almost every technical decision I made.
 
-Then came the product decisions that have nothing to do with models and
-everything to do with running a service. Quotas, so one person couldn't burn my
-entire GPU budget in an afternoon. Tiers — free, standard, premium — with
-different features at each level. (One of these changes shipped, quietly deleted
-features it shouldn't have, got reverted, and got redone properly the next day.
-The git history remembers, even when I'd rather it didn't.)
+Real videos are large and slow to upload, so the whole flow had to run in the
+background. Upload first, then process, while the screen honestly shows progress
+instead of just spinning. I added a real database to store everything, and tests
+so I would know when I broke something. None of this was hard to understand. But
+all of it was new, and new is slow.
 
-And then the truly unglamorous hardening I'd never had to think about as an ML
-person: a captcha so bots didn't flood the queue, a contact form that didn't
-leak my email to scrapers, error tracking so I'd hear about crashes before my
-users did, a Redis cache so the dashboard felt instant, a separate GPU box so the
-web server and the heavy lifting weren't fighting over one machine. Remember the
-3090? The local path stayed in the design the whole way — I could process on my
-own hardware instead of paying for every minute, which reshaped the entire cost
-model.
+Then came the product decisions. These have nothing to do with models and
+everything to do with running a service. Quotas, so one person could not use up
+my whole GPU budget in an afternoon. Tiers (free, standard, premium) with
+different features at each level. One of these changes shipped, quietly removed
+features it should not have, got reverted, and was redone properly the next day.
+The git history remembers, even when I wish it did not.
 
-The prototype was 4,400 lines. The product crossed 20,000, across three
-languages and a small fleet of services. And here's the lesson that's now
-tattooed on my brain: **the AI was maybe a fifth of the work, and it was the easy
-fifth.** Everything that turns a clever model into something a real person can
-trust with their video — that was the other 80%, and that was the part worth
-learning.
+Then came the boring but necessary hardening, the kind of work I had never
+thought about as an ML person. A captcha, so bots could not flood the queue. A
+contact form that did not leak my email to scrapers. Error tracking, so I heard
+about crashes before my users did. A Redis cache, so the dashboard felt fast. A
+separate GPU box, so the web server and the heavy work did not fight over one
+machine. Remember the 3090? The local option stayed in the design the whole time.
+I could run the work on hardware I already owned instead of paying for every
+minute.
 
-## How I actually used AI (it's not what you'd expect)
+The prototype was 4,400 lines. The product passed 20,000, across three languages
+and several services. And here is the lesson I will never forget: the AI was
+maybe one-fifth of the work, and it was the easy fifth. Everything that turns a
+clever model into something a real person can trust with their video was the
+other 80%. That was the part worth learning.
 
-I'd promised myself I'd see how far AI could take me, and the way I used it
-surprised even me. For the parts I wanted to truly own — the backend, the AI
-pipeline — **I didn't ask the AI to write the code at all. I asked it to write me
-a tutorial.**
+## How I really used AI
 
-Instead of "build me an Express API with authentication," I'd ask it to teach me
-how Express works, how middleware fits together, how auth flows actually move a
-token around. Then I'd read the tutorial, understand it, and write the code
-myself. That's how I learned Express. That's how I picked up the dozens of
-web-stack concepts I'd skipped my whole ML career — signed URLs, caching layers,
-captcha flows, background jobs. The AI was my patient, on-demand instructor, not
-my ghostwriter.
+I had promised myself I would see how far AI could take me. The way I used it
+surprised even me. For the parts I wanted to truly own, the backend and the AI
+pipeline, I did not ask the AI to write the code. I asked it to teach me.
 
-There's a reason I did it this way: **I wanted to know every inch of the code.**
-If you're going to take something all the way to production — really live, with
-real users who could hit real edge cases — you can't be a stranger to your own
-codebase. The bugs don't care that an AI wrote the line. You're the one who has
-to understand it at 2 a.m.
+Instead of "build me an Express API with login," I would ask it to explain how
+Express works. How middleware fits together. How a login token moves through the
+system. Then I would read the explanation, understand it, and write the code
+myself. That is how I learned Express. That is how I picked up dozens of web
+concepts I had skipped for years: signed URLs, caching, captcha, background jobs.
+The AI was my patient teacher, available any time. It was not my ghostwriter.
 
-I did let AI write code directly in a couple of places where it made sense — a
-throwaway first frontend just so I had something to click on (frontend was never
-my interest), and at one point I pointed an agent at the whole codebase purely to
-hunt for bugs. That last one earned its keep: it surfaced real issues — a
-concurrency race, a CORS misconfiguration, a shutdown that wasn't graceful. But
-even then, I made it *explain* each bug before I accepted the fix.
+I did this for a reason. I wanted to know every line of my own code. If you want
+to take something all the way to production, really live, with real users who hit
+real edge cases, you cannot be a stranger to your own codebase. A bug does not
+care that an AI wrote the line. You are the one who has to fix it at 2 a.m.
 
-The honest summary: AI compressed my learning curve from months to days, but it
-didn't replace the learning. It was an accelerator, not a substitute for
-understanding — and by the end I hadn't just shipped the web layer I'd always
-skipped, I actually *understood* it. Which was the entire point.
+I did let AI write some code directly, where it made sense. It built a throwaway
+first frontend, just so I had something to click on. The frontend was never my
+interest. And once, I pointed it at the whole codebase to hunt for bugs. That
+paid off: it found a real race condition, a CORS mistake, and a shutdown that was
+not clean. But even then, I made it explain each bug before I accepted the fix.
+
+The honest summary: AI made my learning much faster, but it did not replace the
+learning. It was an accelerator, not a shortcut. By the end, I had not just
+shipped the web layer I always avoided. I actually understood it. That was the
+whole point.
 
 ## Going live, to silence
 
-In the autumn I put it online — autovidify.com. It has everything: sign up,
-upload a video or paste a link, pick your languages and options, watch the
-progress bar, download clean subtitles. By any reasonable measure, a finished
-product.
+In the autumn, I put it online at autovidify.com. It has everything: sign up,
+upload a video or paste a link, choose your languages and options, watch the
+progress bar, and download clean subtitles. By any normal measure, it is a
+finished product.
 
 Nobody came.
 
-Not in a dramatic, crushing way. In the quiet way. The truth is I **failed
-totally to market it.** I'm an engineer; I built the thing and then went quiet,
-which is its own kind of answer. And the subtitle market is brutally saturated —
-free tools, paid tools, tools baked into every major platform. I'd built a real
-thing, and the world already had plenty of real things exactly like it.
+Not in a dramatic, painful way. In a quiet way. The truth is that I completely
+failed to market it. I am an engineer. I built the thing and then went silent,
+which is its own kind of answer. And the subtitle market is crowded: free tools,
+paid tools, tools built into every big platform. I had made a real thing, and the
+world already had plenty just like it.
 
-For what it's worth, I was never chasing profit. My honest hope was modest: that
-someone, somewhere, might use it and pay *just enough to break even.* Not a
-business — just not a money pit. Even that didn't happen. At one point I had the
-AI core running on a rented GPU for about $50 a month, serving no one. So I did
-the only sensible thing: I rigged up a fallback so the app could route around
-that idle GPU to a cheaper pay-per-use service — engineering my way around the
-cost of being ignored.
+For what it is worth, I was never chasing profit. My hope was small: that someone
+might use it and pay just enough to break even. Not a business, just not a money
+pit. Even that did not happen. At one point I had the AI core running on a rented
+GPU for about $50 a month, serving no one. So I did the only sensible thing. I set
+up a fallback, so the app could route around that idle GPU to a cheaper
+pay-as-you-go service. I was engineering my way around the cost of being ignored.
 
-And so the commits stopped. For about seven months, the repository sat perfectly
-still. The app stayed up, served no one, and waited.
+Then the commits stopped. For about seven months, the repo sat still. The app
+stayed online, served no one, and waited.
 
-I won't pretend that felt good. There's a specific, lonely flavor to finishing
-something complete and polished and watching it matter to no one. If you've ever
-shipped a side project into an indifferent internet, you know exactly the silence
-I mean.
+I will not pretend that felt good. There is a specific, lonely feeling in
+finishing something complete and polished, and watching it matter to no one. If
+you have ever shipped a side project into an internet that did not care, you know
+the silence I mean.
 
-## What I decided to do with it
+## What I decided to do
 
-Here's where the story turns, and where I've made my peace.
+This is where the story turns, and where I made my peace.
 
-I went in for three reasons, and three reasons came true. I wanted subtitles for
-my Turkish dramas — and now I generate them on a GPU in my own home, no waiting.
-I wanted to live the full lifecycle of a web app, the whole apparatus I'd spent
-my ML career skipping — and I did, every unfamiliar, slow, illuminating stage of
-it. And I wanted to know what building with AI agents really felt like — and now
-I do, with specifics instead of hype.
+I started for three reasons, and all three came true. I wanted subtitles for my
+Turkish dramas, and now I make them on a GPU in my own home, with no waiting. I
+wanted to live the full life of a web app, the whole machine I had skipped for my
+entire ML career, and I did, every slow and eye-opening step of it. And I wanted
+to know what building with AI tools really feels like, and now I do, with real
+details instead of hype.
 
 By those measures, this was never a failure. The only thing it failed at was the
-one goal I'd tacked on near the end — becoming a business — in a market that
-didn't need another option. That's not a tragedy. That's just information.
+one goal I added late: becoming a business, in a market that did not need another
+option. That is not a tragedy. That is just information.
 
-So instead of letting it rot as a private monument to a market I misjudged, I'm
-doing two things. I'm **open-sourcing the whole thing** — the saturated market
-that makes it a bad business makes it a perfectly good *gift*. An ML engineer
-curious about real web architecture, or a web developer curious about an AI
-pipeline, can read a complete, deployed, three-service application instead of
-another to-do app. And I'm **writing it all down** — this post, and two technical
-deep-dives coming next: one on how the pieces fit together, and one on the AI
+So instead of letting it rot as a private monument to a market I misjudged, I am
+doing two things. First, I am open-sourcing the whole thing. The crowded market
+that makes it a bad business makes it a good gift. An ML engineer who is curious
+about real web architecture, or a web developer who is curious about an AI
+pipeline, can read a complete, deployed, three-service app instead of another
+to-do example. Second, I am writing it all down: this post, and two technical
+deep-dives coming next. One on how the parts fit together, and one on the AI
 itself.
 
-A product nobody used becomes a story plenty of people can learn from. That's a
-trade I'm happy to make.
+A product nobody used becomes a story many people can learn from. That is a trade
+I am happy to make.
 
-If you've ever poured months into something the world shrugged at — build it
-anyway. You don't always get the users. You always get the lessons, and
-sometimes those turn out to be the part worth keeping.
+If you have ever poured months into something the world ignored, build it anyway.
+You do not always get users. You always get the lessons. And sometimes the
+lessons are the part worth keeping.
 
-*Next up: the architecture deep-dive — three services in three languages, how
-they talk to each other, the AI pipeline step by step, and why a gaming GPU in my
-house ended up being a real infrastructure decision.*
+*Next: the architecture. Three services in three languages, how they talk to each
+other, the pipeline step by step, and why a gaming GPU in my house became a real
+infrastructure decision.*
