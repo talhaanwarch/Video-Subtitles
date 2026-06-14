@@ -138,9 +138,8 @@ pipeline, and every stage reports progress back and uploads its output as an
 3. **Separate vocals** from background music — optional, but it noticeably helps
    transcription when the soundtrack is loud (more on that in the next post).
 4. **Transcribe** with the chosen engine (faster-whisper / Groq / AssemblyAI).
-5. **Summarize once** — if you asked for LLM enhancement or translation, it
-   generates one shared summary so later steps stay consistent and I don't pay
-   for the same context twice.
+5. **Summarize once** (only if you enabled enhancement or translation) — a
+   cost-saving trick the next post gets into.
 6. **Enhance** the raw transcript with an LLM (optional).
 7. **Translate** to your target language (optional).
 8. **Render** the final video — subtitles either burned in or as a soft track.
@@ -267,15 +266,17 @@ Since I'm open-sourcing this, fairness demands I point at the warts:
   of work, but I never needed it to, because — well, you read the first post.
 - And yes, **the demo link on the landing page is broken**, and I just let it be.
 
-## The takeaway
+## …which leaves the hard part
 
-None of this is exotic. There's no distributed-systems wizardry here. What there
-*is* — and what I think makes it worth reading — is a complete, honest,
-deployed application where you can see every decision and the constraint that
-forced it. A tiny VPS made me learn S3. A polling loop made me learn Redis. A
-sleeping GPU made me write a fallback. That's what building the whole thing
-end-to-end actually teaches you, and it's exactly the part the tutorials skip.
+None of this is exotic. There's no distributed-systems wizardry here — just a
+complete, deployed application where every decision traces back to a constraint.
+A tiny VPS made me learn S3. A polling loop made me learn Redis. A sleeping GPU
+made me write a fallback. That's what building the whole thing end-to-end teaches
+you, and it's exactly the part the tutorials skip.
 
-The code is open source now. If you want to see how the pieces fit together for
-real, go read it — and if you build something better on top of it, that would
-make this whole detour worth it.
+But notice what all of it is *for*. The storage, the queueing, the callbacks, the
+caching — every piece exists to feed one component: the AI that has to turn an
+hour of Turkish dialogue into subtitles that actually line up with people's
+mouths. That's the genuinely hard part, it's the part I came in knowing best, and
+getting it to work *well on a budget* was its own long fight. That's the last
+post.

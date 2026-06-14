@@ -186,6 +186,8 @@ re-impose timestamps to protect timing, summarize once to keep consistency,
 re-encode the payload to save tokens. Constraints made every one of those
 decisions, and constraints are where the real learning lives.
 
-The whole pipeline is open source now. If you're building anything that runs
-expensive models on a budget, go take the parts that are useful — that's exactly
-what I hoped someone would do with it.
+And that's the whole thing — the why, the build, and the AI inside it. The whole
+project is open source now. It didn't find users as a product; maybe it's more
+useful as a gift. So if you're building anything that runs expensive models on a
+budget, take whatever parts help — that's exactly what I hoped someone would do
+with it.

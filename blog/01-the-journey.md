@@ -91,17 +91,14 @@ Here's the part that was new to me, and it was humbling. To go from "works on my
 machine" to "a stranger could log in and use this," I started over in a fresh
 repo and spent two months building all the machinery I'd always skipped.
 
-People needed accounts, so: authentication — a first for me. Then storage, and
-this is a good example of how a real constraint teaches you something. The
-obvious solution was to just keep the videos on the same server hosting the
-website. Except my server is the cheapest Hostinger KVM VPS there is — 1 vCPU,
-4 GB of RAM, and 40 GB of disk. Videos would have filled that in an afternoon.
-So I went looking and landed on AWS S3, which is almost absurdly cheap for this
-kind of thing. But then: I didn't want every uploaded video sitting behind a
-public URL anyone could stumble onto. Which is how I learned about **signed
-URLs** — links that grant access for a short window and then expire. One small
-storage decision, and I'd picked up object storage and time-limited access
-control on the way.
+People needed accounts, so: authentication — a first for me. Then storage — the
+first place a constraint really taught me something. The obvious move was to keep
+the videos on the same server as the website, except that server is the cheapest
+Hostinger VPS there is — 1 vCPU, 4 GB of RAM, 40 GB of disk — and videos would
+have filled it in an afternoon. So I went and learned how cloud storage actually
+works: object storage, expiring access links, the lot. (The mechanics are in the
+next post; here the point is just that a 40 GB disk pushed me to learn things I'd
+skipped for years.)
 
 That little episode set the tone for the entire project, so it's worth naming
 now: I decided to build this thing as *cheaply as humanly possible.* Partly
@@ -189,10 +186,10 @@ thing, and the world already had plenty of real things exactly like it.
 For what it's worth, I was never chasing profit. My honest hope was modest: that
 someone, somewhere, might use it and pay *just enough to break even.* Not a
 business — just not a money pit. Even that didn't happen. At one point I had the
-AI app running on a cheap vast.ai GPU for about $50 a month, serving no one. So I
-did the only sensible thing: I wrote a config that uses the vast.ai server if
-it's up and quietly falls back to a pay-per-use API if it isn't — engineering my
-way around the cost of being ignored.
+AI core running on a rented GPU for about $50 a month, serving no one. So I did
+the only sensible thing: I rigged up a fallback so the app could route around
+that idle GPU to a cheaper pay-per-use service — engineering my way around the
+cost of being ignored.
 
 And so the commits stopped. For about seven months, the repository sat perfectly
 still. The app stayed up, served no one, and waited.
