@@ -11,16 +11,15 @@ The first two posts in this series covered *why* I built an AI subtitle
 generator and *how the system is wired together*. This one is the part I'm
 actually qualified to write: the **machine learning** inside it.
 
-If you've read the first two posts, you already know the obsession driving this
-whole project: a cheap VPS, a borrowed GPU, fallbacks built to dodge idle costs —
-do it all for as close to nothing as possible. This post is that same obsession
-turned all the way up, because the AI is where the money actually wants to go.
+And by now the obsession driving the whole project should be familiar: a cheap
+VPS, a borrowed GPU, fallbacks built to dodge idle costs — run it all for as
+close to nothing as possible. This post is that instinct turned all the way up,
+because the AI is where the money most wants to go.
 
-Here's the honest framing. I'm an ML engineer — I could have thrown the biggest,
-best models at this problem and gotten great results. I deliberately didn't. The
-entire ML pipeline is shaped by one rule: **get good-enough results out of cheap
-models.** Almost every interesting decision in here is a workaround for *not
-spending money*.
+The framing is simple. I'm an ML engineer — I could have thrown the biggest, best
+models at this and gotten great results. I deliberately didn't. The whole
+pipeline follows one rule: **get good-enough results out of cheap models.**
+Almost every interesting decision here is a workaround for *not spending money*.
 
 So this isn't a "look how powerful AI is" post. It's a "look how little you can
 spend if you're willing to engineer around the models' weaknesses" post. Let me
@@ -78,12 +77,25 @@ takes about an hour. That was the number that mattered, because it meant the too
 could actually *replace the 24-hour wait* I described in the first post — and it
 does.
 
-faster-whisper gives me **word-level timestamps**, which is the raw material I
-need for the timing problem. But word-level data isn't subtitles. A subtitle is a
-*sentence-ish chunk* sized to be readable on screen. So I wrote a heuristic to
-group words into subtitle lines.
+## Step 2: the music problem
 
-## Step 2: turning words into readable subtitle lines
+All that tuning only helps if the audio going in is clean — and the biggest enemy
+of clean audio is **loud music.** Turkish historical dramas have *epic*
+soundtracks, and when the music swells, the ASR starts mishearing. So before
+transcription I optionally run **vocal separation** — a model that splits the
+vocals from the backing track, so the ASR hears mostly speech.
+
+Does it help? Yes — to an extent. It's not magic, but it meaningfully cleans up
+the noisy stretches. And the honest headline on quality: **content without music
+transcribes very well**; content *with* loud music is where the imperfections
+live.
+
+## Step 3: turning words into readable subtitle lines
+
+Once the audio is clean and transcribed, faster-whisper hands me **word-level
+timestamps** — the raw material for the timing problem. But word-level data isn't
+subtitles. A subtitle is a *sentence-ish chunk* sized to be readable on screen,
+so I wrote a heuristic to group those words into lines.
 
 This is one of my favorite pragmatic parts of the codebase. The
 `words_to_sentences` function decides where one subtitle ends and the next
@@ -107,26 +119,14 @@ It also defends against ASR garbage — it filters out "words" with impossible
 durations (a 10-second single word is an artifact, not speech) and merges
 stubby fragments into their neighbors.
 
-## Step 3: the music problem
-
-The single biggest enemy of accuracy is **loud music.** Turkish historical dramas
-have *epic* soundtracks, and when the music swells, the ASR starts mishearing.
-So before transcription I optionally run **vocal separation** — a model that
-splits the vocals from the backing track, so the ASR hears mostly speech.
-
-Does it help? Yes — to an extent. It's not magic, but it meaningfully cleans up
-the noisy stretches. And the honest headline on quality: **content without music
-transcribes very well**; content *with* loud music is where the imperfections
-live.
-
 ## Step 4: cheap LLMs without the chaos (the alignment war)
 
 Now the expensive-looking part done cheaply. To enhance (fix ASR errors) and
 translate, I send the segmented transcript to an **affordable LLM** — not a
 flagship one, on purpose. And affordable LLMs, asked to rewrite structured data,
 *love* to misbehave: they merge two segments into one, split one into two, or
-quietly drop a segment. Each of those silently destroys the timing I worked so
-hard to get right — a dropped segment shifts every subtitle after it.
+quietly drop a segment. Each of those wrecks the timing I worked so hard to get
+right — a dropped segment shifts every subtitle after it.
 
 So I built a small war machine around the LLM call:
 

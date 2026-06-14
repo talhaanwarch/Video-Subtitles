@@ -26,8 +26,8 @@ myself.*
 That thought is how most side projects begin. This is the story of where it went
 — through a fast, familiar prototype, two months of building things I'd
 genuinely never built before, a quiet launch, seven months of silence, and a
-decision I'm honestly happy about. It's not a success story in the way the
-internet usually means it. I think it's a better one.
+decision I'm at peace with. It's not a success story in the way the internet
+usually means it. I think it's a better one.
 
 ## Where I was coming from
 
@@ -54,13 +54,13 @@ it. I had three reasons, really: scratch the Turkish-drama itch, finally
 experience the *full* lifecycle of a web app end to end, and see how far AI
 coding agents could carry me through the unfamiliar parts.
 
-In fact, my very first instinct was the lazy one. I'm a Python person — my
-reflex was to build a single API endpoint: feed it a video, get back a
-subtitled video, done. I could have had that in a weekend. I deliberately
-*didn't*. I chose to build the whole website around it precisely because the
-website was the point — the lifecycle was the thing I'd never done.
+That second reason is why I made a deliberately inefficient choice. As a Python
+person, my reflex was to build a single API endpoint: feed it a video, get a
+subtitled one back, done. I could have had that in a weekend. I didn't. I built
+the whole website around it precisely because the website *was* the point — the
+lifecycle was the thing I'd never done.
 
-One practical detail that quietly shaped everything later: I have an RTX 3090 at
+One practical detail that would shape everything later: I have an RTX 3090 at
 home. That GPU meant I could run the heavy speech-to-text models on hardware I
 already owned instead of paying per-minute for an API. Keep it in mind — it
 comes back.
@@ -89,7 +89,7 @@ I'd started — was still waiting.
 
 Here's the part that was new to me, and it was humbling. To go from "works on my
 machine" to "a stranger could log in and use this," I started over in a fresh
-repo and spent two months building the entire apparatus I'd always skipped.
+repo and spent two months building all the machinery I'd always skipped.
 
 People needed accounts, so: authentication — a first for me. Then storage, and
 this is a good example of how a real constraint teaches you something. The
@@ -128,8 +128,8 @@ leak my email to scrapers, error tracking so I'd hear about crashes before my
 users did, a Redis cache so the dashboard felt instant, a separate GPU box so the
 web server and the heavy lifting weren't fighting over one machine. Remember the
 3090? The local path stayed in the design the whole way — I could process on my
-own hardware instead of paying for every minute, which quietly changed the entire
-cost model.
+own hardware instead of paying for every minute, which reshaped the entire cost
+model.
 
 The prototype was 4,400 lines. The product crossed 20,000, across three
 languages and a small fleet of services. And here's the lesson that's now
@@ -214,8 +214,8 @@ it. And I wanted to know what building with AI agents really felt like — and n
 I do, with specifics instead of hype.
 
 By those measures, this was never a failure. The only thing it failed at was the
-one goal I'd quietly bolted on near the end — becoming a business — in a market
-that didn't need another option. That's not a tragedy. That's just information.
+one goal I'd tacked on near the end — becoming a business — in a market that
+didn't need another option. That's not a tragedy. That's just information.
 
 So instead of letting it rot as a private monument to a market I misjudged, I'm
 doing two things. I'm **open-sourcing the whole thing** — the saturated market

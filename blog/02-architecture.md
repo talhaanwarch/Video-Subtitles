@@ -45,7 +45,7 @@ core can even live on a *different machine* entirely.
 ### Why two languages, not one
 
 The obvious question is: why Node *and* Python? Why not do the whole thing in one
-language? The honest answer is part conviction, part curiosity.
+language? The real answer is part conviction, part curiosity.
 
 I've lived in Python and AI since 2018, and for most of that time Python was the
 *only* language anyone would seriously reach for to do machine learning. But
@@ -53,7 +53,7 @@ around 2024, as OpenAI's models became the center of gravity for so many
 projects, I watched a real shift happen — more and more AI work moving into
 **TypeScript**. So I deliberately put the **coordinator in Node**: it's lighter
 than Python, leans on fewer resources, handles concurrent traffic comfortably,
-and — just as honestly — I *wanted to learn it.*
+and — just as much — I *wanted to learn it.*
 
 But I kept the **AI core in Python on purpose.** Python is still the best home
 for actual ML models, and there's a plan in the back of my mind this whole time:
@@ -70,12 +70,11 @@ upload an episode.
 ### 1. Upload — but charge the quota first
 
 You pick a file and hit upload. The backend does something that looks
-backwards at first: **before it stores anything, it reserves your quota.**
-
-The order reads a little backwards: create a database row marked `UPLOADING`,
-then — in the background — try to claim a quota slot *first*, push the file to S3
-*second*, and kick off processing *last*. Claim, then work. And if anything fails
-anywhere along that chain, the slot is handed straight back.
+backwards at first: **before it stores anything, it reserves your quota.** It
+creates a database row marked `UPLOADING`, then — in the background — claims a
+quota slot *first*, pushes the file to S3 *second*, and kicks off processing
+*last*. Claim, then work. And if anything fails anywhere along that chain, the
+slot is handed straight back.
 
 The reasoning is just fairness. As I put it to myself at the time: *the pipeline
 fails sometimes, and it makes no sense to charge a user for something that
@@ -184,8 +183,7 @@ sometimes the right call is the boring one.
 
 When it's done, you download the results. But the files live in a **private** S3
 bucket — there are no public URLs. So the backend mints a **signed URL** on
-demand: a temporary link that works for one hour and then dies. That brings us to
-the decisions worth dwelling on.
+demand: a temporary link that works for one hour and then dies.
 
 ## The decisions money made for me
 
@@ -235,7 +233,7 @@ processing. Another limit, another thing learned.
 
 ## The frontend confession
 
-I have to be honest about one part of this system: **I didn't write the
+I have to come clean about one part of this system: **I didn't write the
 frontend, and I barely understand it.** I'm an ML and backend person; my
 front-end knowledge rounds to zero. So the entire React app is AI-written.
 
