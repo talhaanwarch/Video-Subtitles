@@ -21,8 +21,8 @@ best models and gotten lovely results. I chose not to. The whole pipeline obeys
 one rule: squeeze good-enough results out of cheap models. Almost every
 interesting decision here is a way to avoid spending money.
 
-So this is not a look-how-powerful-AI-is post. It is a look-how-little-you-can-
-spend post, if you are willing to engineer around the weak spots. Let me show you.
+So this is not a post about how powerful AI is. It is a post about how little you
+can spend, if you are willing to engineer around the weak spots. Let me show you.
 
 ## The real problem: words in time
 
