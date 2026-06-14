@@ -16,7 +16,8 @@ import {
   CheckCircle,
   Upload,
   Wand2,
-  Download
+  Download,
+  X
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
@@ -24,6 +25,7 @@ import { useForceDarkTheme } from '@/hooks/useForceDarkTheme';
 const LandingPage = () => {
   useForceDarkTheme();
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isDemoOpen, setIsDemoOpen] = useState(false);
 
   useEffect(() => {
     setIsLoaded(true);
@@ -65,6 +67,7 @@ const LandingPage = () => {
                 <Button
                   variant="outline"
                   size="lg"
+                  onClick={() => setIsDemoOpen(true)}
                   className="text-lg px-8 py-4 border-cyber-teal text-cyber-teal hover:bg-cyber-teal hover:text-cosmic-navy rounded-full hover-lift hover-glow"
                 >
                   Watch Demo
@@ -74,6 +77,36 @@ const LandingPage = () => {
             </div>
           </div>
         </section>
+
+        {/* Demo Video Modal */}
+        {isDemoOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in"
+            onClick={() => setIsDemoOpen(false)}
+          >
+            <div
+              className="relative w-full max-w-4xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => setIsDemoOpen(false)}
+                aria-label="Close demo video"
+                className="absolute -top-12 right-0 text-off-white/80 hover:text-off-white transition-colors"
+              >
+                <X className="h-8 w-8" />
+              </button>
+              <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-cyber-teal/40 shadow-2xl">
+                <iframe
+                  className="absolute inset-0 h-full w-full"
+                  src="https://www.youtube.com/embed/wTpObYIqZfE?autoplay=1"
+                  title="Product Demo"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Features Section */}
         <section id="features" className="py-24 px-4 relative">
