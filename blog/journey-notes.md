@@ -168,6 +168,13 @@ that nobody uses, and deciding what to do with it.
 - **Building with AI agents, honestly assessed.** What Claude Code / Cursor did
   well (whole features, refactors, bug-hunt PRs like #65/#66) and where they
   needed steering (the #47→#48→#49 revert).
+- **Learning, not outsourcing.** Didn't blindly accept AI output — learned the
+  concept behind each new piece (signed URLs, Redis, captcha) before accepting
+  the code. Agent as accelerator, not substitute for understanding.
+- **Constraints teach.** Storage decision driven by reality: cheapest Hostinger
+  KVM VPS (1 vCPU / 4 GB RAM / 40 GB disk) couldn't hold videos → AWS S3 (cheap)
+  → didn't want public URLs → learned signed/expiring URLs. One constraint,
+  several concepts learned.
 - **Use the hardware you have.** Keeping a local 3090 path changed the cost model.
 - **Shipping ≠ users.** A complete, polished, live product can still get zero
   traction in a saturated market — and that's a normal, survivable outcome.

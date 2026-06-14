@@ -84,13 +84,23 @@ Here's the part that was new to me, and it was humbling. To go from "works on my
 machine" to "a stranger could log in and use this," I started over in a fresh
 repo and spent two months building the entire apparatus I'd always skipped.
 
-People needed accounts, so: authentication — a first for me. Files had to live
-somewhere that wasn't my hard drive, so: S3, with signed URLs so links couldn't
-be passed around forever. Uploads of real videos are big and slow, so the whole
-flow had to go asynchronous — upload, then process in the background, with the
-interface honestly reporting progress instead of just spinning. I added a proper
-database to remember everything, and tests so I'd know when I broke it. None of
-this was conceptually hard. All of it was *new*, and new is slow.
+People needed accounts, so: authentication — a first for me. Then storage, and
+this is a good example of how a real constraint teaches you something. The
+obvious solution was to just keep the videos on the same server hosting the
+website. Except my server is the cheapest Hostinger KVM VPS there is — 1 vCPU,
+4 GB of RAM, and 40 GB of disk. Videos would have filled that in an afternoon.
+So I went looking and landed on AWS S3, which is almost absurdly cheap for this
+kind of thing. But then: I didn't want every uploaded video sitting behind a
+public URL anyone could stumble onto. Which is how I learned about **signed
+URLs** — links that grant access for a short window and then expire. One small
+storage decision, and I'd picked up object storage and time-limited access
+control on the way.
+
+Uploads of real videos are big and slow, so the whole flow had to go
+asynchronous — upload, then process in the background, with the interface
+honestly reporting progress instead of just spinning. I added a proper database
+to remember everything, and tests so I'd know when I broke it. None of this was
+conceptually hard. All of it was *new*, and new is slow.
 
 Then came the product decisions that have nothing to do with models and
 everything to do with running a service. Quotas, so one person couldn't burn my
@@ -134,6 +144,13 @@ looks plausible" and "this is actually what the product should do." That tier
 feature that deleted things it shouldn't have? An agent wrote it. A human had to
 notice, revert, and explain what *should* have happened. AI moved me fast through
 unfamiliar territory; it didn't know which direction was right on its own.
+
+And this is the part I want to be clear about: I wasn't blindly letting an AI
+assemble an app I didn't understand. Every time an agent reached for something
+new — signed URLs, a Redis cache, a captcha flow — I stopped and learned the
+concept behind it before I accepted the code. The agent was an accelerator, not
+a substitute for understanding. By the end I hadn't just shipped the web layer I'd
+always skipped — I actually *understood* it, which was the entire point.
 
 ## Going live, to silence
 
