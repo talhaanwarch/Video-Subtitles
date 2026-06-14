@@ -37,9 +37,9 @@ const ModernDashboardPage = () => {
   const tabs = [
     {
       id: 'upload' as const,
-      label: 'Upload',
+      label: 'Add Media',
       icon: <Upload className="h-5 w-5" />,
-      description: 'Upload and process new media'
+      description: 'Upload a file or import from a URL'
     },
     {
       id: 'history' as const,

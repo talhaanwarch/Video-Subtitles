@@ -6,11 +6,12 @@ import ParticleBackground from '@/components/ParticleBackground';
 import { useScrollAnimation } from '@/hooks/useScrollAnimation';
 import {
   Play,
-  FileText,
+  Mic,
+  AudioLines,
+  Link2,
   Languages,
   Zap,
   Shield,
-  BarChart3,
   ArrowRight,
   CheckCircle,
   Upload,
@@ -47,9 +48,9 @@ const LandingPage = () => {
                 <span className="text-off-white">Where Accuracy Matters Most.</span>
               </h1>
               <p className="text-xl md:text-2xl text-off-white/80 mb-12 max-w-3xl mx-auto leading-relaxed">
-                Experience unparalleled subtitle accuracy with advanced AI technology. We prioritize
-                precision over speed, delivering flawless transcriptions that capture every word with
-                exceptional quality and attention to detail.
+                Advanced AI that captures every word. Upload a file or paste a link, and get
+                clean, accurate subtitles you can publish without re-checking. Paid plans push
+                accuracy up to 99.9% — built for work where every word counts.
               </p>
               <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
                 <Link to="/auth/register">
@@ -125,9 +126,9 @@ const FeaturesSection = () => {
       
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
         <FeatureCard
-          icon={<Play className="h-8 w-8 text-white" />}
+          icon={<Mic className="h-8 w-8 text-white" />}
           title="Ultra-Accurate Transcription"
-          description="Industry-leading speech-to-text with 99.9% accuracy using advanced AI models trained on millions of hours of audio."
+          description="Advanced speech-to-text that captures every word. Up to 90% accuracy on Free, and up to 99.9% on paid plans."
           delay={0}
           isVisible={isVisible}
         />
@@ -146,9 +147,9 @@ const FeaturesSection = () => {
           isVisible={isVisible}
         />
         <FeatureCard
-          icon={<FileText className="h-8 w-8 text-white" />}
+          icon={<AudioLines className="h-8 w-8 text-white" />}
           title="Advanced Audio Processing"
-          description="Cutting-edge vocal separation technology isolates speech from background noise for crystal-clear transcription."
+          description="Vocal separation isolates speech from background music and noise for crystal-clear transcription. Available on paid plans."
           delay={0.3}
           isVisible={isVisible}
         />
@@ -160,9 +161,9 @@ const FeaturesSection = () => {
           isVisible={isVisible}
         />
         <FeatureCard
-          icon={<BarChart3 className="h-8 w-8 text-white" />}
-          title="Accuracy Metrics"
-          description="Detailed quality reports and confidence scores for every transcription, ensuring complete transparency."
+          icon={<Link2 className="h-8 w-8 text-white" />}
+          title="Import from a Link"
+          description="No download needed. Paste a link from X, TikTok, Instagram, Facebook, Reddit, Vimeo, and more — we fetch and process it for you."
           delay={0.5}
           isVisible={isVisible}
         />
@@ -218,8 +219,8 @@ const HowItWorksSection = () => {
           <div className="space-y-16">
             <TimelineStep
               number="01"
-              title="Upload Your Content"
-              description="Upload your video or audio in any format - we support all major file types"
+              title="Add Your Content"
+              description="Upload a video or audio file, or paste a link — we support all major formats and platforms"
               icon={<Upload className="h-12 w-12 text-cyber-teal mx-auto" />}
               isVisible={isVisible}
               delay={0}
@@ -305,13 +306,13 @@ const PricingSection = () => {
     <div ref={ref} className={isVisible ? 'animate-slide-up' : 'opacity-0'}>
       <div className="text-center mb-16">
         <h2 className="text-4xl md:text-5xl font-bold mb-6 text-glow-amethyst">
-          Choose Your Accuracy Plan
+          Choose Your Plan
         </h2>
         <p className="text-xl text-off-white/70 max-w-2xl mx-auto">
-          Professional-grade accuracy for every need
+          Start free. Upgrade for higher accuracy, longer videos, and no watermark.
         </p>
       </div>
-      
+
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
         <PricingCard
           plan="Free"
@@ -319,13 +320,15 @@ const PricingSection = () => {
           features={[
             "Up to 15 min per video/audio",
             "25 videos, 25 audios per month",
-            "upto 90% accuracy",
+            "Up to 90% accuracy",
             "Professional export formats",
             "Basic quality assurance",
-            "Some manual tweak may require",
+            "Some manual tweaks may be required",
             "Includes watermark"
           ]}
-          isPopular={true}
+          badge="START FREE"
+          highlight={false}
+          available={true}
           isVisible={isVisible}
           delay={0}
         />
@@ -335,12 +338,14 @@ const PricingSection = () => {
           features={[
             "Up to 30 min per video/audio",
             "50 videos, 100 audios per month",
+            "Up to 99.9% accuracy",
             "Professional export formats",
             "No watermark",
-            "upto 99% accuracy",
             "Vocal separation from music"
           ]}
-          isPopular={false}
+          badge={null}
+          highlight={false}
+          available={false}
           isVisible={isVisible}
           delay={0.1}
         />
@@ -350,13 +355,15 @@ const PricingSection = () => {
           features={[
             "Up to 60 min per video/audio",
             "100 videos, 250 audios per month",
+            "Up to 99.9% accuracy",
             "Professional export formats",
             "No watermark",
-            "upto 99% accuracy",
             "Vocal separation from music",
             "Priority custom support and feedback response"
           ]}
-          isPopular={false}
+          badge="BEST PERFORMANCE"
+          highlight={true}
+          available={false}
           isVisible={isVisible}
           delay={0.2}
         />
@@ -366,13 +373,15 @@ const PricingSection = () => {
           features={[
             "Up to 150 min per video/audio",
             "500 videos, 500 audios per month",
+            "Up to 99.9% accuracy",
             "Professional export formats",
             "No watermark",
-            "upto 99% accuracy",
             "Vocal separation from music",
             "Custom AI model trained on your specific data"
           ]}
-          isPopular={false}
+          badge={null}
+          highlight={false}
+          available={false}
           isVisible={isVisible}
           delay={0.3}
         />
@@ -381,29 +390,33 @@ const PricingSection = () => {
   );
 };
 
-const PricingCard = ({ plan, description, features, isPopular, isVisible, delay }: {
+const PricingCard = ({ plan, description, features, badge, highlight, available, isVisible, delay }: {
   plan: string;
   description: string;
   features: string[];
-  isPopular: boolean;
+  badge: string | null;
+  highlight: boolean;
+  available: boolean;
   isVisible: boolean;
   delay: number;
 }) => {
   return (
     <div
-      className={`bg-glassmorphism rounded-2xl p-8 text-center hover-lift ${
+      className={`bg-glassmorphism rounded-2xl p-8 text-center hover-lift relative ${
         isVisible ? 'animate-slide-up opacity-100' : 'opacity-0'
-      } ${isPopular ? 'border-2 border-electric-amethyst animate-pulse-glow relative' : 'opacity-60'}`}
+      } ${highlight ? 'border-2 border-electric-amethyst animate-pulse-glow' : 'border border-cyber-teal/10'}`}
       style={{ transitionDelay: `${delay}s` }}
     >
-      {isPopular && (
+      {badge && (
         <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
-          <span className="bg-electric-amethyst text-white px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap">
-            MOST POPULAR
+          <span className={`px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap text-white ${
+            highlight ? 'bg-electric-amethyst' : 'bg-cyber-teal'
+          }`}>
+            {badge}
           </span>
         </div>
       )}
-      <h3 className={`text-2xl font-bold mb-2 ${isPopular ? 'text-electric-amethyst' : 'text-off-white'}`}>
+      <h3 className={`text-2xl font-bold mb-2 ${highlight ? 'text-electric-amethyst' : 'text-off-white'}`}>
         {plan}
       </h3>
       <div className="text-sm text-off-white/70 mb-6">{description}</div>
@@ -415,7 +428,7 @@ const PricingCard = ({ plan, description, features, isPopular, isVisible, delay 
           </li>
         ))}
       </ul>
-      {isPopular ? (
+      {available ? (
         <Link to="/auth/register">
           <Button className="w-full bg-electric-amethyst hover:bg-electric-amethyst/90 text-white border-0 rounded-full">
             Get Started Free

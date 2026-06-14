@@ -17,6 +17,8 @@ import { sanitizeConfig, ConfigValidationError, validateConfigAgainstTier } from
 import { VideoStatus } from "@prisma/client";
 import { QuotaService } from "../services/quotaService.js";
 import { invalidateQuota, invalidateVideoList } from "../services/cacheInvalidation.js";
+import axios from 'axios';
+import { cobaltService } from '../services/cobaltService.js';
 
 
 const router = Router();
@@ -116,6 +118,7 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
 
     // Perform upload and then start processing in background
     const isAudioUpload = isAudio;
+    let quotaIncremented = false;
     async function uploadAndProcess() {
       try {
         // Step 1: Check and increment quota BEFORE uploading to S3
@@ -139,6 +142,7 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
           console.log(`[Quota] Blocked upload for user ${authReq.user.id}, ${quotaType} ${videoId}: ${quotaResult.reason}`);
           throw new Error(quotaResult.reason || 'Quota limit exceeded');
         }
+        quotaIncremented = true;
 
         const remainingQuota = isAudioUpload
           ? (quotaInfo ? quotaInfo.maxAudiosPerMonth - quotaInfo.monthlyAudiosUsed : 'unknown')
@@ -184,18 +188,20 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
       } catch (error) {
         console.error('Processing failed:', error);
 
-        // Refund quota since it was deducted before upload/processing
-        const refundResult = isAudioUpload
-          ? await QuotaService.refundAudioQuota(authReq.user.id)
-          : await QuotaService.refundVideoQuota(authReq.user.id);
-
+        // Refund quota only if it was actually deducted (not when the increment itself failed)
         const quotaType = isAudioUpload ? 'audio' : 'video';
-        if (refundResult.success) {
-          console.log(`[Quota] Refunded ${quotaType} quota for failed upload/processing of ${quotaType} ${videoId} for user ${authReq.user.id}`);
-        } else {
-          console.warn(`[Quota] Refund failed for ${quotaType} ${videoId}: ${refundResult.reason}`);
+        if (quotaIncremented) {
+          const refundResult = isAudioUpload
+            ? await QuotaService.refundAudioQuota(authReq.user.id)
+            : await QuotaService.refundVideoQuota(authReq.user.id);
+
+          if (refundResult.success) {
+            console.log(`[Quota] Refunded ${quotaType} quota for failed upload/processing of ${quotaType} ${videoId} for user ${authReq.user.id}`);
+          } else {
+            console.warn(`[Quota] Refund failed for ${quotaType} ${videoId}: ${refundResult.reason}`);
+          }
         }
-        
+
         try {
           await prisma.video.update({
             where: { id: videoId },
@@ -225,6 +231,215 @@ router.post("/upload", authMiddleware, artifactUpload.fields([{ name: "video", m
       mimeType: video.mimeType,
       duration: video.duration,
       // No direct URL in response - use signed URL endpoint
+      status: video.status,
+      progress: video.progress,
+      currentStep: video.currentStep,
+      createdAt: video.createdAt,
+      user: (video as any).user,
+    };
+
+    res.status(201).json(response);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/import-url", authMiddleware, async (req: Request, res: Response, next: NextFunction) => {
+  const authReq = req as AuthRequest;
+  try {
+    const { url, title, description, config, videoQuality } = req.body as {
+      url?: string;
+      title?: string;
+      description?: string;
+      config?: unknown;
+      videoQuality?: string;
+    };
+
+    // Validate URL
+    if (!url || typeof url !== 'string') {
+      return res.status(400).json({ message: "A media URL is required" });
+    }
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return res.status(400).json({ message: "URL must be http or https" });
+      }
+    } catch {
+      return res.status(400).json({ message: "Invalid URL" });
+    }
+
+    // Sanitize + validate config (identical to /upload)
+    let finalConfig: ProcessingConfig;
+    try {
+      finalConfig = sanitizeConfig(config || {});
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+    try {
+      await validateConfigAgainstTier(finalConfig, authReq.user.id);
+    } catch (error) {
+      if (error instanceof ConfigValidationError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+
+    const quotaInfo = await QuotaService.getUserQuota(authReq.user.id);
+    if (!quotaInfo) {
+      return res.status(500).json({ error: 'Failed to retrieve user quota' });
+    }
+
+    const videoId = randomUUID();
+
+    const video = await prisma.video.create({
+      data: {
+        id: videoId,
+        title: title || 'Imported video',
+        description: description || null,
+        sourceUrl: url,
+        fileName: 'pending',
+        fileSize: 0,
+        mimeType: 'video/mp4',
+        duration: 0,
+        s3Key: '',
+        userId: authReq.user.id,
+        status: VideoStatus.UPLOADING,
+        currentStep: 'Queued for download',
+        processingConfig: finalConfig,
+        tierAtUpload: quotaInfo.tier,
+      },
+      include: { user: { select: { id: true, name: true } } },
+    });
+
+    // Link imports always charge the video quota (the content type is only known
+    // after download); audio-only links are rare for this feature and still count
+    // as one video slot.
+    let quotaIncremented = false;
+    async function downloadAndProcess() {
+      try {
+        const quotaResult = await QuotaService.tryIncrementQuota(authReq.user.id, 'video');
+        if (!quotaResult.success) {
+          await prisma.video.update({
+            where: { id: videoId },
+            data: {
+              status: VideoStatus.FAILED,
+              errorMessage: quotaResult.reason || 'Quota limit exceeded',
+              currentStep: 'Monthly video quota exceeded',
+              updatedAt: new Date(),
+            },
+          });
+          throw new Error(quotaResult.reason || 'Quota limit exceeded');
+        }
+        quotaIncremented = true;
+        await invalidateQuota(authReq.user.id);
+        await invalidateVideoList(authReq.user.id);
+
+        await prisma.video.update({
+          where: { id: videoId },
+          data: { currentStep: 'Downloading from link', updatedAt: new Date() },
+        });
+        const resolved = await cobaltService.resolveMediaUrl(url as string, videoQuality);
+
+        // SSRF guard: Cobalt 'tunnel' URLs point back to the trusted (internal)
+        // Cobalt host, and 'redirect' URLs are external https CDNs. Allow only
+        // those; reject plaintext http to any other (internal) address.
+        const mediaTarget = new URL(resolved.mediaUrl);
+        const cobaltHost = process.env.COBALT_API_URL ? new URL(process.env.COBALT_API_URL).host : '';
+        if (!(cobaltHost && mediaTarget.host === cobaltHost) && mediaTarget.protocol !== 'https:') {
+          throw new Error('Refusing to download media from an untrusted address.');
+        }
+
+        const dl = await axios.get(resolved.mediaUrl, {
+          responseType: 'stream',
+          timeout: 60000,
+          maxContentLength: Infinity,
+          maxBodyLength: Infinity,
+        });
+        const contentType = (dl.headers['content-type'] as string) || 'video/mp4';
+
+        // Cap against the tier limit for the actual media type now that it is known.
+        const maxBytes = await getMaxBytesForMime(contentType, authReq.user.id);
+
+        const buffer: Buffer = await new Promise((resolve, reject) => {
+          const chunks: Buffer[] = [];
+          let total = 0;
+          dl.data.on('data', (chunk: Buffer) => {
+            total += chunk.length;
+            if (total > maxBytes) {
+              dl.data.destroy();
+              reject(new Error(`Downloaded media exceeds your size limit (max ${Math.floor(maxBytes / (1024 * 1024))}MB)`));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          dl.data.on('end', () => resolve(Buffer.concat(chunks)));
+          dl.data.on('error', reject);
+        });
+
+        const isAudio = contentType.startsWith('audio/');
+        const filePath = isAudio
+          ? storageService.buildAudioPath(authReq.user.id, videoId, resolved.fileName)
+          : storageService.buildVideoPath(authReq.user.id, videoId, resolved.fileName);
+        await storageService.uploadBuffer(buffer, filePath, contentType);
+
+        await prisma.video.update({
+          where: { id: videoId },
+          data: {
+            status: VideoStatus.UPLOADED,
+            currentStep: 'Upload completed',
+            fileName: resolved.fileName,
+            fileSize: buffer.length,
+            mimeType: contentType,
+            s3Key: filePath,
+            updatedAt: new Date(),
+          },
+        });
+
+        const cfgWithMime: ProcessingConfigInternal = {
+          ...finalConfig,
+          media: { mime_type: contentType, is_audio_upload: isAudio },
+        } as ProcessingConfigInternal;
+        await videoProcessor.startProcessing(videoId, cfgWithMime);
+      } catch (error) {
+        console.error('Link import failed:', error);
+        // Only refund if we actually consumed a slot (not when the increment itself failed).
+        if (quotaIncremented) {
+          const refundResult = await QuotaService.refundVideoQuota(authReq.user.id);
+          if (!refundResult.success) {
+            console.warn(`[Quota] Refund failed for video ${videoId}: ${refundResult.reason}`);
+          }
+        }
+        try {
+          await prisma.video.update({
+            where: { id: videoId },
+            data: {
+              status: VideoStatus.FAILED,
+              errorMessage: error instanceof Error ? error.message : 'Unknown error',
+              currentStep: 'Link import failed',
+              updatedAt: new Date(),
+            },
+          });
+        } catch (updateError) {
+          console.error('Failed to update video status after error:', updateError);
+        }
+      }
+    }
+
+    void downloadAndProcess().catch((err) => {
+      console.error('Background downloadAndProcess unhandled error:', err);
+    });
+
+    const response: VideoResponse = {
+      id: video.id,
+      title: video.title,
+      description: video.description || "",
+      fileName: video.fileName,
+      fileSize: video.fileSize,
+      mimeType: video.mimeType,
+      duration: video.duration,
       status: video.status,
       progress: video.progress,
       currentStep: video.currentStep,
@@ -637,10 +852,9 @@ router.post("/upload/chunked/init", authMiddleware, async (req: Request, res: Re
     }
 
     const videoId = randomUUID();
-    const isAudio = mimeType.startsWith('audio/');
 
     // Create video record with status UPLOADING
-    const video = await prisma.video.create({
+    await prisma.video.create({
       data: {
         id: videoId,
         title,
@@ -689,7 +903,6 @@ router.post("/upload/chunked/init", authMiddleware, async (req: Request, res: Re
 
 // Upload a chunk
 router.post("/upload/chunked/:uploadId/chunk", authMiddleware, chunkUpload.single('chunk'), validateChunkRequest, async (req: Request, res: Response, next: NextFunction) => {
-  const authReq = req as AuthRequest;
   try {
     const { uploadId } = req.params;
     if (!uploadId) {

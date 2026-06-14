@@ -212,3 +212,6 @@ __marimo__/
 app/fonts/notofonts.github.io-noto-monthly-release-2025.10.01.zip
 videos/
 benchmark/
+.memsearch
+# Local DB dumps
+backups/

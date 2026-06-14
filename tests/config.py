@@ -40,6 +40,11 @@ TEST_VIDEO_CONFIG = {
     }
 }
 
+# Link-import test configuration
+TEST_IMPORT_URL = os.getenv("TEST_IMPORT_URL")  # a public link Cobalt can download, e.g. a short YouTube clip
+TEST_IMPORT_TITLE = "E2E Link Import Video"
+TEST_IMPORT_QUALITY = "720"
+
 # Test timeouts (in seconds)
 UPLOAD_TIMEOUT = 60
 PROCESSING_TIMEOUT = 300  # 5 minutes for video processing
