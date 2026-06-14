@@ -53,6 +53,12 @@ it. I had three reasons, really: scratch the Turkish-drama itch, finally
 experience the *full* lifecycle of a web app end to end, and see how far AI
 coding agents could carry me through the unfamiliar parts.
 
+In fact, my very first instinct was the lazy one. I'm a Python person — my
+reflex was to build a single API endpoint: feed it a video, get back a
+subtitled video, done. I could have had that in a weekend. I deliberately
+*didn't*. I chose to build the whole website around it precisely because the
+website was the point — the lifecycle was the thing I'd never done.
+
 One practical detail that quietly shaped everything later: I have an RTX 3090 at
 home. That GPU meant I could run the heavy speech-to-text models on hardware I
 already owned instead of paying per-minute for an API. Keep it in mind — it
@@ -167,11 +173,19 @@ product.
 
 Nobody came.
 
-Not in a dramatic, crushing way. In the quiet way. The subtitle market is
-brutally saturated — free tools, paid tools, tools baked into every major
-platform. I had built a real thing, and the world already had plenty of real
-things exactly like it. I never seriously marketed it, partly because some part
-of me already knew.
+Not in a dramatic, crushing way. In the quiet way. The truth is I **failed
+totally to market it.** I'm an engineer; I built the thing and then went quiet,
+which is its own kind of answer. And the subtitle market is brutally saturated —
+free tools, paid tools, tools baked into every major platform. I'd built a real
+thing, and the world already had plenty of real things exactly like it.
+
+For what it's worth, I was never chasing profit. My honest hope was modest: that
+someone, somewhere, might use it and pay *just enough to break even.* Not a
+business — just not a money pit. Even that didn't happen. At one point I had the
+AI app running on a cheap vast.ai GPU for about $50 a month, serving no one. So I
+did the only sensible thing: I wrote a config that uses the vast.ai server if
+it's up and quietly falls back to a pay-per-use API if it isn't — engineering my
+way around the cost of being ignored.
 
 And so the commits stopped. For about seven months, the repository sat perfectly
 still. The app stayed up, served no one, and waited.

@@ -149,10 +149,15 @@ that nobody uses, and deciding what to do with it.
 - **Backend:** Node + Express + TypeScript, Prisma + PostgreSQL (Supabase),
   Supabase Auth (+ Google OAuth), AWS S3 with signed URLs, Redis cache, Zod
   validation, Sentry. Orchestrates the pipeline via callbacks.
-- **AI core:** Python + FastAPI on a dedicated GPU (RTX 3090 local path +
-  RunPod). Pipeline: audio extract → optional vocal separation → transcribe
-  (local Whisper / WhisperX / Groq / AssemblyAI) → optional LLM enhance →
-  optional translate → render (burn-in or soft subs) → upload artifacts.
+- **AI core:** Python + FastAPI on a dedicated GPU. Transcription = **faster-whisper**
+  locally (chosen for speed + long-audio VRAM), with **Groq** (~$0.111/hr, cheap)
+  and **AssemblyAI** (premium-tier quality) as cloud options. Compute can run on
+  **RunPod** (serverless, per-computation pricing) or **vast.ai** (cheap GPU, with
+  fallback-to-Groq config). **Provider choice is database config, not code.**
+  Pipeline: audio extract → optional vocal separation → transcribe → optional LLM
+  enhance → optional translate → render (burn-in or soft subs) → upload artifacts.
+  Resource-heavy **subtitle burning** is offloaded from the Hostinger VPS to the GPU box.
+  Input: **file upload OR paste a link** (Cobalt integration).
 - **Ops:** Cloudflare tunnel + captcha, Docker Compose, chunked uploads.
 - **Scale:** ~20k LOC in the app repo (3 languages) + ~4.4k in the prototype.
 
@@ -197,7 +202,70 @@ that nobody uses, and deciding what to do with it.
 
 ---
 
-## 7. TODO before publishing / open-sourcing
+## 8. Author's in-the-moment thinking (raw Q&A — source of truth)
+
+### The restart — why a full website
+- First instinct was just an **API endpoint** (his Python comfort zone): download
+  video → POST to endpoint → get burned-subtitle video back. Done.
+- Deliberately chose to build a **complete website instead**, specifically to
+  *experience the full web-dev lifecycle*. The website was the point, not the
+  minimum path to subtitles.
+
+### ASR / model selection (the real reasoning)
+- Has a 3090. Could run vanilla `openai/whisper`, but **VRAM is the constraint** —
+  his videos are long (often >1 hour), which eats VRAM.
+- Evaluated **WhisperX** and **faster-whisper**; **chose faster-whisper because
+  it's fast** (and VRAM-friendlier for long audio).
+- Compared cloud options on **price**, wanted the most affordable: **Groq ≈
+  $0.111 per hour of audio transcription** — "super affordable."
+- **AssemblyAI** is a bit better in quality → reserved as the **premium-tier**
+  option.
+
+### GPU architecture — RunPod, serverless, and config-driven backends
+- Tried **RunPod** because he wanted a **serverless** option.
+- Cost model tradeoff: **Groq charges per minute of audio; RunPod charges per
+  minute of computation.** At higher traffic the economics flip.
+- Key RunPod advantage: move the **resource-heavy subtitle *burning*** off the
+  cheap Hostinger VPS onto RunPod (the Hostinger box can't handle it).
+- The unifying design: **all backend choices live as configuration in the
+  database**, so he can switch ASR/compute providers (faster-whisper / Groq /
+  AssemblyAI / RunPod / vast.ai) **without changing code.**
+
+### Monetization mindset
+- **Not chasing profit.** The wish was modest: that someone might use it and pay
+  *just enough to break even.* Genuinely glad to be learning the complete web-dev
+  cycle — that was the real return.
+
+### The launch-prep burst (Oct 11)
+- Once he decided **other people should use it**, he needed defenses:
+  - **Captcha** to stop spam — first time using **Cloudflare Turnstile** (though
+    a Cloudflare user since his WordPress days, ~2016–2017).
+  - **Per-video feedback forum** — he *knew* transcription wouldn't be perfect and
+    wanted a channel for "room to improve."
+  - **Sentry** to actually hear about errors.
+
+### Marketing failure + the cost-control gap
+- Built the product but **"failed totally to market it."**
+- Left minor shortcomings go (e.g., the **demo link on the site doesn't work**).
+- Considered hosting the AI app on **vast.ai** (super-cheap GPU) but it cost
+  **~$50/month with nobody using it.**
+- Clever response: added a **config that uses the vast.ai server if it's
+  available, otherwise falls back to Groq** — pay-for-idle-GPU avoidance.
+
+### The June revival — the Cobalt serendipity
+- Was researching a separate **"Hermes" agent**: download a YouTube video and
+  email a summary.
+- Hit YouTube's strictness — it **blocks servers** — and went looking for how
+  those "paste a link, download the video" sites actually work. Considered
+  **Apify**.
+- During that research found **Cobalt** (github.com/imputnet/cobalt) and
+  **instantly realized it was the missing piece** in the subtitle app — until then
+  he had to **manually download then upload**.
+- Integrated Cobalt → now **two input modes: upload a file OR paste a link.**
+
+---
+
+## 9. TODO before publishing / open-sourcing
 - [ ] Pick license (MIT) — fix both `LICENSE` and README (currently proprietary).
 - [ ] Secrets audit on BOTH repos' git history (the prototype was briefly public).
 - [ ] Rotate any key ever committed to `Subtitle-Generation` (it was public for a bit).
