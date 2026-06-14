@@ -121,6 +121,4 @@ volumes:
 
 networks:
   mynetwork:
-    driver: bridge
-  exis:
     external: true
