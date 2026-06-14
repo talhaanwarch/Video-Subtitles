@@ -15,6 +15,7 @@ import {
   Clock
 } from 'lucide-react';
 import api from '@/lib/api';
+import { importFromUrl } from '../../lib/api';
 import { SUPPORTED_LANGUAGES } from '@/constants/languages';
 import SubtitleOptions from './SubtitleOptions';
 import EnhancementOptions from './EnhancementOptions';
@@ -179,6 +180,11 @@ const EnhancedUploadTab = () => {
   });
   const [fontSize, setFontSize] = useState<number>(30); // Default font size
   const [fontSizeManuallyChanged, setFontSizeManuallyChanged] = useState(false);
+  const [inputMode, setInputMode] = useState<'file' | 'link'>('file');
+  const [linkUrl, setLinkUrl] = useState('');
+  const [linkQuality, setLinkQuality] = useState<'360' | '720' | '1080'>('720');
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [linkSuccess, setLinkSuccess] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -211,6 +217,7 @@ const EnhancedUploadTab = () => {
     handleSubmit,
     watch,
     setValue,
+    getValues,
     formState: { errors },
     reset,
   } = useForm<UploadForm>({
@@ -389,7 +396,40 @@ const EnhancedUploadTab = () => {
     },
   });
 
+  const buildProcessingConfig = (data: UploadForm) => ({
+    video: {
+      input_language: data.inputLanguage === 'auto' ? null : data.inputLanguage,
+    },
+    audio: {
+      separation: {
+        enabled: data.vocalSeparation,
+      },
+    },
+    asr: {
+      backend: data.asrBackend,
+      ...(data.asrBackend === 'local_whisper' ? { whisper_model: 'turbo' } : {}),
+    },
+    llm: {
+      backend: 'openrouter',
+      model: data.llmModel,
+      context: data.context || undefined,
+      enhancer: {
+        enabled: data.llmEnhancement,
+      },
+      translator: {
+        enabled: data.translation,
+        target_language: data.translation ? (data.targetLanguage || 'en') : undefined,
+      },
+    },
+    subtitles: getSubtitleConfig(data.subtitleMode, fontSize),
+  });
+
   const onSubmit = async (data: UploadForm) => {
+    if (inputMode === 'link') {
+      await handleLinkSubmit(data);
+      return;
+    }
+
     setIsUploading(true);
     setUploadProgress(0);
 
@@ -397,33 +437,7 @@ const EnhancedUploadTab = () => {
     const fileSize = file.size;
     const { requiresChunkedUpload } = await import('../../lib/chunkUploader');
 
-    const config = {
-      video: {
-        input_language: data.inputLanguage === 'auto' ? null : data.inputLanguage,
-      },
-      audio: {
-        separation: {
-          enabled: data.vocalSeparation,
-        },
-      },
-      asr: {
-        backend: data.asrBackend,
-        ...(data.asrBackend === 'local_whisper' ? { whisper_model: 'turbo' } : {}),
-      },
-      llm: {
-        backend: 'openrouter',
-        model: data.llmModel,
-        context: data.context || undefined,
-        enhancer: {
-          enabled: data.llmEnhancement,
-        },
-        translator: {
-          enabled: data.translation,
-          target_language: data.translation ? (data.targetLanguage || 'en') : undefined,
-        },
-      },
-      subtitles: getSubtitleConfig(data.subtitleMode, fontSize),
-    };
+    const config = buildProcessingConfig(data);
 
     // Use chunked upload for files >= 100MB
     if (requiresChunkedUpload(fileSize)) {
@@ -446,6 +460,41 @@ const EnhancedUploadTab = () => {
       }
       formData.append('config', JSON.stringify(config));
       uploadMutation.mutate(formData);
+    }
+  };
+
+  const handleLinkSubmit = async (data: UploadForm) => {
+    setLinkError(null);
+    setLinkSuccess(null);
+    try {
+      new URL(linkUrl);
+      if (!linkUrl.startsWith('http://') && !linkUrl.startsWith('https://')) {
+        setLinkError('Please enter a valid http or https URL.');
+        return;
+      }
+    } catch {
+      setLinkError('Please enter a valid URL.');
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      await importFromUrl({
+        url: linkUrl,
+        title: data.title || 'Imported video',
+        description: data.description,
+        videoQuality: linkQuality,
+        config: buildProcessingConfig(data),
+      });
+      queryClient.invalidateQueries({ queryKey: ['videos'] });
+      queryClient.invalidateQueries({ queryKey: ['analytics-summary'] });
+      setLinkUrl('');
+      setLinkSuccess('Import started — track its progress in the History tab.');
+    } catch (e: unknown) {
+      const err = e as { response?: { data?: { message?: string } } };
+      setLinkError(err?.response?.data?.message || 'Failed to import from URL. Please try again.');
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -529,119 +578,189 @@ const EnhancedUploadTab = () => {
         </div>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-          {/* Drag & Drop Area */}
-          <div
-            className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-300 ${
-              isDragging 
-                ? 'border-electric-amethyst bg-electric-amethyst/10' 
-                : 'border-electric-amethyst/30 hover:border-electric-amethyst/60'
-            }`}
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
-            <input
-              id="media"
-              type="file"
-              accept="video/*,audio/*"
-              {...(() => {
-                const registration = register('media', {
-                  onChange: (e) => {
-                    const file = e.target.files?.[0];
-                    setSelectedFile(file || null);
-                    setFileDuration(null);
-                    setDurationError(null);
-                    setFontSizeManuallyChanged(false); // Reset manual change flag on new file
-                    if (file) {
-                      checkFileDuration(file);
-                    }
-                  }
-                });
-                return {
-                  ...registration,
-                  ref: (e: HTMLInputElement | null) => {
-                    fileInputRef.current = e;
-                    if (typeof registration.ref === 'function') {
-                      registration.ref(e);
-                    } else if (registration.ref && 'current' in registration.ref) {
-                      const refObject = registration.ref as React.MutableRefObject<HTMLInputElement | null>;
-                      refObject.current = e;
-                    }
-                  }
-                };
-              })()}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-            
-            <div className="space-y-4">
-              <div 
-                className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mx-auto animate-float cursor-pointer hover:scale-110 transition-transform"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="h-8 w-8 text-white" />
-              </div>
-              <div>
-                <p className="text-lg font-medium text-off-white">
-                  {selectedFile ? selectedFile.name : 'Drop your media file here or click to browse'}
-                </p>
-                <p className="text-sm text-off-white/70">
-                  Supports MP4, AVI, MOV, MKV, WebM, MP3, WAV, M4A, FLAC, AAC
-                  {quotaData && (
-                    <> (Max {quotaData.limits.maxVideoSize > quotaData.limits.maxAudioSize 
-                      ? `${Math.floor(quotaData.limits.maxVideoSize / (1024 * 1024))}MB video`
-                      : `${Math.floor(quotaData.limits.maxAudioSize / (1024 * 1024))}MB audio`})</>
-                  )}
-                </p>
-              </div>
-            </div>
+          {/* Input Mode Toggle */}
+          <div className="flex rounded-xl overflow-hidden border border-electric-amethyst/30">
+            <button
+              type="button"
+              onClick={() => setInputMode('file')}
+              className={`flex-1 py-3 px-4 text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
+                inputMode === 'file'
+                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white'
+                  : 'bg-glassmorphism text-off-white/70 hover:text-off-white'
+              }`}
+            >
+              <Upload className="h-4 w-4" />
+              <span>Upload file</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('link')}
+              className={`flex-1 py-3 px-4 text-sm font-medium transition-all duration-200 flex items-center justify-center space-x-2 ${
+                inputMode === 'link'
+                  ? 'bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white'
+                  : 'bg-glassmorphism text-off-white/70 hover:text-off-white'
+              }`}
+            >
+              <Play className="h-4 w-4" />
+              <span>Paste link</span>
+            </button>
           </div>
 
-          {errors.media && (
-            <p className="text-destructive text-sm mt-1">{String(errors.media?.message || '')}</p>
-          )}
+          {/* Drag & Drop Area */}
+          {inputMode === 'file' && (
+            <>
+              <div
+                className={`relative border-2 border-dashed rounded-2xl p-8 text-center transition-all duration-300 ${
+                  isDragging
+                    ? 'border-electric-amethyst bg-electric-amethyst/10'
+                    : 'border-electric-amethyst/30 hover:border-electric-amethyst/60'
+                }`}
+                onDragOver={handleDragOver}
+                onDragLeave={handleDragLeave}
+                onDrop={handleDrop}
+              >
+                <input
+                  id="media"
+                  type="file"
+                  accept="video/*,audio/*"
+                  {...(() => {
+                    const registration = register('media', {
+                      onChange: (e) => {
+                        const file = e.target.files?.[0];
+                        setSelectedFile(file || null);
+                        setFileDuration(null);
+                        setDurationError(null);
+                        setFontSizeManuallyChanged(false); // Reset manual change flag on new file
+                        if (file) {
+                          checkFileDuration(file);
+                        }
+                      }
+                    });
+                    return {
+                      ...registration,
+                      ref: (e: HTMLInputElement | null) => {
+                        fileInputRef.current = e;
+                        if (typeof registration.ref === 'function') {
+                          registration.ref(e);
+                        } else if (registration.ref && 'current' in registration.ref) {
+                          const refObject = registration.ref as React.MutableRefObject<HTMLInputElement | null>;
+                          refObject.current = e;
+                        }
+                      }
+                    };
+                  })()}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
 
-          {/* File Preview */}
-          {selectedFile && (
-            <div className="dashboard-card animate-scale-in">
-              <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-xl flex items-center justify-center">
-                  {selectedFile.type.startsWith('video/') ? (
-                    <Play className="h-6 w-6 text-white" />
-                  ) : (
-                    <Mic className="h-6 w-6 text-white" />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-off-white truncate">{selectedFile.name}</p>
-                  <p className="text-sm text-off-white/70">
-                    {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type}
-                    {fileDuration && ` • ${Math.floor(fileDuration / 60)}:${(fileDuration % 60).toFixed(0).padStart(2, '0')}`}
-                  </p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  {selectedFile && quotaData && selectedFile.size > getMaxFileSize(selectedFile.type, quotaData) && (
-                    <div className="flex items-center text-destructive">
-                      <AlertCircle className="h-4 w-4" />
-                    </div>
-                  )}
-                  {durationError && (
-                    <div className="flex items-center text-destructive">
-                      <AlertCircle className="h-4 w-4" />
-                    </div>
-                  )}
-                  {quotaData && quotaData.usage.remainingVideos === 0 && (
-                    <div className="flex items-center text-destructive">
-                      <Crown className="h-4 w-4" />
-                    </div>
-                  )}
+                <div className="space-y-4">
+                  <div
+                    className="w-16 h-16 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-2xl flex items-center justify-center mx-auto animate-float cursor-pointer hover:scale-110 transition-transform"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Upload className="h-8 w-8 text-white" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-medium text-off-white">
+                      {selectedFile ? selectedFile.name : 'Drop your media file here or click to browse'}
+                    </p>
+                    <p className="text-sm text-off-white/70">
+                      Supports MP4, AVI, MOV, MKV, WebM, MP3, WAV, M4A, FLAC, AAC
+                      {quotaData && (
+                        <> (Max {quotaData.limits.maxVideoSize > quotaData.limits.maxAudioSize
+                          ? `${Math.floor(quotaData.limits.maxVideoSize / (1024 * 1024))}MB video`
+                          : `${Math.floor(quotaData.limits.maxAudioSize / (1024 * 1024))}MB audio`})</>
+                      )}
+                    </p>
+                  </div>
                 </div>
               </div>
-              
-              {durationError && (
-                <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">
-                  {durationError}
+
+              {errors.media && (
+                <p className="text-destructive text-sm mt-1">{String(errors.media?.message || '')}</p>
+              )}
+
+              {/* File Preview */}
+              {selectedFile && (
+                <div className="dashboard-card animate-scale-in">
+                  <div className="flex items-center space-x-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-electric-amethyst to-cyber-teal rounded-xl flex items-center justify-center">
+                      {selectedFile.type.startsWith('video/') ? (
+                        <Play className="h-6 w-6 text-white" />
+                      ) : (
+                        <Mic className="h-6 w-6 text-white" />
+                      )}
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-off-white truncate">{selectedFile.name}</p>
+                      <p className="text-sm text-off-white/70">
+                        {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • {selectedFile.type}
+                        {fileDuration && ` • ${Math.floor(fileDuration / 60)}:${(fileDuration % 60).toFixed(0).padStart(2, '0')}`}
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      {selectedFile && quotaData && selectedFile.size > getMaxFileSize(selectedFile.type, quotaData) && (
+                        <div className="flex items-center text-destructive">
+                          <AlertCircle className="h-4 w-4" />
+                        </div>
+                      )}
+                      {durationError && (
+                        <div className="flex items-center text-destructive">
+                          <AlertCircle className="h-4 w-4" />
+                        </div>
+                      )}
+                      {quotaData && quotaData.usage.remainingVideos === 0 && (
+                        <div className="flex items-center text-destructive">
+                          <Crown className="h-4 w-4" />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {durationError && (
+                    <div className="mt-4 p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive">
+                      {durationError}
+                    </div>
+                  )}
                 </div>
               )}
+            </>
+          )}
+
+          {/* Link Input */}
+          {inputMode === 'link' && (
+            <div className="dashboard-card space-y-4">
+              <div>
+                <label htmlFor="linkUrl" className="block text-sm font-medium mb-2 text-off-white">
+                  Video URL
+                </label>
+                <input
+                  id="linkUrl"
+                  type="url"
+                  value={linkUrl}
+                  onChange={(e) => { setLinkUrl(e.target.value); setLinkError(null); setLinkSuccess(null); }}
+                  className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white placeholder-off-white/50"
+                  placeholder="https://x.com/user/status/..."
+                />
+                <p className="mt-2 text-xs text-off-white/60">
+                  Supports X (Twitter), TikTok, Instagram, Facebook, Reddit,
+                  Twitch clips, Vimeo, and more. YouTube is not supported right now.
+                </p>
+              </div>
+              <div>
+                <label htmlFor="linkQuality" className="block text-sm font-medium mb-2 text-off-white">
+                  Video Quality
+                </label>
+                <select
+                  id="linkQuality"
+                  value={linkQuality}
+                  onChange={(e) => setLinkQuality(e.target.value as '360' | '720' | '1080')}
+                  className="w-full px-4 py-3 bg-glassmorphism border border-electric-amethyst/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-electric-amethyst/50 focus:border-transparent text-off-white"
+                >
+                  <option value="360">360p</option>
+                  <option value="720">720p</option>
+                  <option value="1080">1080p</option>
+                </select>
+              </div>
             </div>
           )}
 
@@ -821,18 +940,24 @@ const EnhancedUploadTab = () => {
 
           {/* Submit Button */}
           <button
-            type="submit"
+            type={inputMode === 'link' ? 'button' : 'submit'}
+            onClick={inputMode === 'link' ? () => handleLinkSubmit(getValues()) : undefined}
             className="w-full py-4 bg-gradient-to-r from-electric-amethyst to-cyber-teal text-white font-semibold rounded-xl hover-lift hover-glow disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-300"
             disabled={
               isUploading ||
               uploadMutation.isPending ||
-              !!durationError ||
-              (quotaData && quotaData.usage.remainingVideos === 0)
+              (inputMode === 'file' && (!!durationError || (quotaData && quotaData.usage.remainingVideos === 0))) ||
+              (inputMode === 'link' && !linkUrl.trim())
             }
           >
             {isUploading || uploadMutation.isPending ? (
               <>
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-current mr-2 inline-block"></div>
+              </>
+            ) : inputMode === 'link' ? (
+              <>
+                <Play className="h-5 w-5 mr-2 inline-block" />
+                Import & Process Link
               </>
             ) : (
               <>
@@ -841,6 +966,20 @@ const EnhancedUploadTab = () => {
               </>
             )}
           </button>
+
+          {/* Link import messages (shown next to the button) */}
+          {inputMode === 'link' && linkError && (
+            <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-lg text-sm text-destructive flex items-center space-x-2">
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />
+              <span>{linkError}</span>
+            </div>
+          )}
+          {inputMode === 'link' && linkSuccess && (
+            <div className="p-3 bg-cyber-teal/10 border border-cyber-teal/30 rounded-lg text-sm text-cyber-teal flex items-center space-x-2">
+              <CheckCircle className="h-4 w-4 flex-shrink-0" />
+              <span>{linkSuccess}</span>
+            </div>
+          )}
 
           {/* Messages */}
           {uploadMutation.isError && (

@@ -233,3 +233,71 @@ When adding new test cases:
 3. Add appropriate assertions and error handling
 4. Include logging for debugging purposes
 5. Update configuration files if new parameters are needed
+
+## Local Dev Setup (Link Import / Cobalt)
+
+Use this to run the backend locally against a local Postgres and a local,
+host-reachable Cobalt instance for testing the link-import feature.
+
+Why these specific settings:
+- Supabase is Postgres 17, so the local DB must also be 17 (run it in Docker).
+- The local DB uses host port **5433** to avoid clashing with a system Postgres on 5432.
+- Cobalt uses host port **9100** because **9000/9001 are taken by MinIO**. Cobalt's
+  `API_URL` must match the host URL, or its tunnel download links won't be reachable.
+
+### 1. Local Postgres 17 (Docker)
+
+```bash
+# From repo root. Creates/starts container `vsub-localpg` on host port 5433
+# (db: video_subtitles, user/password: postgres). Data persists in volume vsub-pgdata.
+./scripts/db-backup-restore.sh up
+
+# Optional: copy live Supabase data into it (public schema only)
+./scripts/db-backup-restore.sh sync
+
+# Add the link-import column to the local DB (schema uses db push, not migrations)
+cd backend && DATABASE_URL="postgresql://postgres:postgres@localhost:5433/video_subtitles" npx prisma db push
+```
+
+### 2. Local Cobalt (Docker, host-reachable)
+
+```bash
+# Start once (host 9100 -> container 9000). API_URL must be the host URL.
+docker run -d --name cobalt-local -p 9100:9000 \
+  -e API_URL="http://localhost:9100/" ghcr.io/imputnet/cobalt:10
+
+# After the first run, just start/stop it:
+docker start cobalt-local
+docker stop cobalt-local
+
+# Quick check it works:
+curl -s -X POST http://localhost:9100/ \
+  -H "Accept: application/json" -H "Content-Type: application/json" \
+  -d '{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","videoQuality":"360"}'
+```
+
+### 3. Backend `.env` (local values)
+
+```env
+DATABASE_URL="postgresql://postgres:postgres@localhost:5433/video_subtitles"
+REDIS_URL=redis://localhost:6379
+COBALT_API_URL=http://localhost:9100
+```
+
+Notes:
+- Needs a Redis on `localhost:6379` (host Redis or `docker run -d -p 6379:6379 redis:7-alpine`).
+- `docker-compose.yml` overrides `REDIS_URL` and `COBALT_API_URL` for the in-Docker
+  backend, so these localhost values are only used when running the backend directly.
+
+### 4. Run the app
+
+```bash
+cd backend && npm run dev      # http://localhost:4000 (logs print in this terminal)
+cd frontend && npm run dev     # http://localhost:5173 (HMR; use for live UI testing)
+```
+
+Test the feature: log in, open the **Paste link** tab, paste a **short (~1-2 min)
+YouTube** link, pick a quality, and click **Import & Process Link**. Use a short clip
+so the extracted audio stays under Groq Whisper's 25 MB limit when `cloud_whisper`
+is unavailable. Note: many X/Twitter videos are auth-gated and fail at Cobalt with
+`error.api.fetch.empty`.

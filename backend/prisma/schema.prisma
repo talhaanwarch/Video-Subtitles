@@ -27,6 +27,7 @@ model Video {
   userId          String      @map("user_id")
   title           String
   description     String?
+  sourceUrl       String?     @map("source_url")
   fileName        String      @map("file_name")
   fileSize        Int         @map("file_size")
   mimeType        String      @map("mime_type")

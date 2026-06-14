@@ -40,4 +40,18 @@ api.interceptors.response.use(
   }
 );
 
+export interface ImportFromUrlPayload {
+  url: string;
+  title: string;
+  description?: string;
+  videoQuality: string;
+  config: unknown;
+}
+
+// Import a video from a link (Cobalt-backed); mirrors the upload flow server-side.
+export async function importFromUrl(payload: ImportFromUrlPayload) {
+  const response = await api.post('/api/video/import-url', payload);
+  return response.data;
+}
+
 export default api;

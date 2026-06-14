@@ -43,6 +43,26 @@ export class S3Service {
     return key; // Return S3 key instead of URL
   }
 
+  // Upload buffer to S3
+  async uploadBuffer(body: Buffer, key: string, contentType: string): Promise<string> {
+    let finalContentType = contentType || 'application/octet-stream';
+    if (finalContentType.startsWith('text/') || finalContentType === 'application/json') {
+      if (!finalContentType.includes('charset=')) {
+        finalContentType = `${finalContentType}; charset=utf-8`;
+      }
+    }
+
+    const command = new PutObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      Body: body,
+      ContentType: finalContentType,
+    });
+
+    await this.client.send(command);
+    return key;
+  }
+
   // Generate signed URL for downloading
   async getSignedUrl(key: string, expiresIn = 3600): Promise<string> {
     const command = new GetObjectCommand({

@@ -22,6 +22,17 @@ export class StorageService {
     }
 
     /**
+     * Upload a raw buffer to S3 storage
+     */
+    async uploadBuffer(body: Buffer, filePath: string, contentType: string) {
+        const s3Key = await this.s3Service.uploadBuffer(body, filePath, contentType);
+        return {
+            path: s3Key,
+            url: null,
+        };
+    }
+
+    /**
      * Generate signed URL when needed
      */
     async getSignedUrl(s3Key: string): Promise<string> {

@@ -24,6 +24,9 @@ from config import (
     TEST_VIDEO_PATH,
     TEST_VIDEO_TITLE,
     TEST_VIDEO_CONFIG,
+    TEST_IMPORT_URL,
+    TEST_IMPORT_TITLE,
+    TEST_IMPORT_QUALITY,
     UPLOAD_TIMEOUT,
     PROCESSING_TIMEOUT,
     STATUS_CHECK_INTERVAL
@@ -197,7 +200,53 @@ class TestE2EWorkflow:
         print(f"✓ Video uploaded successfully")
         print(f"✓ Video ID: {video_id}")
         print(f"✓ Initial status: {response_data['status']}")
-    
+
+    def test_02b_video_import_from_url(self):
+        """Test importing a video from a link via Cobalt."""
+        token, _ = ensure_logged_in()
+        if not TEST_IMPORT_URL:
+            pytest.skip("Skipping link import - TEST_IMPORT_URL not set")
+
+        session = requests.Session()
+        try:
+            import_url = f"{NODE_API_BASE_URL}/api/video/import-url"
+            headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+            payload = {
+                "url": TEST_IMPORT_URL,
+                "title": TEST_IMPORT_TITLE,
+                "videoQuality": TEST_IMPORT_QUALITY,
+                "config": TEST_VIDEO_CONFIG,
+            }
+            response = session.post(import_url, headers=headers, json=payload, timeout=UPLOAD_TIMEOUT)
+            assert response.status_code in [200, 201], f"Import failed with status {response.status_code}: {response.text}"
+            resp = response.json()
+
+            for field in ["id", "title", "status", "progress", "createdAt", "user"]:
+                assert field in resp, f"Response should contain '{field}' field"
+            assert resp["title"] == TEST_IMPORT_TITLE
+            assert resp["status"] == "UPLOADING"
+            assert resp["progress"] == 0
+
+            video_id = resp["id"]
+
+            status_url = f"{NODE_API_BASE_URL}/api/video/status/{video_id}"
+            start_time = time.time()
+            while time.time() - start_time < PROCESSING_TIMEOUT:
+                s = session.get(status_url, headers={"Authorization": f"Bearer {token}"}, timeout=30)
+                assert s.status_code == 200, f"Status check failed: {s.status_code}: {s.text}"
+                body = s.json()
+                if body["status"] == "COMPLETED":
+                    artifacts = body.get("artifacts", [])
+                    assert isinstance(artifacts, list) and len(artifacts) > 0, "Completed import should have artifacts"
+                    print(f"✓ Link import processed; {len(artifacts)} artifacts")
+                    return
+                if body["status"] == "FAILED":
+                    pytest.fail(f"Link import failed: {body.get('errorMessage', 'Unknown error')}")
+                time.sleep(STATUS_CHECK_INTERVAL)
+            pytest.fail(f"Link import did not complete within {PROCESSING_TIMEOUT} seconds")
+        finally:
+            session.close()
+
     def test_03_video_status_monitoring(self):
         """Test video processing status monitoring."""
         result = ensure_processing_completed()
