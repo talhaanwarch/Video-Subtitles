@@ -3,6 +3,9 @@
 Posts on the website are loaded automatically from the Markdown files in this
 folder. There is no database and no code to edit.
 
+> **Writing a post as an agent?** See **[HERMES-GUIDE.md](./HERMES-GUIDE.md)** for
+> the full authoring guide (voice, structure, accuracy, and quality checklist).
+
 ## How to publish a new post
 
 1. Add a Markdown file here named with a number prefix, for example:
