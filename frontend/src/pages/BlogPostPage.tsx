@@ -53,13 +53,18 @@ const BlogPostPage = () => {
         ) : (
           <article>
             <div className="text-sm text-cyber-teal mb-3">
-              Part {post.part} ·{' '}
-              {new Date(post.date).toLocaleDateString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}{' '}
-              · {post.readingMinutes} min read
+              {post.part != null && <>Part {post.part} · </>}
+              {post.date && (
+                <>
+                  {new Date(post.date).toLocaleDateString('en-US', {
+                    year: 'numeric',
+                    month: 'long',
+                    day: 'numeric',
+                  })}{' '}
+                  ·{' '}
+                </>
+              )}
+              {post.readingMinutes} min read
             </div>
             <div className="prose prose-invert prose-lg max-w-none prose-headings:scroll-mt-24 prose-pre:bg-muted prose-pre:text-foreground prose-a:text-cyber-teal">
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>

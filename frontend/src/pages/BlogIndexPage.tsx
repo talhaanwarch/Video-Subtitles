@@ -27,13 +27,18 @@ const BlogIndexPage = () => {
               className="block p-6 bg-muted rounded-lg transition-colors hover:bg-muted/70"
             >
               <div className="text-sm text-cyber-teal mb-2">
-                Part {post.part} ·{' '}
-                {new Date(post.date).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}{' '}
-                · {post.readingMinutes} min read
+                {post.part != null && <>Part {post.part} · </>}
+                {post.date && (
+                  <>
+                    {new Date(post.date).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}{' '}
+                    ·{' '}
+                  </>
+                )}
+                {post.readingMinutes} min read
               </div>
               <h2 className="text-2xl font-semibold mb-2">{post.title}</h2>
               <p className="text-muted-foreground">{post.description}</p>
