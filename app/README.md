@@ -120,7 +120,7 @@ The AI Core implements a flexible, modular processing pipeline. Key features inc
 ### Step-by-Step Guide
 1. **Clone the Repository**:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/talhaanwarch/Video-Subtitles.git
    cd Video-Subtitles/app
    ```
 
