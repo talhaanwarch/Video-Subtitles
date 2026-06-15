@@ -77,7 +77,7 @@
 					"bearer": [
 						{
 							"key": "token",
-							"value": "eyJhbGciOiJIUzI1NiIsImtpZCI6InF1RXgyVEU4Ym8yZVJibnYiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2lrdWJ1dnB5bG5pb2Z2cWdqaGVqLnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiIyMmZiMDdkYi1kNTgwLTQzNWUtOTY2NS02MDg4ZTJhMzYzNGYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzU2NTkxNzYyLCJpYXQiOjE3NTY1ODgxNjIsImVtYWlsIjoiOXh3d3UwaXpoYkB4a3hrdWQuY29tIiwicGhvbmUiOiIiLCJhcHBfbWV0YWRhdGEiOnsicHJvdmlkZXIiOiJlbWFpbCIsInByb3ZpZGVycyI6WyJlbWFpbCJdfSwidXNlcl9tZXRhZGF0YSI6eyJlbWFpbCI6Ijl4d3d1MGl6aGJAeGt4a3VkLmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJuYW1lIjoidGVzdGVyIiwicGhvbmVfdmVyaWZpZWQiOmZhbHNlLCJzdWIiOiIyMmZiMDdkYi1kNTgwLTQzNWUtOTY2NS02MDg4ZTJhMzYzNGYifSwicm9sZSI6ImF1dGhlbnRpY2F0ZWQiLCJhYWwiOiJhYWwxIiwiYW1yIjpbeyJtZXRob2QiOiJwYXNzd29yZCIsInRpbWVzdGFtcCI6MTc1NjU4ODE2Mn1dLCJzZXNzaW9uX2lkIjoiMjhiMDE5NDktNzU4My00ZTE0LWIzMDEtYjU2NTlkOTkxYWJlIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.6fDfAQMVBvnFZVeKWgyeaUXOP9G6IuJhXwj2F_crVPY",
+							"value": "{{auth_token}}",
 							"type": "string"
 						}
 					]

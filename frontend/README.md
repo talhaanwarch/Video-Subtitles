@@ -245,7 +245,7 @@ npm run dev
 
 ## 📄 License
 
-This project is proprietary software. All rights reserved.
+Released under the MIT License. See the [root LICENSE](../LICENSE) for details.
 
 ---
 

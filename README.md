@@ -1,4 +1,6 @@
-# Video Subtitles - AI-Powered Subtitle Generation System [![CI](https://github.com/badges/ci.svg)](https://github.com/user/repo/actions) [![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/user/repo/releases) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+# Video Subtitles - AI-Powered Subtitle Generation System [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![Python](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/) [![Node](https://img.shields.io/badge/node-18+-green.svg)](https://nodejs.org/)
+
+> The full story behind this project — why I built it, how it works, and the AI pipeline inside it — is written up in three blog posts. See the [`blog/`](blog/) folder.
 
 A scalable, full-stack video subtitle generation system that automatically creates, enhances, and translates subtitles using advanced AI/ML technologies. This monorepo includes:
 
@@ -170,7 +172,7 @@ For Docker Compose (advanced): See `docker-compose.yml` (create if needed) with 
 ### Manual Step-by-Step
 1. **Clone the Repository**:
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/talhaanwarch/Video-Subtitles.git
    cd Video-Subtitles
    ```
 
@@ -413,14 +415,8 @@ Video-Subtitles/
 │   ├── README.md
 │   ├── requirements.txt
 │   └── test_e2e_workflow.py
-├── mock/                       # Mock server for frontend testing
-│   ├── API_SPECIFICATION.md
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── README.md
-│   └── server.js
-├── .claude/                    # AI assistant files (gitignored)
-└── .github/                    # CI/CD workflows
+├── docs/                       # Architecture and setup docs
+└── docker-compose.yml          # Local multi-service orchestration
 ```
 
 ## 🔌 API Endpoints
@@ -569,15 +565,12 @@ See component READMEs for specific guidelines:
 
 ## 📄 License
 
-This project is proprietary software. All rights reserved.
+This project is released under the **MIT License** — free to use, modify, and
+distribute, including for commercial purposes. See the [LICENSE](LICENSE) file
+for the full text.
 
-**Usage Restrictions:**
-- ❌ Commercial use prohibited without written permission
-- ❌ Personal/private use prohibited without written permission
-- ❌ Modification and distribution prohibited without written permission
-- ❌ No warranty or liability provided
-
-For licensing inquiries, please contact the project owner.
+It is shared as open source in the hope that it is useful. It comes with no
+warranty, and there is no guarantee of support or maintenance.
 
 ## 🆘 Support
 

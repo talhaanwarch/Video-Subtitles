@@ -77,4 +77,4 @@ N/A
 - Backend: JWT validation, input sanitization, private S3 bucket with signed URLs only.
 - All components: No hardcoded secrets; env vars required.
 
-[1.0.0]: https://github.com/user/repo/compare/v0.1.0...v1.0.0
+[1.0.0]: https://github.com/talhaanwarch/Video-Subtitles/releases/tag/v1.0.0
