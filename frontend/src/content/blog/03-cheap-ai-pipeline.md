@@ -182,3 +182,12 @@ And that is the whole story: the why, the build, and the AI inside it. The proje
 is open source now. It did not find users as a product, but maybe it is more useful
 as a gift. So if you are building anything that runs expensive models on a budget,
 take whatever parts help. That is exactly what I hoped someone would do with it.
+
+---
+
+**Part 3 of a three-part series. Start from the beginning:**
+
+- Part 1: [I Built a Full SaaS Nobody Used](/blog/the-journey)
+- Part 2: [How the Subtitle Generator Actually Works](/blog/architecture)
+
+The whole project is open source (MIT) on GitHub: [talhaanwarch/Video-Subtitles](https://github.com/talhaanwarch/Video-Subtitles).
