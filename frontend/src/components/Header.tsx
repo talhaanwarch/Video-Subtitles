@@ -61,6 +61,12 @@ const Header = ({ showAuth = true, user, onLogout }: HeaderProps) => {
                 >
                   How It Works
                 </button>
+                <Link
+                  to="/blog"
+                  className="text-off-white/80 hover:text-cyber-teal transition-colors duration-300 hover-underline"
+                >
+                  Blog
+                </Link>
               </nav>
             )}
           
