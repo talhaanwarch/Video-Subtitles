@@ -47,6 +47,7 @@ const Footer = () => {
             <ul className="space-y-3 text-sm">
               <li><Link to="/contact" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">Contact</Link></li>
               <li><Link to="/about" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">About</Link></li>
+              <li><Link to="/blog" className="text-off-white/70 hover:text-cyber-teal transition-colors duration-300 hover-underline">Blog</Link></li>
             </ul>
           </div>
 

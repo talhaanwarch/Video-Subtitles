@@ -16,6 +16,8 @@ import PrivacyPage from '@/pages/PrivacyPage';
 import TermsPage from '@/pages/TermsPage';
 import CompliancePage from '@/pages/CompliancePage';
 import AboutPage from '@/pages/AboutPage';
+import BlogIndexPage from '@/pages/BlogIndexPage';
+import BlogPostPage from '@/pages/BlogPostPage';
 
 // Components
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -51,6 +53,8 @@ function App() {
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/about" element={<AboutPage />} />
+            <Route path="/blog" element={<BlogIndexPage />} />
+            <Route path="/blog/:slug" element={<BlogPostPage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
