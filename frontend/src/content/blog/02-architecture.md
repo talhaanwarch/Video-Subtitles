@@ -273,3 +273,12 @@ which has to turn an hour of Turkish dialogue into subtitles that land on the ri
 faces at the right moment. That is the genuinely hard part. It is the part I knew
 best walking in. And getting it to work well on a budget was a long fight of its
 own. That is the last post.
+
+---
+
+**Part 2 of a three-part series.**
+
+- Part 1: [I Built a Full SaaS Nobody Used](/blog/the-journey)
+- Part 3: [How I Got Good Subtitles Out of Cheap AI Models](/blog/cheap-ai-pipeline)
+
+The whole project is open source (MIT) on GitHub: [talhaanwarch/Video-Subtitles](https://github.com/talhaanwarch/Video-Subtitles).

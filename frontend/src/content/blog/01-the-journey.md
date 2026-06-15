@@ -223,3 +223,12 @@ lessons are the part worth keeping.
 *Next: the architecture. Three services in three languages, how they talk to each
 other, the pipeline step by step, and why a gaming GPU in my house turned into a
 real infrastructure decision.*
+
+---
+
+**This is part 1 of a three-part series. Keep reading:**
+
+- Part 2: [How the Subtitle Generator Actually Works](/blog/architecture)
+- Part 3: [How I Got Good Subtitles Out of Cheap AI Models](/blog/cheap-ai-pipeline)
+
+The whole project is open source (MIT) on GitHub: [talhaanwarch/Video-Subtitles](https://github.com/talhaanwarch/Video-Subtitles).
