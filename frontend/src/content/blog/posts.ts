@@ -32,7 +32,9 @@ export interface BlogPost {
   readingMinutes: number;
 }
 
-const rawFiles = import.meta.glob('./*.md', {
+// Only number-prefixed Markdown files are treated as posts. This excludes
+// README.md, HERMES-GUIDE.md, and any other docs that live in this folder.
+const rawFiles = import.meta.glob('./[0-9]*-*.md', {
   query: '?raw',
   import: 'default',
   eager: true,
